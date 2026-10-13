@@ -1,0 +1,120 @@
+[
+  {
+    "phase": 1,
+    "name": "Foundation",
+    "startDay": 1,
+    "endDay": 28,
+    "tests": [
+      {
+        "id": "p1_plank",
+        "exerciseId": "plank",
+        "metric": "seconds",
+        "target": 60,
+        "label": "Plank >= 60s"
+      },
+      {
+        "id": "p1_hollow_hold",
+        "exerciseId": "hollow_hold",
+        "metric": "seconds",
+        "target": 30,
+        "label": "Hollow Body Hold >= 30s"
+      }
+    ]
+  },
+  {
+    "phase": 2,
+    "name": "Wall Plank",
+    "startDay": 29,
+    "endDay": 56,
+    "tests": [
+      {
+        "id": "p2_wall_plank",
+        "exerciseId": "wall_plank",
+        "metric": "seconds",
+        "target": 40,
+        "label": "Wall Plank >= 40s"
+      },
+      {
+        "id": "p2_pike_pushups",
+        "exerciseId": "pike_pushups",
+        "metric": "reps",
+        "target": 8,
+        "label": "Pike Push-ups >= 8 reps"
+      }
+    ]
+  },
+  {
+    "phase": 3,
+    "name": "Wall Walk",
+    "startDay": 57,
+    "endDay": 84,
+    "tests": [
+      {
+        "id": "p3_chest_to_wall_hold",
+        "exerciseId": "chest_to_wall_hold",
+        "metric": "seconds",
+        "target": 30,
+        "label": "Chest-to-Wall Hold >= 30s"
+      }
+    ]
+  },
+  {
+    "phase": 4,
+    "name": "Line and Kick-up",
+    "startDay": 85,
+    "endDay": 112,
+    "tests": [
+      {
+        "id": "p4_chest_to_wall_hold",
+        "exerciseId": "chest_to_wall_hold",
+        "metric": "seconds",
+        "target": 45,
+        "label": "Chest-to-Wall Hold >= 45s (straight line)"
+      },
+      {
+        "id": "p4_back_to_wall_kickups",
+        "exerciseId": "back_to_wall_kickups",
+        "metric": "reps",
+        "target": 5,
+        "label": "Back-to-Wall Kick-ups >= 5 reps"
+      }
+    ]
+  },
+  {
+    "phase": 5,
+    "name": "Balance Entry",
+    "startDay": 113,
+    "endDay": 140,
+    "tests": [
+      {
+        "id": "p5_heel_pulls",
+        "exerciseId": "heel_pulls",
+        "metric": "seconds",
+        "target": 15,
+        "label": "Wall balance (heels off wall) >= 15s"
+      },
+      {
+        "id": "p5_cartwheel_bailout",
+        "exerciseId": "cartwheel_bailout",
+        "metric": "reps",
+        "target": 3,
+        "label": "Safe bail-out >= 3 reps"
+      }
+    ]
+  },
+  {
+    "phase": 6,
+    "name": "Freestanding",
+    "startDay": 141,
+    "endDay": 182,
+    "tests": [
+      {
+        "id": "p6_freestanding",
+        "exerciseId": "freestanding_attempts",
+        "metric": "seconds",
+        "target": 5,
+        "label": "Freestanding Hold >= 5s (best of 5 attempts)"
+      }
+    ]
+  }
+]

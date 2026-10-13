@@ -1,0 +1,347 @@
+[
+  {
+    "id": "wrist_prep",
+    "name": "Wrist Preparation",
+    "type": "reps",
+    "media": {
+      "type": "animation",
+      "src": "animations/wrist_prep.json"
+    },
+    "cues": [
+      "Spread fingers wide on the floor",
+      "Gently pulse shoulders forward past wrists",
+      "Rotate hands outward and pulse side to side"
+    ],
+    "safety": "Never force range of motion if you feel sharp pain in the wrist joint."
+  },
+  {
+    "id": "plank",
+    "name": "Plank",
+    "type": "hold",
+    "media": {
+      "type": "animation",
+      "src": "animations/plank.json"
+    },
+    "cues": [
+      "Push floor away through shoulder blades",
+      "Tuck pelvis under and squeeze glutes",
+      "Maintain a rigid straight line from head to heels"
+    ],
+    "safety": "Stop immediately if your lower back sags or begins to hyperextend."
+  },
+  {
+    "id": "hollow_hold",
+    "name": "Hollow Body Hold",
+    "type": "hold",
+    "media": {
+      "type": "animation",
+      "src": "animations/hollow_hold.json"
+    },
+    "cues": [
+      "Press lower back completely flat against the floor",
+      "Point toes and squeeze inner thighs together",
+      "Reach arms overhead with biceps by your ears"
+    ],
+    "safety": "Elevate legs or bend knees if lower back lifts off the floor."
+  },
+  {
+    "id": "glute_bridge",
+    "name": "Glute Bridge",
+    "type": "reps",
+    "media": {
+      "type": "animation",
+      "src": "animations/glute_bridge.json"
+    },
+    "cues": [
+      "Drive through heels to lift hips upward",
+      "Squeeze glutes firmly at the top lockout",
+      "Keep ribcage depressed to protect the lumbar spine"
+    ],
+    "safety": "Do not hyperextend the lower back at the top of the bridge."
+  },
+  {
+    "id": "scapular_pushups",
+    "name": "Scapular Push-ups",
+    "type": "reps",
+    "media": {
+      "type": "animation",
+      "src": "animations/scapular_pushups.json"
+    },
+    "cues": [
+      "Lock elbows straight throughout the entire movement",
+      "Protract: push floor away and spread shoulder blades",
+      "Retract: let chest sink smoothly between shoulder blades"
+    ],
+    "safety": "Isolate movement purely to the shoulder blades without bending elbows."
+  },
+  {
+    "id": "wall_plank",
+    "name": "Wall Plank",
+    "type": "hold",
+    "media": {
+      "type": "animation",
+      "src": "animations/wall_plank.json"
+    },
+    "cues": [
+      "Place feet on the wall at hip height",
+      "Push through hands into maximal shoulder protraction",
+      "Hold a tight hollow body shape without sagging"
+    ],
+    "safety": "Ensure feet have firm grip against the wall to prevent slipping."
+  },
+  {
+    "id": "pike_hold",
+    "name": "Pike Hold",
+    "type": "hold",
+    "media": {
+      "type": "animation",
+      "src": "animations/pike_hold.json"
+    },
+    "cues": [
+      "Walk feet toward hands until hips are stacked over shoulders",
+      "Push actively into the floor through straight arms",
+      "Look between hands with neutral neck alignment"
+    ],
+    "safety": "Step feet down gently if shoulder fatigue threatens your overhead position."
+  },
+  {
+    "id": "pike_pushups",
+    "name": "Pike Push-ups",
+    "type": "reps",
+    "media": {
+      "type": "animation",
+      "src": "animations/pike_pushups.json"
+    },
+    "cues": [
+      "Shift head forward creating a tripod with hands",
+      "Lower with control until head lightly grazes the floor",
+      "Press upward and push head back through shoulders"
+    ],
+    "safety": "Control the descent carefully to prevent any impact on the head or neck."
+  },
+  {
+    "id": "hollow_rocks",
+    "name": "Hollow Rocks",
+    "type": "reps",
+    "media": {
+      "type": "animation",
+      "src": "animations/hollow_rocks.json"
+    },
+    "cues": [
+      "Lock into a solid hollow body position",
+      "Rock smoothly from glutes to mid-back",
+      "Keep body shape completely rigid without swinging limbs"
+    ],
+    "safety": "Stop immediately if lower back flattens violently or aches."
+  },
+  {
+    "id": "wall_walk",
+    "name": "Wall Walk",
+    "type": "reps",
+    "media": {
+      "type": "animation",
+      "src": "animations/wall_walk.json"
+    },
+    "cues": [
+      "Step feet up wall while walking hands back smoothly",
+      "Keep core locked in a hollow alignment",
+      "Walk hands out with control before stepping down"
+    ],
+    "safety": "Only walk in as close to the wall as you can safely and calmly walk back down."
+  },
+  {
+    "id": "chest_to_wall_hold",
+    "name": "Chest-to-Wall Handstand Hold",
+    "type": "hold",
+    "media": {
+      "type": "animation",
+      "src": "animations/chest_to_wall_hold.json"
+    },
+    "cues": [
+      "Only toes and chest lightly touch the wall",
+      "Push tall through shoulders reaching toward ears",
+      "Look at floor between thumbs with neutral neck"
+    ],
+    "safety": "Always exit before complete exhaustion so you have control to step down safely."
+  },
+  {
+    "id": "wall_shoulder_taps",
+    "name": "Wall Shoulder Taps",
+    "type": "reps",
+    "media": {
+      "type": "animation",
+      "src": "animations/wall_shoulder_taps.json"
+    },
+    "cues": [
+      "Shift weight smoothly over supporting arm",
+      "Tap opposite shoulder with control",
+      "Keep core tight and minimize hip swaying"
+    ],
+    "safety": "Perform deliberate, controlled taps to maintain lateral stability."
+  },
+  {
+    "id": "handstand_shrugs",
+    "name": "Handstand Shrugs",
+    "type": "reps",
+    "media": {
+      "type": "animation",
+      "src": "animations/handstand_shrugs.json"
+    },
+    "cues": [
+      "In handstand position, keep arms locked straight",
+      "Sink slightly into shoulder depression",
+      "Push vigorously into maximal shoulder elevation toward ears"
+    ],
+    "safety": "Keep elbows locked straight and do not arch your lower back."
+  },
+  {
+    "id": "toe_pulls",
+    "name": "Toe Pulls",
+    "type": "reps",
+    "media": {
+      "type": "animation",
+      "src": "animations/toe_pulls.json"
+    },
+    "cues": [
+      "In chest-to-wall handstand, grip floor with fingertips",
+      "Pull toes off wall using finger pressure and core tension",
+      "Float briefly in balance and tap back softly"
+    ],
+    "safety": "Use fingertip grip to prevent overbalancing away from the wall."
+  },
+  {
+    "id": "heel_pulls",
+    "name": "Heel Pulls",
+    "type": "reps",
+    "media": {
+      "type": "animation",
+      "src": "animations/heel_pulls.json"
+    },
+    "cues": [
+      "In back-to-wall handstand, press palms and open shoulders",
+      "Pull heels off wall by engaging core and shoulders",
+      "Catch momentary balance before touching wall again"
+    ],
+    "safety": "Be prepared to step down if you overbalance away from the wall."
+  },
+  {
+    "id": "back_to_wall_kickups",
+    "name": "Back-to-Wall Kick-ups",
+    "type": "reps",
+    "media": {
+      "type": "animation",
+      "src": "animations/back_to_wall_kickups.json"
+    },
+    "cues": [
+      "Place hands about 6-8 inches from the wall",
+      "Kick lead leg up while keeping arms firmly locked",
+      "Land heels softly against wall without rebounding"
+    ],
+    "safety": "Kick up with controlled power to avoid slamming into the wall or jarring wrists."
+  },
+  {
+    "id": "kickups_away_from_wall",
+    "name": "Kick-ups Away From Wall",
+    "type": "reps",
+    "media": {
+      "type": "animation",
+      "src": "animations/kickups_away_from_wall.json"
+    },
+    "cues": [
+      "Set hands shoulder-width apart with fingers gripping floor",
+      "Kick up smoothly aiming for the vertical balance line",
+      "Bail out sideways immediately if overbalancing"
+    ],
+    "safety": "Ensure you have clear space around you and have mastered bailout mechanics."
+  },
+  {
+    "id": "cartwheel_bailout",
+    "name": "Cartwheel Bailout",
+    "type": "reps",
+    "media": {
+      "type": "animation",
+      "src": "animations/cartwheel_bailout.json"
+    },
+    "cues": [
+      "When falling forward, pivot weight onto one hand",
+      "Step lead foot down to the side outside your hand",
+      "Turn body sideways into a smooth, standing finish"
+    ],
+    "safety": "Practice at low height first until the lateral step-down becomes an automatic reflex."
+  },
+  {
+    "id": "forward_roll_bailout",
+    "name": "Forward Roll Bailout",
+    "type": "reps",
+    "media": {
+      "type": "animation",
+      "src": "animations/forward_roll_bailout.json"
+    },
+    "cues": [
+      "Tuck chin tightly against chest as you bend elbows",
+      "Round upper back to create a smooth rolling surface",
+      "Roll smoothly onto shoulders and spine without hitting head"
+    ],
+    "safety": "Never attempt without fully tucking your chin to protect your neck and head."
+  },
+  {
+    "id": "freestanding_attempts",
+    "name": "Freestanding Handstand Attempts",
+    "type": "hold",
+    "media": {
+      "type": "animation",
+      "src": "animations/freestanding_attempts.json"
+    },
+    "cues": [
+      "Grip floor with spider fingers to micro-adjust balance",
+      "Stack wrists, shoulders, hips, and ankles in one line",
+      "Breathe smoothly while holding active shoulder elevation"
+    ],
+    "safety": "Always bail out safely the moment your alignment breaks."
+  },
+  {
+    "id": "shoulder_stretch",
+    "name": "Shoulder Stretch",
+    "type": "hold",
+    "media": {
+      "type": "animation",
+      "src": "animations/shoulder_stretch.json"
+    },
+    "cues": [
+      "Place hands elevated on wall or box",
+      "Gently sink chest toward floor opening armpits",
+      "Breathe deeply into tight areas without forcing range"
+    ],
+    "safety": "Do not force range of motion if you experience sharp pinching in the shoulders."
+  },
+  {
+    "id": "wrist_stretch",
+    "name": "Wrist Stretch",
+    "type": "hold",
+    "media": {
+      "type": "animation",
+      "src": "animations/wrist_stretch.json"
+    },
+    "cues": [
+      "Place backs of hands on floor with fingers pointing back",
+      "Gently lean hips back to stretch wrist extensors",
+      "Shake out hands and rotate wrists after holding"
+    ],
+    "safety": "Apply gentle pressure only and release immediately if joint pain occurs."
+  },
+  {
+    "id": "childs_pose",
+    "name": "Child's Pose",
+    "type": "hold",
+    "media": {
+      "type": "animation",
+      "src": "animations/childs_pose.json"
+    },
+    "cues": [
+      "Sit hips back onto heels with knees comfortably wide",
+      "Extend arms forward resting forehead on the floor",
+      "Breathe deeply into your back and release all tension"
+    ],
+    "safety": "Place a cushion under hips or knees if joint compression causes discomfort."
+  }
+]
