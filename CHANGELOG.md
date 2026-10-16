@@ -25,6 +25,21 @@ All notable changes to this project will be documented in this file.
 - Configuration templates: `.env.example`, `.gitignore`, and `README.md`.
 - Added `generate:plan` and `validate:plan` npm scripts.
 
+## [0.3.0] - 2026-10-16
+
+### Added
+- Pure progression engine in `src/features/progression/progression.js` implementing SRS 3.2 rules:
+  - Sequential day progression with local calendar day unlocking (`REQUIRE_NEXT_LOCAL_DAY`), local midnight unlocking, and day statuses (`completed`, `unlocked`, `locked`).
+  - Rest day completion logic with streak continuation.
+  - Phase gate constraints preventing unlocking next phase days when preceding phase test criteria are failed/unmet.
+  - 48-hour retest cooldown rule (`canRetestPhase`).
+  - Safe replay rules: replaying earlier days never lowers `current_unlocked_day` or `current_phase`.
+  - Streak tracking: maintains streak if completion gap is <= 2 calendar days, resets on 3-day gaps, and prevents duplicate increments on identical days.
+- Progression database repository in `src/features/progression/progressionRepo.js`:
+  - Dedicated Supabase interface for `user_progression`, `workout_logs` (upserts with `rest` exercise_id on rest days), and `phase_test_results`.
+  - Small, composable async functions tailored for offline sync wrapping in Prompt 9.
+- Vitest unit tests in `src/features/progression/progression.test.js` (26 test cases) and `src/features/progression/progressionRepo.test.js` (7 test cases).
+
 ## [0.2.0] - 2026-10-13
 
 ### Added
