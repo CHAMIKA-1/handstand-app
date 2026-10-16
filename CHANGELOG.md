@@ -24,3 +24,20 @@ All notable changes to this project will be documented in this file.
 - Vitest test suite (`src/App.test.jsx`) and ESLint 9 configuration.
 - Configuration templates: `.env.example`, `.gitignore`, and `README.md`.
 - Added `generate:plan` and `validate:plan` npm scripts.
+
+## [0.2.0] - 2026-10-13
+
+### Added
+- Database migration `supabase/migrations/001_init.sql` defining 6 tables: `profiles`, `user_progression`, `body_metrics`, `workout_logs`, `phase_test_results`, and `hold_logs` with cascading deletes, indexes, and full Row Level Security (RLS) policies bound to `auth.uid()`.
+- PostgreSQL security definer trigger `on_auth_user_created` (`public.handle_new_user`) auto-provisioning `profiles` and `user_progression` on `auth.users` insert.
+- Supabase JS client (`src/lib/supabaseClient.js`) initialized from environment variables with graceful fallback and session persistence.
+- React Auth context architecture (`AuthContext.js`, `AuthProvider.jsx`, `useAuth.js`) supporting `signUp`, `signIn`, `signOut`, `resetPassword`, `updatePassword`, profile fetching, and session persistence.
+- Route protection wrapper (`ProtectedRoute.jsx`) enforcing authentication and initial onboarding completion for training screens.
+- Authentication screens:
+  - `LoginScreen.jsx` with sign-in and sign-up toggle, Terms & Privacy checkbox, and forgot password link.
+  - `ResetPasswordScreen.jsx` with email recovery request and password update handling.
+  - `OnboardingScreen.jsx` collecting personal metrics (height, weight, age, gender), minimum age enforcement (`MIN_AGE = 16`), 5-question health screening with medical clearance notice, and safety disclaimer acceptance (`v1.0`).
+  - Legal placeholder screens `TermsScreen.jsx` (`/terms`) and `PrivacyScreen.jsx` (`/privacy`).
+- Manual RLS verification test suite in `docs/rls-test.md` covering unauthenticated access, self-service CRUD, cross-user read/write isolation, and cascading deletions.
+- Vitest smoke test coverage for Supabase client, auth constants, and auth screen exports.
+

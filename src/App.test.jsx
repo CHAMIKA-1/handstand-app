@@ -1,6 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { App } from './App';
 import { usePWAInstall } from './hooks/usePWAInstall';
+import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
+import {
+  MIN_AGE,
+  DISCLAIMER_VERSION,
+  HEALTH_SCREENING_QUESTIONS,
+  SAFETY_DISCLAIMER_POINTS,
+} from './features/auth/authConstants';
+import { LoginScreen } from './features/auth/LoginScreen';
+import { ResetPasswordScreen } from './features/auth/ResetPasswordScreen';
+import { OnboardingScreen } from './features/auth/OnboardingScreen';
 import workoutPlan from './data/workoutPlan.json';
 import phases from './data/phases.json';
 import exercises from './data/exercises.json';
@@ -20,5 +30,29 @@ describe('App Shell & Curriculum Smoke Tests', () => {
     expect(workoutPlan).toHaveLength(182);
     expect(phases).toHaveLength(6);
     expect(exercises.length).toBeGreaterThanOrEqual(20);
+  });
+});
+
+describe('Database & Auth Modules', () => {
+  it('Supabase client is configured and exports client instance', () => {
+    expect(supabase).toBeDefined();
+    expect(supabase.auth).toBeDefined();
+    expect(typeof isSupabaseConfigured).toBe('boolean');
+  });
+
+  it('Auth constants conform to SRS requirements', () => {
+    expect(MIN_AGE).toBe(16);
+    expect(DISCLAIMER_VERSION).toBe('1.0');
+    expect(HEALTH_SCREENING_QUESTIONS).toHaveLength(5);
+    expect(SAFETY_DISCLAIMER_POINTS.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('Auth screen components are defined and export functions', () => {
+    expect(LoginScreen).toBeDefined();
+    expect(typeof LoginScreen).toBe('function');
+    expect(ResetPasswordScreen).toBeDefined();
+    expect(typeof ResetPasswordScreen).toBe('function');
+    expect(OnboardingScreen).toBeDefined();
+    expect(typeof OnboardingScreen).toBe('function');
   });
 });

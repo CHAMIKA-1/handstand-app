@@ -4,14 +4,20 @@ import { Zap } from 'lucide-react';
 
 export function AppShell() {
   const location = useLocation();
-  const isLoginPage = location.pathname === '/login';
+  const isMinimalLayout = [
+    '/login',
+    '/reset-password',
+    '/onboarding',
+    '/terms',
+    '/privacy',
+  ].includes(location.pathname);
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col items-center">
       {/* Mobile container constraint: 390px-480px width mobile viewport */}
       <div className="w-full max-w-md min-h-screen bg-zinc-950 flex flex-col relative border-x border-zinc-900/60 shadow-2xl">
-        {/* Mobile Header */}
-        {!isLoginPage && (
+        {/* Mobile Header (hidden on auth & onboarding flows) */}
+        {!isMinimalLayout && (
           <header className="sticky top-0 z-40 bg-zinc-950/85 backdrop-blur-md border-b border-zinc-800/80 px-4 pt-safe py-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center shadow-inner">
@@ -34,12 +40,12 @@ export function AppShell() {
         )}
 
         {/* Screen Content */}
-        <main className={`flex-1 flex flex-col px-4 py-4 ${!isLoginPage ? 'pb-24' : ''}`}>
+        <main className={`flex-1 flex flex-col px-4 py-4 ${!isMinimalLayout ? 'pb-24' : ''}`}>
           <Outlet />
         </main>
 
-        {/* Bottom Tab Bar (hidden on login screen) */}
-        {!isLoginPage && <BottomTabBar />}
+        {/* Bottom Tab Bar (hidden on auth & onboarding flows) */}
+        {!isMinimalLayout && <BottomTabBar />}
       </div>
     </div>
   );

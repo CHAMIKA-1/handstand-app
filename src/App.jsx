@@ -5,17 +5,69 @@ import { RoadmapScreen } from './features/roadmap/RoadmapScreen';
 import { HealthScreen } from './features/health/HealthScreen';
 import { ProfileScreen } from './features/profile/ProfileScreen';
 import { LoginScreen } from './features/auth/LoginScreen';
+import { ResetPasswordScreen } from './features/auth/ResetPasswordScreen';
+import { OnboardingScreen } from './features/auth/OnboardingScreen';
+import { TermsScreen } from './features/legal/TermsScreen';
+import { PrivacyScreen } from './features/legal/PrivacyScreen';
+import { ProtectedRoute } from './features/auth/ProtectedRoute';
 
 export function App() {
   return (
     <Routes>
       <Route element={<AppShell />}>
-        <Route path="/" element={<WorkoutScreen />} />
-        <Route path="/roadmap" element={<RoadmapScreen />} />
-        <Route path="/health" element={<HealthScreen />} />
-        <Route path="/profile" element={<ProfileScreen />} />
+        {/* Core app routes guarded by ProtectedRoute */}
+        <Route
+          path="/"
+          element={
+            <ProtectedRoute>
+              <WorkoutScreen />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/roadmap"
+          element={
+            <ProtectedRoute>
+              <RoadmapScreen />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/health"
+          element={
+            <ProtectedRoute>
+              <HealthScreen />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <ProfileScreen />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Auth routes */}
         <Route path="/login" element={<LoginScreen />} />
-        {/* Redirect unknown routes back to Workout tab */}
+        <Route path="/reset-password" element={<ResetPasswordScreen />} />
+
+        {/* Onboarding screen requires authenticated user */}
+        <Route
+          path="/onboarding"
+          element={
+            <ProtectedRoute requireOnboarding={false}>
+              <OnboardingScreen />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Legal routes */}
+        <Route path="/terms" element={<TermsScreen />} />
+        <Route path="/privacy" element={<PrivacyScreen />} />
+
+        {/* Fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

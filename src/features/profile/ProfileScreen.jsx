@@ -1,9 +1,14 @@
 import { Link } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
-import { Download, CheckCircle, Smartphone, User, Shield, LogIn, ExternalLink } from 'lucide-react';
+import { Download, CheckCircle, Smartphone, User, Shield, LogIn, LogOut, ExternalLink } from 'lucide-react';
 
 export function ProfileScreen() {
+  const { user, profile, signOut, isGuest } = useAuth();
   const { isInstallable, isInstalled, installApp, isIOS } = usePWAInstall();
+
+  const displayName = profile?.full_name || user?.email?.split('@')[0] || (isGuest ? 'Guest Athlete' : 'Athlete Profile');
+  const userSubtitle = user ? user.email : (isGuest ? 'Offline Guest Mode' : 'Not Signed In');
 
   return (
     <div className="space-y-4">
@@ -12,12 +17,19 @@ export function ProfileScreen() {
         <div className="w-14 h-14 rounded-full bg-zinc-800 border-2 border-neon/50 flex items-center justify-center text-neon">
           <User size={28} />
         </div>
-        <div>
-          <h2 className="text-base font-bold text-zinc-100">Athlete Profile</h2>
-          <p className="text-xs text-zinc-400">Offline PWA mode active</p>
-          <span className="inline-block mt-1 text-[10px] font-mono text-cyan-400 bg-cyan-950/70 border border-cyan-800/40 px-2 py-0.5 rounded">
-            Level 1 Novice
-          </span>
+        <div className="flex-1 min-w-0">
+          <h2 className="text-base font-bold text-zinc-100 truncate">{displayName}</h2>
+          <p className="text-xs text-zinc-400 truncate">{userSubtitle}</p>
+          <div className="flex items-center gap-2 mt-1">
+            <span className="text-[10px] font-mono text-cyan-400 bg-cyan-950/70 border border-cyan-800/40 px-2 py-0.5 rounded">
+              Phase 1 • Day 1
+            </span>
+            {profile?.height_cm && profile?.weight_kg && (
+              <span className="text-[10px] font-mono text-zinc-400 bg-zinc-800 px-2 py-0.5 rounded">
+                {profile.height_cm}cm / {profile.weight_kg}kg
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
@@ -35,7 +47,6 @@ export function ProfileScreen() {
           </p>
         </div>
 
-        {/* Installation status / Action */}
         {isInstalled ? (
           <div className="bg-zinc-950/80 border border-emerald-900/50 rounded-xl p-3 flex items-center gap-3 text-emerald-400">
             <CheckCircle size={20} className="shrink-0" />
@@ -81,23 +92,38 @@ export function ProfileScreen() {
 
       {/* Account & Settings Links */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden divide-y divide-zinc-800/60">
-        <Link
-          to="/login"
-          className="min-h-[48px] px-4 py-3 flex items-center justify-between hover:bg-zinc-800/40 transition-colors"
-        >
-          <div className="flex items-center gap-3 text-sm text-zinc-200">
-            <LogIn size={18} className="text-cyan-400" />
-            <span>Account Login / Supabase Auth</span>
-          </div>
-          <ExternalLink size={16} className="text-zinc-500" />
-        </Link>
+        {user ? (
+          <button
+            type="button"
+            onClick={signOut}
+            className="w-full min-h-[48px] px-4 py-3 flex items-center justify-between hover:bg-zinc-800/40 transition-colors text-left"
+          >
+            <div className="flex items-center gap-3 text-sm text-rose-400">
+              <LogOut size={18} />
+              <span>Sign Out ({user.email})</span>
+            </div>
+          </button>
+        ) : (
+          <Link
+            to="/login"
+            className="min-h-[48px] px-4 py-3 flex items-center justify-between hover:bg-zinc-800/40 transition-colors"
+          >
+            <div className="flex items-center gap-3 text-sm text-zinc-200">
+              <LogIn size={18} className="text-cyan-400" />
+              <span>Account Login / Supabase Auth</span>
+            </div>
+            <ExternalLink size={16} className="text-zinc-500" />
+          </Link>
+        )}
 
         <div className="min-h-[48px] px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3 text-sm text-zinc-200">
             <Shield size={18} className="text-neon" />
             <span>Safety Disclaimer & Terms</span>
           </div>
-          <span className="text-xs text-zinc-500">Accepted</span>
+          <span className="text-xs text-zinc-500">
+            {profile?.disclaimer_accepted_at ? 'Accepted' : 'Required'}
+          </span>
         </div>
       </div>
     </div>

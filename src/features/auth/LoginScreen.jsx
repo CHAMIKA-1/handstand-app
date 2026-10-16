@@ -1,92 +1,206 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, Lock, Mail, ShieldCheck } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Lock, Mail, User, Loader2 } from 'lucide-react';
+import { useAuth } from './useAuth';
+import { AuthNotice } from './AuthNotice';
 
 export function LoginScreen() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { user, profile, signIn, signUp, continueAsGuest, isSupabaseConfigured } = useAuth();
+
+  const [mode, setMode] = useState('signin'); // 'signin' | 'signup'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    if (user) {
+      if (profile && (!profile.disclaimer_accepted_at || !profile.screening_completed_at)) {
+        navigate('/onboarding', { replace: true });
+      } else {
+        const destination = location.state?.from?.pathname || '/';
+        navigate(destination, { replace: true });
+      }
+    }
+  }, [user, profile, navigate, location.state]);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorMsg('');
+    setInfoMsg('');
+
+    if (mode === 'signup' && !termsAccepted) {
+      setErrorMsg('You must agree to the Terms of Service and Privacy Policy to create an account.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      if (mode === 'signin') {
+        await signIn({ email: email.trim(), password });
+      } else {
+        const data = await signUp({
+          email: email.trim(),
+          password,
+          fullName: fullName.trim(),
+          termsAccepted: true,
+        });
+        if (data?.session) {
+          navigate('/onboarding', { replace: true });
+        } else if (data?.user && !data?.session) {
+          setInfoMsg('Account created! If email confirmation is enabled, please verify your email before logging in.');
+        }
+      }
+    } catch (err) {
+      setErrorMsg(err.message || 'Authentication failed. Please check your credentials.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGuestClick = () => {
+    continueAsGuest();
+    navigate('/');
   };
 
   return (
-    <div className="flex-1 flex flex-col justify-between max-w-sm mx-auto w-full py-4">
-      <div className="space-y-6">
-        {/* Back Link */}
-        <Link
-          to="/"
-          className="inline-flex items-center gap-2 text-xs text-zinc-400 hover:text-zinc-200 min-h-[44px] -ml-1 px-1"
-        >
-          <ArrowLeft size={16} />
-          <span>Back to Training</span>
-        </Link>
-
-        {/* Header */}
-        <div className="space-y-2">
+    <div className="flex-1 flex flex-col justify-between max-w-sm mx-auto w-full py-2">
+      <div className="space-y-5">
+        <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-950/70 border border-cyan-800/50 text-[11px] font-semibold text-cyan-400">
-            <Lock size={12} /> Supabase Auth Placeholder
+            <Lock size={12} /> Supabase Authentication
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-zinc-100">Welcome Back</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-zinc-100">
+            {mode === 'signin' ? 'Welcome Back' : 'Create Account'}
+          </h2>
           <p className="text-xs text-zinc-400">
-            Sign in to sync your calisthenics progression, roadmap milestones, and hold timers across devices.
+            {mode === 'signin'
+              ? 'Sign in to access your saved progressions and metrics.'
+              : 'Start your 6-month journey from zero to freestanding handstand.'}
           </p>
         </div>
 
-        {/* Placeholder Login Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
+        <div className="grid grid-cols-2 p-1 bg-zinc-900 border border-zinc-800 rounded-xl text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => { setMode('signin'); setErrorMsg(''); }}
+            className={`py-2 rounded-lg transition-all ${
+              mode === 'signin' ? 'bg-zinc-800 text-neon shadow-sm' : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            onClick={() => { setMode('signup'); setErrorMsg(''); }}
+            className={`py-2 rounded-lg transition-all ${
+              mode === 'signup' ? 'bg-zinc-800 text-neon shadow-sm' : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            Sign Up
+          </button>
+        </div>
+
+        <AuthNotice
+          isSupabaseConfigured={isSupabaseConfigured}
+          errorMsg={errorMsg}
+          infoMsg={infoMsg}
+        />
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          {mode === 'signup' && (
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-zinc-300">Full Name</label>
+              <div className="relative">
+                <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500" />
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Alex Athlete"
+                  className="w-full min-h-[44px] bg-zinc-900 border border-zinc-800 rounded-xl pl-10 pr-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-neon focus:ring-1 focus:ring-neon"
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-1">
             <label className="text-xs font-medium text-zinc-300">Email Address</label>
             <div className="relative">
               <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500" />
               <input
                 type="email"
+                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="athlete@example.com"
-                className="w-full min-h-[44px] bg-zinc-900 border border-zinc-800 rounded-xl pl-10 pr-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-neon focus:ring-1 focus:ring-neon transition-colors"
+                className="w-full min-h-[44px] bg-zinc-900 border border-zinc-800 rounded-xl pl-10 pr-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-neon focus:ring-1 focus:ring-neon"
               />
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-zinc-300">Password</label>
+          <div className="space-y-1">
+            <div className="flex justify-between items-center">
+              <label className="text-xs font-medium text-zinc-300">Password</label>
+              {mode === 'signin' && (
+                <Link to="/reset-password" className="text-[11px] text-zinc-400 hover:text-neon transition-colors">
+                  Forgot password?
+                </Link>
+              )}
+            </div>
             <div className="relative">
               <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500" />
               <input
                 type="password"
+                required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••••"
-                className="w-full min-h-[44px] bg-zinc-900 border border-zinc-800 rounded-xl pl-10 pr-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-neon focus:ring-1 focus:ring-neon transition-colors"
+                className="w-full min-h-[44px] bg-zinc-900 border border-zinc-800 rounded-xl pl-10 pr-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-neon focus:ring-1 focus:ring-neon"
               />
             </div>
           </div>
 
+          {mode === 'signup' && (
+            <div className="pt-1">
+              <label className="flex items-start gap-2.5 cursor-pointer text-xs text-zinc-400">
+                <input
+                  type="checkbox"
+                  checked={termsAccepted}
+                  onChange={(e) => setTermsAccepted(e.target.checked)}
+                  className="mt-0.5 rounded border-zinc-700 bg-zinc-900 text-neon focus:ring-neon"
+                />
+                <span className="leading-tight">
+                  I agree to the <Link to="/terms" className="text-neon hover:underline">Terms</Link> and <Link to="/privacy" className="text-neon hover:underline">Privacy Policy</Link>.
+                </span>
+              </label>
+            </div>
+          )}
+
           <button
             type="submit"
+            disabled={loading}
             className="w-full min-h-[44px] rounded-xl bg-neon text-zinc-950 font-bold text-sm hover:bg-neon/90 active:scale-98 transition-all shadow-[0_0_15px_rgba(57,255,20,0.25)] flex items-center justify-center gap-2"
           >
-            <span>Sign In (Placeholder)</span>
+            {loading ? <Loader2 size={18} className="animate-spin" /> : <span>{mode === 'signin' ? 'Sign In' : 'Create Account'}</span>}
           </button>
         </form>
-
-        {/* Notice */}
-        <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-3 flex items-start gap-2.5 text-xs text-zinc-400">
-          <ShieldCheck size={16} className="text-cyan-400 shrink-0 mt-0.5" />
-          <p>
-            No Supabase connection in this task. Authentication, session persistence, and Row Level Security will be wired in upcoming modules.
-          </p>
-        </div>
       </div>
 
       <div className="text-center pt-6">
-        <Link
-          to="/"
+        <button
+          type="button"
+          onClick={handleGuestClick}
           className="text-xs text-zinc-400 hover:text-neon transition-colors min-h-[44px] inline-flex items-center"
         >
           Continue as Guest (Offline Mode) &rarr;
-        </Link>
+        </button>
       </div>
     </div>
   );
