@@ -89,7 +89,7 @@ export function OnboardingScreen() {
       if (metricError) throw metricError;
 
       await refreshProfile();
-      navigate('/', { replace: true });
+      navigate('/placement', { replace: true });
     } catch (err) {
       setErrorMsg(err.message || 'Failed to save onboarding data.');
     } finally {

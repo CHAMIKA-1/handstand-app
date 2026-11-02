@@ -1,6 +1,9 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AppShell } from './features/navigation/AppShell';
 import { WorkoutScreen } from './features/workout/WorkoutScreen';
+import { DayDetailScreen } from './features/workout/DayDetailScreen';
+import { PhaseTestScreen } from './features/progression/PhaseTestScreen';
+import { PlacementScreen } from './features/progression/PlacementScreen';
 import { RoadmapScreen } from './features/roadmap/RoadmapScreen';
 import { HealthScreen } from './features/health/HealthScreen';
 import { ProfileScreen } from './features/profile/ProfileScreen';
@@ -21,6 +24,30 @@ export function App() {
           element={
             <ProtectedRoute>
               <WorkoutScreen />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/day/:dayNumber"
+          element={
+            <ProtectedRoute>
+              <DayDetailScreen />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/phase-test/:phase"
+          element={
+            <ProtectedRoute>
+              <PhaseTestScreen />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/placement"
+          element={
+            <ProtectedRoute>
+              <PlacementScreen />
             </ProtectedRoute>
           }
         />

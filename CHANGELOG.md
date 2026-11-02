@@ -25,7 +25,21 @@ All notable changes to this project will be documented in this file.
 - Configuration templates: `.env.example`, `.gitignore`, and `README.md`.
 - Added `generate:plan` and `validate:plan` npm scripts.
 
-## [0.3.0] - 2026-10-16
+## [0.4.0] - 2026-11-02
+
+### Added
+- Workout tab screen suite:
+  - Removed all hard-coded placeholder routine items; training content, exercises, set counts, and durations dynamically load from `workoutPlan.json` and `exercises.json`.
+  - Current phase header (`PhaseHeader.jsx`) showing phase title, weeks/days span, and milestone test targets from `phases.json`.
+  - 26-week collapsible list (`WeekAccordion.jsx` and `DayListItem.jsx`) with the current week expanded by default and day states: locked (disabled/greyed out), unlocked, completed (check mark), rest, and test.
+  - 'Today' hero card (`TodayCard.jsx`) showing day title, estimated duration, exercise count, streak with flame icon, and primary action buttons.
+  - Rest day completion flow with 'Rest day done' button recording `exercise_id = 'rest'` to `workout_logs` and advancing streak and progression via `progressionRepo.js`.
+  - Day routine detail screen (`DayDetailScreen.jsx` at `/day/:dayNumber`) displaying structured blocks (`DayBlockItem.jsx`) with warm-up, skill, strength, and cool-down sections.
+  - Phase Test screen (`PhaseTestScreen.jsx` and `PhaseTestOutcome.jsx` at `/phase-test/:phase`) calculating pass/fail against `phases.json`, saving to `phase_test_results`, and displaying the exact date & time the retest becomes available on failure with 48h cooldown enforcement.
+  - New user placement test flow (`PlacementScreen.jsx` and `PlacementCompleteStep.jsx` at `/placement`) letting experienced athletes test out of Phase 1 and Phase 2 with a strict maximum starting phase of 3 (preserving Phase 5 bail-out safety curriculum).
+  - Pure placement evaluation logic (`placement.js`) and Vitest test suite (`placement.test.js`) with 9 unit tests.
+  - Progression React hook (`useProgression.js`) orchestrating repository reads, rest day completion, benchmark submissions, and placement updates.
+
 
 ### Added
 - Pure progression engine in `src/features/progression/progression.js` implementing SRS 3.2 rules:

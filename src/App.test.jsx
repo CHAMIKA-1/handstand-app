@@ -11,6 +11,10 @@ import {
 import { LoginScreen } from './features/auth/LoginScreen';
 import { ResetPasswordScreen } from './features/auth/ResetPasswordScreen';
 import { OnboardingScreen } from './features/auth/OnboardingScreen';
+import { WorkoutScreen } from './features/workout/WorkoutScreen';
+import { DayDetailScreen } from './features/workout/DayDetailScreen';
+import { PhaseTestScreen } from './features/progression/PhaseTestScreen';
+import { PlacementScreen } from './features/progression/PlacementScreen';
 import workoutPlan from './data/workoutPlan.json';
 import phases from './data/phases.json';
 import exercises from './data/exercises.json';
@@ -19,6 +23,17 @@ describe('App Shell & Curriculum Smoke Tests', () => {
   it('App component is defined and is a valid React functional component', () => {
     expect(App).toBeDefined();
     expect(typeof App).toBe('function');
+  });
+
+  it('Workout tab and progression screens are defined functional components', () => {
+    expect(WorkoutScreen).toBeDefined();
+    expect(typeof WorkoutScreen).toBe('function');
+    expect(DayDetailScreen).toBeDefined();
+    expect(typeof DayDetailScreen).toBe('function');
+    expect(PhaseTestScreen).toBeDefined();
+    expect(typeof PhaseTestScreen).toBe('function');
+    expect(PlacementScreen).toBeDefined();
+    expect(typeof PlacementScreen).toBe('function');
   });
 
   it('usePWAInstall hook is defined and is a function', () => {

@@ -8,6 +8,7 @@ export function AppShell() {
     '/login',
     '/reset-password',
     '/onboarding',
+    '/placement',
     '/terms',
     '/privacy',
   ].includes(location.pathname);
