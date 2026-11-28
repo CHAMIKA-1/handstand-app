@@ -1,52 +1,94 @@
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation, Link } from 'react-router-dom';
+import { Shield } from 'lucide-react';
 import { BottomTabBar } from './BottomTabBar';
-import { Zap } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
+import { PWAInstallBanner } from './PWAInstallBanner';
+import { SWUpdateToast } from './SWUpdateToast';
+import { useAuth } from '../auth/useAuth';
+import { useProgression } from '../progression/useProgression';
+import { isAdminUser } from '../admin/adminAuth';
 
 export function AppShell() {
   const location = useLocation();
-  const isMinimalLayout = [
-    '/login',
-    '/reset-password',
-    '/onboarding',
-    '/placement',
-    '/terms',
-    '/privacy',
-  ].includes(location.pathname);
+  const { user, profile } = useAuth();
+  const { progression } = useProgression();
+  const showAdminEntry = Boolean(user && isAdminUser(user, profile));
+
+  const isMinimalLayout =
+    [
+      '/login',
+      '/reset-password',
+      '/onboarding',
+      '/placement',
+      '/terms',
+      '/privacy',
+    ].includes(location.pathname) || location.pathname.endsWith('/active');
+
+  const isAdminRoute = location.pathname === '/admin';
+  const currentPhase = progression?.current_phase || 1;
+  const currentDay = progression?.current_unlocked_day || 1;
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col items-center">
-      {/* Mobile container constraint: 390px-480px width mobile viewport */}
-      <div className="w-full max-w-md min-h-screen bg-zinc-950 flex flex-col relative border-x border-zinc-900/60 shadow-2xl">
-        {/* Mobile Header (hidden on auth & onboarding flows) */}
+    <div className="min-h-screen bg-[#0A0F14] text-zinc-100 flex flex-col items-center relative">
+      {/* Ambient top glow */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 h-56 bg-[radial-gradient(ellipse_at_top,rgba(6,182,212,0.12),transparent_65%)]" />
+
+      {/* Viewport container: wider on /admin, sleek mobile ergonomics elsewhere */}
+      <div
+        className={`w-full min-h-screen bg-[#0A0F14] flex flex-col relative border-x border-white/[0.06] shadow-2xl ${
+          isAdminRoute ? 'max-w-5xl' : 'max-w-md'
+        }`}
+      >
         {!isMinimalLayout && (
-          <header className="sticky top-0 z-40 bg-zinc-950/85 backdrop-blur-md border-b border-zinc-800/80 px-4 pt-safe py-3 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center shadow-inner">
-                <Zap size={16} className="text-neon" />
-              </div>
-              <div>
-                <h1 className="text-sm font-bold tracking-tight text-zinc-100 flex items-center gap-1.5">
-                  6 Month Handstand
-                  <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-cyan-950/80 text-cyan-400 border border-cyan-800/50">
-                    Phase 1
-                  </span>
+          <header className="sticky top-0 z-40 bg-[#0A0F14]/88 backdrop-blur-xl border-b border-white/10 px-4 pt-safe py-2.5 flex items-center justify-between gap-2">
+            <Link to="/" className="flex items-center gap-2.5 min-w-0">
+              <BrandLogo size={32} />
+              <div className="min-w-0">
+                <h1 className="text-sm font-extrabold tracking-tight text-slate-50 flex items-center gap-1.5 truncate">
+                  <span>6 Month Handstand</span>
                 </h1>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-cyan-950/80 text-cyan-400 border border-cyan-500/30">
+                    {`Phase ${currentPhase}`}
+                  </span>
+                  <span className="text-[10px] font-mono text-zinc-400">
+                    {`Day ${currentDay}`}
+                  </span>
+                </div>
               </div>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="inline-block w-2 h-2 rounded-full bg-neon animate-pulse" />
-              <span className="text-xs font-mono text-zinc-400">Day 1</span>
+            </Link>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {showAdminEntry && (
+                <Link
+                  to="/admin"
+                  aria-label="Open Admin Panel"
+                  className={`min-h-[32px] px-2.5 py-1 rounded-full border text-[11px] font-bold flex items-center gap-1 transition-all ${
+                    isAdminRoute
+                      ? 'bg-[#22C55E] text-zinc-950 border-[#22C55E]'
+                      : 'bg-zinc-900/90 border-cyan-500/40 text-cyan-300 hover:bg-cyan-950/60'
+                  }`}
+                >
+                  <Shield size={12} />
+                  <span>Admin</span>
+                </Link>
+              )}
+
+              <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-zinc-900/90 border border-white/10">
+                <span className="inline-block w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
+                <span className="text-[11px] font-mono text-zinc-300">{`Day ${currentDay}`}</span>
+              </div>
             </div>
           </header>
         )}
 
-        {/* Screen Content */}
-        <main className={`flex-1 flex flex-col px-4 py-4 ${!isMinimalLayout ? 'pb-24' : ''}`}>
+        <main className={`flex-1 flex flex-col px-4 py-4 relative z-10 ${!isMinimalLayout ? 'pb-nav-safe' : ''}`}>
+          {!isMinimalLayout && !isAdminRoute && <PWAInstallBanner />}
           <Outlet />
         </main>
 
-        {/* Bottom Tab Bar (hidden on auth & onboarding flows) */}
         {!isMinimalLayout && <BottomTabBar />}
+        <SWUpdateToast />
       </div>
     </div>
   );

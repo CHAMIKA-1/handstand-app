@@ -28,7 +28,7 @@ export function BottomTabBar() {
   return (
     <nav
       aria-label="Bottom Navigation"
-      className="fixed bottom-0 left-0 right-0 z-50 bg-zinc-900/95 backdrop-blur-lg border-t border-zinc-800 pb-safe transition-colors duration-200"
+      className="fixed bottom-0 left-0 right-0 z-50 bg-[#0A0F14]/92 backdrop-blur-xl border-t border-white/10 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.45)] transition-colors duration-200"
     >
       <div className="max-w-md mx-auto px-2 flex items-center justify-around">
         {navItems.map((item) => {

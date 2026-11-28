@@ -11,6 +11,9 @@ import {
 import { LoginScreen } from './features/auth/LoginScreen';
 import { ResetPasswordScreen } from './features/auth/ResetPasswordScreen';
 import { OnboardingScreen } from './features/auth/OnboardingScreen';
+import { AuthProvider } from './features/auth/AuthProvider';
+import { ProtectedRoute } from './features/auth/ProtectedRoute';
+import { ProfileScreen } from './features/profile/ProfileScreen';
 import { WorkoutScreen } from './features/workout/WorkoutScreen';
 import { DayDetailScreen } from './features/workout/DayDetailScreen';
 import { PhaseTestScreen } from './features/progression/PhaseTestScreen';
@@ -69,5 +72,11 @@ describe('Database & Auth Modules', () => {
     expect(typeof ResetPasswordScreen).toBe('function');
     expect(OnboardingScreen).toBeDefined();
     expect(typeof OnboardingScreen).toBe('function');
+    expect(AuthProvider).toBeDefined();
+    expect(typeof AuthProvider).toBe('function');
+    expect(ProtectedRoute).toBeDefined();
+    expect(typeof ProtectedRoute).toBe('function');
+    expect(ProfileScreen).toBeDefined();
+    expect(typeof ProfileScreen).toBe('function');
   });
 });

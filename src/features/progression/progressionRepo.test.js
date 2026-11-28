@@ -15,6 +15,7 @@ vi.mock('../../lib/supabaseClient', () => {
     supabase: {
       from: vi.fn(),
     },
+    isSupabaseConfigured: true,
   };
 });
 

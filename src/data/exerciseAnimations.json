@@ -1,0 +1,630 @@
+{
+  "wrist_prep": {
+    "cycleMs": 2200,
+    "targetMuscles": ["wrists"],
+    "alignmentGuide": "wristStack",
+    "motionArc": { "d": "M 134 52 Q 152 44 168 54" },
+    "frames": [
+      {
+        "head": [156, 68],
+        "shoulder": [140, 80],
+        "elbow": [140, 102],
+        "hand": [140, 126],
+        "hip": [98, 86],
+        "knee": [90, 126],
+        "foot": [62, 126]
+      },
+      {
+        "head": [174, 72],
+        "shoulder": [158, 82],
+        "elbow": [148, 104],
+        "hand": [140, 126],
+        "hip": [116, 84],
+        "knee": [90, 126],
+        "foot": [62, 126]
+      }
+    ]
+  },
+  "plank": {
+    "cycleMs": 3200,
+    "targetMuscles": ["core", "shoulders"],
+    "alignmentGuide": "bodyLine",
+    "frames": [
+      {
+        "head": [194, 72],
+        "shoulder": [174, 76],
+        "elbow": [174, 101],
+        "hand": [174, 126],
+        "hip": [122, 88],
+        "knee": [88, 106],
+        "foot": [54, 126]
+      },
+      {
+        "head": [194, 69],
+        "shoulder": [174, 73],
+        "elbow": [174, 99],
+        "hand": [174, 126],
+        "hip": [122, 86],
+        "knee": [88, 105],
+        "foot": [54, 126]
+      }
+    ]
+  },
+  "hollow_hold": {
+    "cycleMs": 3200,
+    "targetMuscles": ["core"],
+    "alignmentGuide": "lowBackFloor",
+    "frames": [
+      {
+        "head": [84, 100],
+        "shoulder": [100, 112],
+        "elbow": [74, 101],
+        "hand": [48, 92],
+        "hip": [140, 122],
+        "knee": [174, 110],
+        "foot": [208, 96]
+      },
+      {
+        "head": [86, 97],
+        "shoulder": [102, 110],
+        "elbow": [76, 98],
+        "hand": [50, 88],
+        "hip": [140, 122],
+        "knee": [174, 107],
+        "foot": [206, 92]
+      }
+    ]
+  },
+  "glute_bridge": {
+    "cycleMs": 2500,
+    "targetMuscles": ["glutes"],
+    "alignmentGuide": "hipBridge",
+    "motionArc": { "d": "M 130 110 Q 124 94 126 78" },
+    "frames": [
+      {
+        "head": [66, 117],
+        "shoulder": [86, 121],
+        "elbow": [104, 123],
+        "hand": [122, 126],
+        "hip": [132, 122],
+        "knee": [156, 92],
+        "foot": [176, 126]
+      },
+      {
+        "head": [66, 117],
+        "shoulder": [86, 121],
+        "elbow": [104, 123],
+        "hand": [122, 126],
+        "hip": [124, 88],
+        "knee": [156, 92],
+        "foot": [176, 126]
+      }
+    ]
+  },
+  "scapular_pushups": {
+    "cycleMs": 2200,
+    "targetMuscles": ["shoulders"],
+    "alignmentGuide": "bodyLine",
+    "motionArc": { "d": "M 192 84 Q 198 74 192 64" },
+    "frames": [
+      {
+        "head": [194, 78],
+        "shoulder": [174, 84],
+        "elbow": [174, 105],
+        "hand": [174, 126],
+        "hip": [122, 92],
+        "knee": [88, 108],
+        "foot": [54, 126]
+      },
+      {
+        "head": [194, 67],
+        "shoulder": [174, 71],
+        "elbow": [174, 98],
+        "hand": [174, 126],
+        "hip": [122, 86],
+        "knee": [88, 105],
+        "foot": [54, 126]
+      }
+    ]
+  },
+  "wall_plank": {
+    "wall": "left",
+    "cycleMs": 3200,
+    "targetMuscles": ["core", "shoulders"],
+    "alignmentGuide": "bodyLine",
+    "frames": [
+      {
+        "head": [194, 75],
+        "shoulder": [174, 76],
+        "elbow": [174, 101],
+        "hand": [174, 126],
+        "hip": [120, 76],
+        "knee": [80, 76],
+        "foot": [36, 76]
+      },
+      {
+        "head": [194, 72],
+        "shoulder": [174, 73],
+        "elbow": [174, 99],
+        "hand": [174, 126],
+        "hip": [120, 74],
+        "knee": [80, 75],
+        "foot": [36, 76]
+      }
+    ]
+  },
+  "pike_hold": {
+    "cycleMs": 3000,
+    "targetMuscles": ["shoulders"],
+    "alignmentGuide": "wristStack",
+    "frames": [
+      {
+        "head": [160, 90],
+        "shoulder": [162, 76],
+        "elbow": [164, 101],
+        "hand": [166, 126],
+        "hip": [146, 36],
+        "knee": [110, 80],
+        "foot": [76, 126]
+      },
+      {
+        "head": [160, 88],
+        "shoulder": [162, 74],
+        "elbow": [164, 100],
+        "hand": [166, 126],
+        "hip": [148, 34],
+        "knee": [112, 79],
+        "foot": [76, 126]
+      }
+    ]
+  },
+  "pike_pushups": {
+    "cycleMs": 2400,
+    "targetMuscles": ["shoulders"],
+    "alignmentGuide": "wristStack",
+    "motionArc": { "d": "M 174 78 Q 186 96 190 112" },
+    "frames": [
+      {
+        "head": [160, 88],
+        "shoulder": [162, 74],
+        "elbow": [164, 100],
+        "hand": [166, 126],
+        "hip": [146, 36],
+        "knee": [110, 80],
+        "foot": [76, 126]
+      },
+      {
+        "head": [188, 116],
+        "shoulder": [176, 100],
+        "elbow": [148, 104],
+        "hand": [166, 126],
+        "hip": [154, 52],
+        "knee": [114, 88],
+        "foot": [76, 126]
+      }
+    ]
+  },
+  "hollow_rocks": {
+    "cycleMs": 1900,
+    "targetMuscles": ["core"],
+    "alignmentGuide": "lowBackFloor",
+    "motionArc": { "d": "M 92 78 Q 130 68 172 78" },
+    "frames": [
+      {
+        "head": [80, 110],
+        "shoulder": [98, 118],
+        "elbow": [74, 114],
+        "hand": [48, 108],
+        "hip": [140, 122],
+        "knee": [174, 104],
+        "foot": [206, 82]
+      },
+      {
+        "head": [84, 86],
+        "shoulder": [102, 102],
+        "elbow": [78, 86],
+        "hand": [52, 74],
+        "hip": [140, 120],
+        "knee": [174, 114],
+        "foot": [208, 108]
+      }
+    ]
+  },
+  "wall_walk": {
+    "wall": "left",
+    "cycleMs": 3600,
+    "targetMuscles": ["shoulders", "core"],
+    "motionArc": { "d": "M 48 64 Q 42 40 46 18" },
+    "frames": [
+      {
+        "head": [194, 74],
+        "shoulder": [174, 76],
+        "elbow": [174, 101],
+        "hand": [174, 126],
+        "hip": [120, 76],
+        "knee": [80, 76],
+        "foot": [36, 76]
+      },
+      {
+        "head": [130, 76],
+        "shoulder": [112, 70],
+        "elbow": [112, 98],
+        "hand": [112, 126],
+        "hip": [82, 38],
+        "knee": [58, 34],
+        "foot": [36, 30]
+      },
+      {
+        "head": [76, 88],
+        "shoulder": [68, 74],
+        "elbow": [68, 100],
+        "hand": [68, 126],
+        "hip": [52, 36],
+        "knee": [42, 24],
+        "foot": [36, 12]
+      }
+    ]
+  },
+  "chest_to_wall_hold": {
+    "wall": "left",
+    "cycleMs": 3200,
+    "targetMuscles": ["shoulders", "core"],
+    "alignmentGuide": "bodyLine",
+    "frames": [
+      {
+        "head": [76, 88],
+        "shoulder": [68, 74],
+        "elbow": [68, 100],
+        "hand": [68, 126],
+        "hip": [54, 38],
+        "knee": [44, 23],
+        "foot": [36, 10]
+      },
+      {
+        "head": [76, 86],
+        "shoulder": [68, 72],
+        "elbow": [68, 99],
+        "hand": [68, 126],
+        "hip": [54, 36],
+        "knee": [44, 22],
+        "foot": [36, 10]
+      }
+    ]
+  },
+  "wall_shoulder_taps": {
+    "wall": "left",
+    "cycleMs": 2200,
+    "targetMuscles": ["shoulders", "core"],
+    "alignmentGuide": "bodyLine",
+    "motionArc": { "d": "M 80 112 Q 98 92 84 74" },
+    "frames": [
+      {
+        "head": [76, 88],
+        "shoulder": [68, 74],
+        "elbow": [68, 100],
+        "hand": [68, 126],
+        "backElbow": [64, 100],
+        "backHand": [64, 126],
+        "hip": [54, 38],
+        "knee": [44, 23],
+        "foot": [36, 10]
+      },
+      {
+        "head": [78, 88],
+        "shoulder": [70, 74],
+        "elbow": [86, 88],
+        "hand": [74, 72],
+        "backElbow": [62, 100],
+        "backHand": [62, 126],
+        "hip": [56, 38],
+        "knee": [44, 23],
+        "foot": [36, 10]
+      }
+    ]
+  },
+  "handstand_shrugs": {
+    "wall": "left",
+    "cycleMs": 2000,
+    "targetMuscles": ["shoulders"],
+    "alignmentGuide": "bodyLine",
+    "motionArc": { "d": "M 88 86 Q 94 74 88 62" },
+    "frames": [
+      {
+        "head": [76, 90],
+        "shoulder": [68, 80],
+        "elbow": [68, 103],
+        "hand": [68, 126],
+        "hip": [54, 45],
+        "knee": [44, 29],
+        "foot": [36, 14]
+      },
+      {
+        "head": [76, 84],
+        "shoulder": [68, 70],
+        "elbow": [68, 98],
+        "hand": [68, 126],
+        "hip": [54, 34],
+        "knee": [44, 20],
+        "foot": [36, 8]
+      }
+    ]
+  },
+  "toe_pulls": {
+    "wall": "left",
+    "cycleMs": 2600,
+    "targetMuscles": ["wrists", "core"],
+    "alignmentGuide": "bodyLine",
+    "motionArc": { "d": "M 42 18 Q 58 10 74 16" },
+    "frames": [
+      {
+        "head": [76, 88],
+        "shoulder": [68, 74],
+        "elbow": [68, 100],
+        "hand": [68, 126],
+        "hip": [54, 38],
+        "knee": [44, 23],
+        "foot": [36, 10]
+      },
+      {
+        "head": [76, 88],
+        "shoulder": [68, 74],
+        "elbow": [68, 100],
+        "hand": [68, 126],
+        "hip": [68, 38],
+        "knee": [68, 22],
+        "foot": [68, 10]
+      }
+    ]
+  },
+  "heel_pulls": {
+    "wall": "right",
+    "cycleMs": 2600,
+    "targetMuscles": ["wrists", "core"],
+    "alignmentGuide": "bodyLine",
+    "motionArc": { "d": "M 218 18 Q 202 10 186 16" },
+    "frames": [
+      {
+        "head": [184, 88],
+        "shoulder": [192, 74],
+        "elbow": [192, 100],
+        "hand": [192, 126],
+        "hip": [206, 38],
+        "knee": [216, 23],
+        "foot": [224, 10]
+      },
+      {
+        "head": [184, 88],
+        "shoulder": [192, 74],
+        "elbow": [192, 100],
+        "hand": [192, 126],
+        "hip": [192, 38],
+        "knee": [192, 22],
+        "foot": [192, 10]
+      }
+    ]
+  },
+  "back_to_wall_kickups": {
+    "wall": "right",
+    "cycleMs": 2800,
+    "targetMuscles": ["glutes", "shoulders"],
+    "motionArc": { "d": "M 136 96 Q 152 46 210 18" },
+    "frames": [
+      {
+        "head": [174, 96],
+        "shoulder": [176, 82],
+        "elbow": [184, 104],
+        "hand": [192, 126],
+        "hip": [140, 78],
+        "knee": [122, 100],
+        "foot": [104, 126],
+        "backKnee": [124, 70],
+        "backFoot": [108, 62]
+      },
+      {
+        "head": [184, 88],
+        "shoulder": [192, 74],
+        "elbow": [192, 100],
+        "hand": [192, 126],
+        "hip": [206, 38],
+        "knee": [216, 23],
+        "foot": [224, 10],
+        "backKnee": [212, 26],
+        "backFoot": [222, 12]
+      }
+    ]
+  },
+  "kickups_away_from_wall": {
+    "cycleMs": 2800,
+    "targetMuscles": ["glutes", "shoulders"],
+    "alignmentGuide": "wristStack",
+    "motionArc": { "d": "M 74 96 Q 90 42 124 18" },
+    "frames": [
+      {
+        "head": [144, 94],
+        "shoulder": [134, 80],
+        "elbow": [132, 103],
+        "hand": [130, 126],
+        "hip": [100, 78],
+        "knee": [82, 102],
+        "foot": [64, 126],
+        "backKnee": [84, 68],
+        "backFoot": [70, 56]
+      },
+      {
+        "head": [130, 88],
+        "shoulder": [130, 74],
+        "elbow": [130, 100],
+        "hand": [130, 126],
+        "hip": [130, 38],
+        "knee": [130, 22],
+        "foot": [130, 10],
+        "backKnee": [126, 28],
+        "backFoot": [122, 16]
+      }
+    ]
+  },
+  "cartwheel_bailout": {
+    "cycleMs": 2600,
+    "targetMuscles": ["shoulders", "back"],
+    "motionArc": { "d": "M 148 26 Q 190 48 200 108" },
+    "frames": [
+      {
+        "head": [126, 88],
+        "shoulder": [126, 74],
+        "elbow": [126, 100],
+        "hand": [126, 126],
+        "hip": [130, 38],
+        "knee": [136, 22],
+        "foot": [144, 10],
+        "backKnee": [122, 26],
+        "backFoot": [112, 14]
+      },
+      {
+        "head": [148, 62],
+        "shoulder": [146, 75],
+        "elbow": [136, 100],
+        "hand": [126, 126],
+        "hip": [168, 86],
+        "knee": [186, 104],
+        "foot": [200, 126],
+        "backKnee": [172, 106],
+        "backFoot": [182, 126]
+      }
+    ]
+  },
+  "forward_roll_bailout": {
+    "cycleMs": 2600,
+    "targetMuscles": ["back", "shoulders"],
+    "motionArc": { "d": "M 142 36 Q 178 48 188 86" },
+    "frames": [
+      {
+        "head": [126, 88],
+        "shoulder": [126, 74],
+        "elbow": [126, 100],
+        "hand": [126, 126],
+        "hip": [130, 38],
+        "knee": [136, 22],
+        "foot": [142, 10]
+      },
+      {
+        "head": [138, 108],
+        "shoulder": [140, 118],
+        "elbow": [130, 120],
+        "hand": [126, 126],
+        "hip": [168, 112],
+        "knee": [190, 96],
+        "foot": [208, 118]
+      }
+    ]
+  },
+  "freestanding_attempts": {
+    "cycleMs": 3400,
+    "targetMuscles": ["shoulders", "core", "wrists"],
+    "alignmentGuide": "bodyLine",
+    "frames": [
+      {
+        "head": [130, 88],
+        "shoulder": [130, 74],
+        "elbow": [130, 100],
+        "hand": [130, 126],
+        "hip": [130, 38],
+        "knee": [130, 22],
+        "foot": [130, 10]
+      },
+      {
+        "head": [130, 87],
+        "shoulder": [130, 73],
+        "elbow": [130, 99],
+        "hand": [130, 126],
+        "hip": [133, 37],
+        "knee": [135, 22],
+        "foot": [137, 10]
+      },
+      {
+        "head": [130, 88],
+        "shoulder": [130, 74],
+        "elbow": [130, 100],
+        "hand": [130, 126],
+        "hip": [127, 38],
+        "knee": [125, 22],
+        "foot": [123, 10]
+      }
+    ]
+  },
+  "shoulder_stretch": {
+    "wall": "right",
+    "cycleMs": 2800,
+    "targetMuscles": ["shoulders"],
+    "motionArc": { "d": "M 150 56 Q 146 68 150 82" },
+    "frames": [
+      {
+        "head": [146, 66],
+        "shoulder": [158, 64],
+        "elbow": [190, 60],
+        "hand": [224, 58],
+        "hip": [112, 68],
+        "knee": [112, 97],
+        "foot": [112, 126]
+      },
+      {
+        "head": [148, 76],
+        "shoulder": [160, 75],
+        "elbow": [192, 66],
+        "hand": [224, 58],
+        "hip": [112, 70],
+        "knee": [112, 98],
+        "foot": [112, 126]
+      }
+    ]
+  },
+  "wrist_stretch": {
+    "cycleMs": 2500,
+    "targetMuscles": ["wrists"],
+    "alignmentGuide": "wristStack",
+    "motionArc": { "d": "M 118 54 Q 100 48 84 58" },
+    "frames": [
+      {
+        "head": [156, 68],
+        "shoulder": [144, 80],
+        "elbow": [144, 103],
+        "hand": [144, 126],
+        "hip": [98, 86],
+        "knee": [88, 126],
+        "foot": [60, 126]
+      },
+      {
+        "head": [144, 72],
+        "shoulder": [132, 84],
+        "elbow": [138, 105],
+        "hand": [144, 126],
+        "hip": [82, 96],
+        "knee": [88, 126],
+        "foot": [60, 126]
+      }
+    ]
+  },
+  "childs_pose": {
+    "cycleMs": 3200,
+    "targetMuscles": ["back", "shoulders"],
+    "frames": [
+      {
+        "head": [160, 118],
+        "shoulder": [146, 112],
+        "elbow": [174, 119],
+        "hand": [204, 126],
+        "hip": [92, 108],
+        "knee": [110, 126],
+        "foot": [76, 126]
+      },
+      {
+        "head": [160, 120],
+        "shoulder": [146, 115],
+        "elbow": [174, 120],
+        "hand": [204, 126],
+        "hip": [92, 110],
+        "knee": [110, 126],
+        "foot": [76, 126]
+      }
+    ]
+  }
+}

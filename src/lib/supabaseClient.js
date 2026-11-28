@@ -1,18 +1,34 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+export function isValidSupabaseConfig(url, anonKey) {
+  const cleanUrl = (url || '').trim();
+  const cleanKey = (anonKey || '').trim();
 
-// Detect if real Supabase environment variables have been provided
-export const isSupabaseConfigured = Boolean(
-  supabaseUrl &&
-  supabaseAnonKey &&
-  supabaseUrl !== 'https://your-project.supabase.co' &&
-  supabaseAnonKey !== 'your-anon-key-here' &&
-  !supabaseUrl.includes('placeholder')
-);
+  const hasValidUrl = Boolean(
+    cleanUrl &&
+    /^https?:\/\//i.test(cleanUrl) &&
+    cleanUrl !== 'https://your-project.supabase.co' &&
+    !cleanUrl.includes('placeholder') &&
+    !cleanUrl.includes('dummy-app')
+  );
 
-// Fallback dummy credentials prevent runtime crash if .env is missing during early dev/test
+  const hasValidKey = Boolean(
+    cleanKey &&
+    cleanKey !== 'your-anon-key-here' &&
+    !cleanKey.includes('placeholder') &&
+    (cleanKey.startsWith('eyJ') || cleanKey.startsWith('sb_publishable_'))
+  );
+
+  return hasValidUrl && hasValidKey;
+}
+
+const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim();
+const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
+
+// Automatically enable Supabase Auth & PostgreSQL sync when valid credentials exist
+export const isSupabaseConfigured = isValidSupabaseConfig(supabaseUrl, supabaseAnonKey);
+
+// Fallback dummy credentials prevent runtime crash if .env uses placeholders
 const clientUrl = isSupabaseConfigured ? supabaseUrl : 'https://dummy-app.supabase.co';
 const clientKey = isSupabaseConfigured ? supabaseAnonKey : 'dummy-anon-key';
 

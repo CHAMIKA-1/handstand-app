@@ -1,0 +1,66 @@
+import { CheckCircle2, Flame, Trophy, Loader2 } from 'lucide-react';
+import { PostWorkoutCheckinForm } from './PostWorkoutCheckinForm';
+
+export function SessionCompleteCard({
+  dayInfo,
+  exerciseCount,
+  streak,
+  saving,
+  saveError,
+  onSaveCheckin,
+  onReturnHome,
+}) {
+  return (
+    <div className="flex-1 flex flex-col justify-center items-center text-center py-4 px-1 space-y-5">
+      <div className="w-16 h-16 rounded-full bg-neon/15 border-2 border-neon flex items-center justify-center shadow-[0_0_25px_rgba(57,255,20,0.3)]">
+        <Trophy size={32} className="text-neon" />
+      </div>
+
+      <div className="space-y-1.5">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/70 border border-emerald-800/50 text-xs font-bold text-neon">
+          <CheckCircle2 size={14} /> Workout Complete
+        </span>
+        <h1 className="text-2xl font-bold text-zinc-100">
+          Day {dayInfo.day} Finished!
+        </h1>
+        <p className="text-xs text-zinc-400 max-w-xs mx-auto">
+          {dayInfo.title}. Log how your body &amp; wrists felt before wrapping up.
+        </p>
+      </div>
+
+      <div className="w-full grid grid-cols-2 gap-3">
+        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3.5">
+          <p className="text-[11px] text-zinc-400 uppercase font-semibold">Blocks Logged</p>
+          <p className="text-xl font-mono font-bold text-zinc-100 mt-0.5">{exerciseCount}</p>
+        </div>
+        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3.5">
+          <p className="text-[11px] text-zinc-400 uppercase font-semibold">Active Streak</p>
+          <p className="text-xl font-mono font-bold text-orange-400 mt-0.5 flex items-center justify-center gap-1.5">
+            <Flame size={18} className="fill-orange-500 text-orange-500" />
+            {streak}d
+          </p>
+        </div>
+      </div>
+
+      {saving && (
+        <div className="flex items-center gap-2 text-xs text-cyan-400 font-mono">
+          <Loader2 size={14} className="animate-spin" />
+          <span>Saving progression...</span>
+        </div>
+      )}
+
+      {saveError && (
+        <div className="w-full bg-rose-950/40 border border-rose-800/50 rounded-xl p-3 text-xs text-rose-300">
+          {saveError}
+        </div>
+      )}
+
+      <PostWorkoutCheckinForm
+        dayNumber={dayInfo.day}
+        parentSaving={saving}
+        onSaveCheckin={onSaveCheckin}
+        onSkipReturn={onReturnHome}
+      />
+    </div>
+  );
+}

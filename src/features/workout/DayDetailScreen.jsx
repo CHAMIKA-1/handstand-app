@@ -4,6 +4,7 @@ import { ArrowLeft, Clock, Dumbbell, ShieldAlert, Award, Coffee, CheckCircle2, P
 import { getDayInfo, getDayStatus } from '../progression/progression';
 import { useProgression } from '../progression/useProgression';
 import { DayBlockItem } from './DayBlockItem';
+import { playStartCue } from './audioCues';
 
 export function DayDetailScreen() {
   const { dayNumber } = useParams();
@@ -19,11 +20,7 @@ export function DayDetailScreen() {
     return (
       <div className="text-center py-12 space-y-4">
         <p className="text-sm text-zinc-400">Day {dayNumber} not found in training curriculum.</p>
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          className="px-4 py-2 bg-zinc-800 text-zinc-200 rounded-xl text-xs font-semibold"
-        >
+        <button type="button" onClick={() => navigate('/')} className="px-4 py-2 bg-zinc-800 text-zinc-200 rounded-xl text-xs font-semibold">
           Return to Workout Tab
         </button>
       </div>
@@ -103,6 +100,17 @@ export function DayDetailScreen() {
             </span>
           )}
         </div>
+
+        {!isRest && !isTest && !isLocked && (
+          <Link
+            to={`/day/${dayInfo.day}/active`}
+            onClick={playStartCue}
+            className="mt-4 w-full min-h-[48px] rounded-xl bg-neon text-zinc-950 font-bold text-sm flex items-center justify-center gap-2 hover:bg-neon/90 active:scale-[0.98] transition-all shadow-[0_0_15px_rgba(57,255,20,0.3)]"
+          >
+            <Play size={16} fill="currentColor" />
+            <span>{isCompleted ? 'Replay Workout' : 'Start Workout'}</span>
+          </Link>
+        )}
       </div>
 
       {/* Safety Notice (SRS Domain Rule 24) */}
@@ -177,15 +185,14 @@ export function DayDetailScreen() {
             <Award size={16} />
             <span>Take Phase {dayInfo.phase} Benchmark Test</span>
           </Link>
-        ) : (
-          <button
-            type="button"
-            disabled
-            className="w-full min-h-[48px] rounded-xl bg-zinc-800 text-zinc-300 font-bold text-sm flex items-center justify-center gap-2 cursor-default border border-zinc-700/50"
-          >
-            <Play size={16} fill="currentColor" className="text-neon" />
-            <span>Active Session Player (Available in Next Task)</span>
+        ) : isLocked ? (
+          <button type="button" disabled className="w-full min-h-[48px] rounded-xl bg-zinc-800 text-zinc-500 font-bold text-sm flex items-center justify-center gap-2 cursor-not-allowed">
+            <Play size={16} /> <span>Day Locked</span>
           </button>
+        ) : (
+          <Link to={`/day/${dayInfo.day}/active`} onClick={playStartCue} className="w-full min-h-[48px] rounded-xl bg-neon text-zinc-950 font-bold text-sm flex items-center justify-center gap-2 hover:bg-neon/90 active:scale-[0.98] transition-all shadow-[0_0_15px_rgba(57,255,20,0.3)]">
+            <Play size={16} fill="currentColor" /> <span>{isCompleted ? 'Replay Workout' : 'Start Workout'}</span>
+          </Link>
         )}
       </div>
     </div>

@@ -1,19 +1,27 @@
 import { useState, useEffect, useCallback } from 'react';
 
-/**
- * Hook to manage PWA installation via the beforeinstallprompt event.
- * Provides installation trigger and detection of installed/standalone status.
- */
+const BANNER_DISMISSED_KEY = 'handstand_pwa_banner_dismissed';
+
 export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [isInstallable, setIsInstallable] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
+  const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const [isDismissed, setIsDismissed] = useState(() => {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    try {
+      return window.localStorage.getItem(BANNER_DISMISSED_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
-    // Check if running as standalone app
+    if (typeof window === 'undefined') return undefined;
+
     const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      window.navigator.standalone === true;
+      window.matchMedia?.('(display-mode: standalone)')?.matches ||
+      window.navigator?.standalone === true;
 
     if (isStandalone) {
       setIsInstalled(true);
@@ -21,9 +29,7 @@ export function usePWAInstall() {
     }
 
     const handleBeforeInstallPrompt = (e) => {
-      // Prevent browser default prompt banner
       e.preventDefault();
-      // Stash event for later triggering
       setDeferredPrompt(e);
       setIsInstallable(true);
     };
@@ -62,13 +68,31 @@ export function usePWAInstall() {
     }
   }, [deferredPrompt]);
 
+  const dismissBanner = useCallback(() => {
+    setIsDismissed(true);
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        window.localStorage.setItem(BANNER_DISMISSED_KEY, 'true');
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
+  }, []);
+
   const isIOS =
-    /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    typeof navigator !== 'undefined' &&
+    typeof window !== 'undefined' &&
+    /iPad|iPhone|iPod/.test(navigator.userAgent || '') &&
+    !window.MSStream;
 
   return {
     isInstallable,
     isInstalled,
     installApp,
     isIOS,
+    isDismissed,
+    dismissBanner,
+    showIOSGuide,
+    setShowIOSGuide,
   };
 }

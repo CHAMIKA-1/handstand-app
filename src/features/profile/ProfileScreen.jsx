@@ -1,88 +1,135 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { useProgression } from '../progression/useProgression';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
-import { Download, CheckCircle, Smartphone, User, Shield, LogIn, LogOut, ExternalLink } from 'lucide-react';
+import { BrandLogo } from '../navigation/BrandLogo';
+import { IOSInstallModal } from '../navigation/PWAInstallBanner';
+import { isAdminUser } from '../admin/adminAuth';
+import {
+  Download,
+  CheckCircle,
+  Smartphone,
+  User,
+  Shield,
+  LogOut,
+  ChevronRight,
+  Info,
+} from 'lucide-react';
 
 export function ProfileScreen() {
-  const { user, profile, signOut, isGuest } = useAuth();
-  const { isInstallable, isInstalled, installApp, isIOS } = usePWAInstall();
+  const { user, profile, signOut } = useAuth();
+  const { progression } = useProgression();
+  const {
+    isInstallable,
+    isInstalled,
+    installApp,
+    isIOS,
+    showIOSGuide,
+    setShowIOSGuide,
+  } = usePWAInstall();
 
-  const displayName = profile?.full_name || user?.email?.split('@')[0] || (isGuest ? 'Guest Athlete' : 'Athlete Profile');
-  const userSubtitle = user ? user.email : (isGuest ? 'Offline Guest Mode' : 'Not Signed In');
+  const displayName =
+    profile?.full_name ||
+    user?.user_metadata?.full_name ||
+    user?.email?.split('@')[0] ||
+    'Athlete Profile';
+  const userEmail = user?.email || '';
+  const currentPhase = progression?.current_phase || 1;
+  const currentDay = progression?.current_unlocked_day || 1;
+  const isAdmin = isAdminUser(user, profile);
 
   return (
     <div className="space-y-4">
       {/* Profile Header */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex items-center gap-3">
-        <div className="w-14 h-14 rounded-full bg-zinc-800 border-2 border-neon/50 flex items-center justify-center text-neon">
+      <div className="pro-card rounded-2xl p-4 flex items-center gap-3">
+        <div className="w-14 h-14 rounded-full bg-zinc-900 border-2 border-[#22C55E]/60 flex items-center justify-center text-[#22C55E] shrink-0 shadow-[0_0_16px_rgba(34,197,94,0.2)]">
           <User size={28} />
         </div>
         <div className="flex-1 min-w-0">
           <h2 className="text-base font-bold text-zinc-100 truncate">{displayName}</h2>
-          <p className="text-xs text-zinc-400 truncate">{userSubtitle}</p>
-          <div className="flex items-center gap-2 mt-1">
-            <span className="text-[10px] font-mono text-cyan-400 bg-cyan-950/70 border border-cyan-800/40 px-2 py-0.5 rounded">
-              Phase 1 • Day 1
+          <p className="text-xs text-zinc-400 truncate">{userEmail}</p>
+          <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+            <span className="text-[10px] font-mono text-cyan-400 bg-cyan-950/70 border border-cyan-500/30 px-2 py-0.5 rounded-full">
+              {`Phase ${currentPhase} • Day ${currentDay}`}
             </span>
             {profile?.height_cm && profile?.weight_kg && (
-              <span className="text-[10px] font-mono text-zinc-400 bg-zinc-800 px-2 py-0.5 rounded">
-                {profile.height_cm}cm / {profile.weight_kg}kg
+              <span className="text-[10px] font-mono text-zinc-300 bg-zinc-900 border border-white/10 px-2 py-0.5 rounded-full">
+                {`${profile.height_cm}cm / ${profile.weight_kg}kg`}
               </span>
             )}
           </div>
         </div>
       </div>
 
+      {/* Admin Entry (ONLY visible to Admin email or role) */}
+      {isAdmin && (
+        <Link
+          to="/admin"
+          className="pro-card rounded-2xl p-4 border-cyan-500/40 flex items-center justify-between gap-3 hover:border-cyan-400/70 transition-all group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-cyan-950/70 border border-cyan-500/40 flex items-center justify-center text-cyan-300">
+              <Shield size={20} />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-zinc-100">Admin Panel</h3>
+              <p className="text-xs text-zinc-400">View athlete KPIs, wrist alerts &amp; CSV exports</p>
+            </div>
+          </div>
+          <ChevronRight size={18} className="text-cyan-400 group-hover:translate-x-0.5 transition-transform" />
+        </Link>
+      )}
+
       {/* PWA Installation Card */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
-        <div className="flex items-center gap-2 text-neon text-xs font-semibold uppercase tracking-wider">
+      <div className="pro-card rounded-2xl p-4 space-y-3">
+        <div className="flex items-center gap-2 text-[#22C55E] text-xs font-semibold uppercase tracking-wider">
           <Smartphone size={16} />
-          <span>Application Installation</span>
+          <span>Mobile App Installation</span>
         </div>
 
         <div>
-          <h3 className="text-sm font-semibold text-zinc-100">Progressive Web App (PWA)</h3>
+          <h3 className="text-sm font-semibold text-zinc-100">Install 6 Month Handstand</h3>
           <p className="text-xs text-zinc-400 mt-0.5">
-            Install on your device for fast standalone launch, offline workout tracking, and home screen access.
+            Run standalone on your home screen with offline workouts, Web Audio cues, and wake lock.
           </p>
         </div>
 
         {isInstalled ? (
-          <div className="bg-zinc-950/80 border border-emerald-900/50 rounded-xl p-3 flex items-center gap-3 text-emerald-400">
+          <div className="bg-[#0A0F14]/80 border border-[#22C55E]/35 rounded-xl p-3 flex items-center gap-3 text-[#22C55E]">
             <CheckCircle size={20} className="shrink-0" />
             <div className="text-xs">
               <span className="font-semibold block text-zinc-100">App Installed</span>
-              Running in standalone mobile application mode.
+              <span className="text-zinc-400">Running cleanly in standalone mode.</span>
             </div>
           </div>
         ) : isInstallable ? (
           <button
             type="button"
             onClick={installApp}
-            className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-neon text-zinc-950 font-bold text-sm flex items-center justify-center gap-2 hover:bg-neon/90 active:scale-98 transition-all shadow-[0_0_15px_rgba(57,255,20,0.35)]"
+            className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#22C55E] text-zinc-950 font-bold text-sm flex items-center justify-center gap-2 hover:bg-[#22C55E]/90 active:scale-[0.98] transition-all shadow-[0_0_16px_rgba(34,197,94,0.3)]"
           >
             <Download size={18} />
-            Install App
+            <span>Install App</span>
           </button>
         ) : isIOS ? (
-          <div className="bg-zinc-950/80 border border-zinc-800 rounded-xl p-3 text-xs text-zinc-300 space-y-1">
-            <div className="flex items-center gap-2 font-medium text-cyan-400">
-              <Smartphone size={16} /> Install on iOS Safari
-            </div>
-            <p className="text-zinc-400">
-              Tap the <span className="text-zinc-200 font-semibold">Share</span> button in Safari, then tap <span className="text-zinc-200 font-semibold">&apos;Add to Home Screen&apos;</span>.
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowIOSGuide(true)}
+            className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-bold text-xs flex items-center justify-center gap-2 hover:bg-cyan-500/30 transition-all"
+          >
+            <Smartphone size={16} />
+            <span>Add to iPhone Home Screen Guide</span>
+          </button>
         ) : (
-          <div className="bg-zinc-950/60 border border-zinc-800/80 rounded-xl p-3 flex items-center justify-between text-xs text-zinc-400">
+          <div className="bg-[#0A0F14]/70 border border-white/10 rounded-xl p-3 flex items-center justify-between gap-2 text-xs text-zinc-400">
             <div className="flex items-center gap-2">
-              <Smartphone size={16} className="text-zinc-500" />
-              <span>Available via browser menu or install icon</span>
+              <Smartphone size={16} className="text-zinc-500 shrink-0" />
+              <span>Available via browser Install / Share menu</span>
             </div>
             <button
               type="button"
               onClick={installApp}
-              className="min-h-[44px] px-3 py-1 rounded-lg bg-zinc-800 text-zinc-300 font-medium hover:text-white hover:bg-zinc-700 transition-colors"
+              className="min-h-[38px] px-3 py-1 rounded-lg bg-zinc-800 text-zinc-200 font-medium hover:bg-zinc-700 transition-colors shrink-0"
             >
               Install App
             </button>
@@ -90,42 +137,42 @@ export function ProfileScreen() {
         )}
       </div>
 
-      {/* Account & Settings Links */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden divide-y divide-zinc-800/60">
-        {user ? (
-          <button
-            type="button"
-            onClick={signOut}
-            className="w-full min-h-[48px] px-4 py-3 flex items-center justify-between hover:bg-zinc-800/40 transition-colors text-left"
-          >
-            <div className="flex items-center gap-3 text-sm text-rose-400">
-              <LogOut size={18} />
-              <span>Sign Out ({user.email})</span>
-            </div>
-          </button>
-        ) : (
-          <Link
-            to="/login"
-            className="min-h-[48px] px-4 py-3 flex items-center justify-between hover:bg-zinc-800/40 transition-colors"
-          >
-            <div className="flex items-center gap-3 text-sm text-zinc-200">
-              <LogIn size={18} className="text-cyan-400" />
-              <span>Account Login / Supabase Auth</span>
-            </div>
-            <ExternalLink size={16} className="text-zinc-500" />
-          </Link>
-        )}
+      {/* About App & Logo Card */}
+      <div className="pro-card rounded-2xl p-4 space-y-3">
+        <div className="flex items-center gap-2 text-cyan-400 text-xs font-semibold uppercase tracking-wider">
+          <Info size={15} />
+          <span>About Application</span>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <BrandLogo size={44} showWordmark={true} subtitle="Version 2.0 • Progressive Calisthenics" />
+        </div>
+      </div>
+
+      {/* Account Actions */}
+      <div className="pro-card rounded-2xl overflow-hidden divide-y divide-white/10">
+        <button
+          type="button"
+          onClick={signOut}
+          className="w-full min-h-[48px] px-4 py-3 flex items-center justify-between hover:bg-white/[0.04] transition-colors text-left"
+        >
+          <div className="flex items-center gap-3 text-sm text-rose-400 font-medium">
+            <LogOut size={18} />
+            <span>Sign Out</span>
+          </div>
+        </button>
 
         <div className="min-h-[48px] px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3 text-sm text-zinc-200">
-            <Shield size={18} className="text-neon" />
-            <span>Safety Disclaimer & Terms</span>
+            <Shield size={18} className="text-[#22C55E]" />
+            <span>Safety Disclaimer &amp; Terms</span>
           </div>
-          <span className="text-xs text-zinc-500">
+          <span className="text-xs font-mono text-zinc-400">
             {profile?.disclaimer_accepted_at ? 'Accepted' : 'Required'}
           </span>
         </div>
       </div>
+
+      <IOSInstallModal open={showIOSGuide} onClose={() => setShowIOSGuide(false)} />
     </div>
   );
 }

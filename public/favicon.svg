@@ -1,21 +1,52 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
-  <rect width="100" height="100" rx="22" fill="#09090b"/>
-  <!-- Outer glow ring -->
-  <circle cx="50" cy="50" r="42" fill="none" stroke="#27272a" stroke-width="2"/>
-  <circle cx="50" cy="50" r="42" fill="none" stroke="#39FF14" stroke-width="2.5" stroke-dasharray="75 190" stroke-linecap="round"/>
-  <!-- Calisthenics Handstand Silhouette -->
-  <!-- Hands on floor -->
-  <line x1="38" y1="78" x2="62" y2="78" stroke="#06b6d4" stroke-width="3" stroke-linecap="round"/>
-  <!-- Arms -->
-  <line x1="44" y1="78" x2="44" y2="58" stroke="#39FF14" stroke-width="4.5" stroke-linecap="round"/>
-  <line x1="56" y1="78" x2="56" y2="58" stroke="#39FF14" stroke-width="4.5" stroke-linecap="round"/>
-  <!-- Shoulders & Torso -->
-  <path d="M 42 58 L 58 58 L 55 38 L 45 38 Z" fill="#39FF14"/>
-  <!-- Head -->
-  <circle cx="50" cy="64" r="4" fill="#06b6d4"/>
-  <!-- Legs straight up together -->
-  <line x1="48" y1="38" x2="48" y2="20" stroke="#39FF14" stroke-width="4" stroke-linecap="round"/>
-  <line x1="52" y1="38" x2="52" y2="20" stroke="#39FF14" stroke-width="4" stroke-linecap="round"/>
-  <!-- Pointed toes / crown accent -->
-  <polygon points="50,15 47,21 53,21" fill="#39FF14"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="40%" r="58%">
+      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.18"/>
+      <stop offset="65%" stop-color="#22C55E" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0A0F14" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ringGrad" x1="80" y1="80" x2="432" y2="432" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#22C55E"/>
+    </linearGradient>
+    <linearGradient id="athleteGrad" x1="256" y1="118" x2="256" y2="376" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#06B6D4"/>
+      <stop offset="45%" stop-color="#22C55E"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Dark Carbon Canvas -->
+  <rect width="512" height="512" rx="112" fill="#0A0F14"/>
+  <rect width="512" height="512" rx="112" fill="url(#bgGlow)"/>
+
+  <!-- Minimalist Badge Ring (Safe Maskable Margins) -->
+  <circle cx="256" cy="256" r="184" stroke="url(#ringGrad)" stroke-width="11" stroke-opacity="0.9"/>
+  <circle cx="256" cy="256" r="168" stroke="#06B6D4" stroke-width="2" stroke-opacity="0.25" stroke-dasharray="14 10"/>
+
+  <!-- Subtle Vertical Balance Axis -->
+  <line x1="256" y1="112" x2="256" y2="368" stroke="#06B6D4" stroke-width="2" stroke-opacity="0.28" stroke-dasharray="6 6"/>
+
+  <!-- Apex Focus Spark -->
+  <circle cx="256" cy="102" r="7" fill="#22C55E"/>
+
+  <!-- Floor Platform Bar -->
+  <rect x="172" y="370" width="168" height="12" rx="6" fill="url(#ringGrad)"/>
+
+  <!-- Inverted Handstand Silhouette -->
+  <!-- Legs (Pointed upward) -->
+  <path d="M242 230 L246 126 C246 121 253 121 253 126 L253 226 Z" fill="url(#athleteGrad)"/>
+  <path d="M270 230 L266 126 C266 121 259 121 259 126 L259 226 Z" fill="url(#athleteGrad)"/>
+
+  <!-- Tapered Athletic V-Torso -->
+  <path d="M238 224 L274 224 L288 288 C289 294 284 298 278 298 L234 298 C228 298 223 294 224 288 Z" fill="url(#athleteGrad)"/>
+
+  <!-- Supporting Arms & Hands -->
+  <path d="M232 292 L222 356" stroke="#F1F5F9" stroke-width="15" stroke-linecap="round"/>
+  <path d="M280 292 L290 356" stroke="#F1F5F9" stroke-width="15" stroke-linecap="round"/>
+  <rect x="208" y="355" width="24" height="9" rx="4.5" fill="#22C55E"/>
+  <rect x="280" y="355" width="24" height="9" rx="4.5" fill="#22C55E"/>
+
+  <!-- Athlete Head Between Shoulders -->
+  <circle cx="256" cy="321" r="19" fill="#F1F5F9" stroke="#06B6D4" stroke-width="3"/>
 </svg>

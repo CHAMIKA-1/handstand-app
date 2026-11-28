@@ -1,22 +1,17 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext';
-import { Loader2 } from 'lucide-react';
+import { AppSplash } from '../navigation/AppSplash';
 
 export function ProtectedRoute({ children, requireOnboarding = true }) {
-  const { user, profile, loading, isGuest } = useAuth();
+  const { user, profile, loading } = useAuth();
   const location = useLocation();
 
   if (loading) {
-    return (
-      <div className="min-h-[50vh] flex flex-col items-center justify-center text-zinc-400 gap-3">
-        <Loader2 size={28} className="text-neon animate-spin" />
-        <p className="text-xs font-mono text-zinc-500">Checking session...</p>
-      </div>
-    );
+    return <AppSplash message="Checking session..." />;
   }
 
-  // Not signed in and not in guest mode
-  if (!user && !isGuest) {
+  // Not signed in
+  if (!user) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 

@@ -1,12 +1,14 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldAlert, Compass, Loader2 } from 'lucide-react';
+import { ShieldAlert, Compass, Dumbbell, Timer } from 'lucide-react';
 import workoutPlan from '../../data/workoutPlan.json';
 import { useProgression } from '../progression/useProgression';
 import { getDayInfo } from '../progression/progression';
+import { AppSplash } from '../navigation/AppSplash';
 import { PhaseHeader } from './PhaseHeader';
 import { TodayCard } from './TodayCard';
 import { WeekAccordion } from './WeekAccordion';
+import { FreestandingHoldView } from './FreestandingHoldView';
 
 export function WorkoutScreen() {
   const {
@@ -16,6 +18,7 @@ export function WorkoutScreen() {
     completeRestDay,
   } = useProgression();
 
+  const [activeMode, setActiveMode] = useState('plan'); // 'plan' | 'freestanding'
   const [openWeek, setOpenWeek] = useState(1);
   const [isRestCompleting, setIsRestCompleting] = useState(false);
 
@@ -66,12 +69,7 @@ export function WorkoutScreen() {
   };
 
   if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20 text-zinc-400 gap-3">
-        <Loader2 size={24} className="animate-spin text-neon" />
-        <span className="text-xs font-mono">Loading training progression...</span>
-      </div>
-    );
+    return <AppSplash message="Loading training progression..." />;
   }
 
   const isEligibleForPlacement =
@@ -81,8 +79,49 @@ export function WorkoutScreen() {
 
   return (
     <div className="space-y-4 pb-6">
-      {/* Current Phase Header */}
-      <PhaseHeader currentPhase={progression.current_phase} />
+      {/* Compact Top Pill Switcher (keeps 4-item bottom nav uncluttered) */}
+      <div
+        role="tablist"
+        aria-label="Workout Tools"
+        className="bg-zinc-900 border border-zinc-800 rounded-full p-1 grid grid-cols-2 gap-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeMode === 'plan'}
+          onClick={() => setActiveMode('plan')}
+          className={`min-h-[38px] rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+            activeMode === 'plan'
+              ? 'bg-neon text-zinc-950 shadow-[0_0_12px_rgba(57,255,20,0.28)]'
+              : 'text-zinc-400 hover:text-zinc-200'
+          }`}
+        >
+          <Dumbbell size={14} />
+          <span>Training Plan</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeMode === 'freestanding'}
+          onClick={() => setActiveMode('freestanding')}
+          className={`min-h-[38px] rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+            activeMode === 'freestanding'
+              ? 'bg-cyan-400 text-zinc-950 shadow-[0_0_12px_rgba(34,211,238,0.28)]'
+              : 'text-zinc-400 hover:text-zinc-200'
+          }`}
+        >
+          <Timer size={14} />
+          <span>Freestanding Hold</span>
+        </button>
+      </div>
+
+      {activeMode === 'freestanding' ? (
+        <FreestandingHoldView />
+      ) : (
+        <>
+          {/* Current Phase Header */}
+          <PhaseHeader currentPhase={progression.current_phase} />
 
       {/* Placement Option Banner for Fresh Users (SRS 3.8 / Task Item 5) */}
       {isEligibleForPlacement && (
@@ -112,6 +151,7 @@ export function WorkoutScreen() {
         dayInfo={currentDayInfo}
         progression={progression}
         onCompleteRestDay={handleCompleteRestDay}
+        onOpenFreestanding={() => setActiveMode('freestanding')}
         isRestCompleting={isRestCompleting}
       />
 
@@ -149,6 +189,8 @@ export function WorkoutScreen() {
           ))}
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

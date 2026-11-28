@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sparkles, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from './useAuth';
-import { supabase } from '../../lib/supabaseClient';
 import { MIN_AGE, DISCLAIMER_VERSION, HEALTH_SCREENING_QUESTIONS } from './authConstants';
 import { PhysicalMetricsSection } from './PhysicalMetricsSection';
 import { HealthScreeningSection } from './HealthScreeningSection';
@@ -10,7 +9,7 @@ import { SafetyDisclaimerSection } from './SafetyDisclaimerSection';
 
 export function OnboardingScreen() {
   const navigate = useNavigate();
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile, updateProfile, recordBodyMetric } = useAuth();
 
   const [fullName, setFullName] = useState(profile?.full_name || user?.user_metadata?.full_name || '');
   const [heightCm, setHeightCm] = useState(profile?.height_cm || '');
@@ -61,32 +60,22 @@ export function OnboardingScreen() {
     const todayDate = nowIso.split('T')[0];
 
     try {
-      // 1. Update profiles table
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({
-          full_name: fullName.trim(),
-          height_cm: Number(heightCm),
-          weight_kg: Number(weightKg),
-          age: Number(age),
-          gender,
-          disclaimer_accepted_at: nowIso,
-          disclaimer_version: DISCLAIMER_VERSION,
-          screening_completed_at: nowIso,
-          screening_flag: hasAnyYes,
-        })
-        .eq('id', user.id);
+      await updateProfile({
+        full_name: fullName.trim(),
+        height_cm: Number(heightCm),
+        weight_kg: Number(weightKg),
+        age: Number(age),
+        gender,
+        disclaimer_accepted_at: nowIso,
+        disclaimer_version: DISCLAIMER_VERSION,
+        screening_completed_at: nowIso,
+        screening_flag: hasAnyYes,
+      });
 
-      if (profileError) throw profileError;
-
-      // 2. Insert initial entry into body_metrics
-      const { error: metricError } = await supabase.from('body_metrics').insert({
-        user_id: user.id,
+      await recordBodyMetric({
         weight_kg: Number(weightKg),
         measured_on: todayDate,
       });
-
-      if (metricError) throw metricError;
 
       await refreshProfile();
       navigate('/placement', { replace: true });

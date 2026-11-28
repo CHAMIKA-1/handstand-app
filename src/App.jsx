@@ -2,11 +2,13 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { AppShell } from './features/navigation/AppShell';
 import { WorkoutScreen } from './features/workout/WorkoutScreen';
 import { DayDetailScreen } from './features/workout/DayDetailScreen';
+import { ActiveWorkoutScreen } from './features/workout/ActiveWorkoutScreen';
 import { PhaseTestScreen } from './features/progression/PhaseTestScreen';
 import { PlacementScreen } from './features/progression/PlacementScreen';
 import { RoadmapScreen } from './features/roadmap/RoadmapScreen';
 import { HealthScreen } from './features/health/HealthScreen';
 import { ProfileScreen } from './features/profile/ProfileScreen';
+import { AdminDashboardScreen } from './features/admin/AdminDashboardScreen';
 import { LoginScreen } from './features/auth/LoginScreen';
 import { ResetPasswordScreen } from './features/auth/ResetPasswordScreen';
 import { OnboardingScreen } from './features/auth/OnboardingScreen';
@@ -32,6 +34,14 @@ export function App() {
           element={
             <ProtectedRoute>
               <DayDetailScreen />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/day/:dayNumber/active"
+          element={
+            <ProtectedRoute>
+              <ActiveWorkoutScreen />
             </ProtectedRoute>
           }
         />
@@ -72,6 +82,14 @@ export function App() {
           element={
             <ProtectedRoute>
               <ProfileScreen />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute>
+              <AdminDashboardScreen />
             </ProtectedRoute>
           }
         />

@@ -3,11 +3,12 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Lock, Mail, User, Loader2 } from 'lucide-react';
 import { useAuth } from './useAuth';
 import { AuthNotice } from './AuthNotice';
+import { BrandLogo } from '../navigation/BrandLogo';
 
 export function LoginScreen() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, profile, signIn, signUp, continueAsGuest, isSupabaseConfigured } = useAuth();
+  const { user, profile, loading: authLoading, signIn, signUp, isSupabaseConfigured, isLocalMode } = useAuth();
 
   const [mode, setMode] = useState('signin'); // 'signin' | 'signup'
   const [email, setEmail] = useState('');
@@ -19,15 +20,18 @@ export function LoginScreen() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (user) {
-      if (profile && (!profile.disclaimer_accepted_at || !profile.screening_completed_at)) {
+    if (!authLoading && user) {
+      const hasOnboarded = Boolean(profile?.disclaimer_accepted_at && profile?.screening_completed_at);
+      if (!hasOnboarded) {
         navigate('/onboarding', { replace: true });
       } else {
-        const destination = location.state?.from?.pathname || '/';
-        navigate(destination, { replace: true });
+        const from = location.state?.from;
+        let dest = from ? (typeof from === 'string' ? from : `${from.pathname || '/'}${from.search || ''}${from.hash || ''}`) : '/';
+        if (dest === '/login' || dest.startsWith('/login?')) dest = '/';
+        navigate(dest, { replace: true });
       }
     }
-  }, [user, profile, navigate, location.state]);
+  }, [user, profile, authLoading, navigate, location.state]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -63,18 +67,22 @@ export function LoginScreen() {
     }
   };
 
-  const handleGuestClick = () => {
-    continueAsGuest();
-    navigate('/');
-  };
-
   return (
-    <div className="flex-1 flex flex-col justify-between max-w-sm mx-auto w-full py-2">
+    <div className="flex-1 flex flex-col justify-between max-w-sm mx-auto w-full py-3">
       <div className="space-y-5">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-950/70 border border-cyan-800/50 text-[11px] font-semibold text-cyan-400">
-            <Lock size={12} /> Supabase Authentication
+        <div className="pro-card rounded-2xl p-4 flex flex-col items-center text-center gap-3">
+          <BrandLogo size={58} />
+          <div className="space-y-1">
+            <h1 className="text-lg font-extrabold tracking-tight text-slate-50">
+              6 Month <span className="text-[#22C55E]">Handstand</span>
+            </h1>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-950/70 border border-cyan-800/50 text-[10px] font-semibold text-cyan-400">
+              <Lock size={11} /> {isLocalMode ? 'Local Storage Authentication' : 'Supabase Cloud Sync Auth'}
+            </div>
           </div>
+        </div>
+
+        <div className="space-y-1">
           <h2 className="text-2xl font-bold tracking-tight text-zinc-100">
             {mode === 'signin' ? 'Welcome Back' : 'Create Account'}
           </h2>
@@ -108,6 +116,7 @@ export function LoginScreen() {
 
         <AuthNotice
           isSupabaseConfigured={isSupabaseConfigured}
+          isLocalMode={isLocalMode}
           errorMsg={errorMsg}
           infoMsg={infoMsg}
         />
@@ -191,16 +200,6 @@ export function LoginScreen() {
             {loading ? <Loader2 size={18} className="animate-spin" /> : <span>{mode === 'signin' ? 'Sign In' : 'Create Account'}</span>}
           </button>
         </form>
-      </div>
-
-      <div className="text-center pt-6">
-        <button
-          type="button"
-          onClick={handleGuestClick}
-          className="text-xs text-zinc-400 hover:text-neon transition-colors min-h-[44px] inline-flex items-center"
-        >
-          Continue as Guest (Offline Mode) &rarr;
-        </button>
       </div>
     </div>
   );

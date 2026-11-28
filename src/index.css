@@ -8,11 +8,24 @@
 
 body {
   margin: 0;
-  background-color: #09090b;
+  background-color: #0A0F14;
   color: #f4f4f5;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Glassmorphic Pro Surface Utilities */
+.pro-card {
+  background: rgba(15, 22, 32, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.pb-nav-safe {
+  padding-bottom: calc(6.75rem + env(safe-area-inset-bottom, 0px));
 }
 
 /* Safe area utility classes for iOS and Android edge displays */
@@ -38,4 +51,89 @@ body {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #3f3f46;
+}
+
+/* Pro Athlete SVG Form Guide Animations */
+@keyframes muscleGlowPulse {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.14);
+  }
+}
+
+@keyframes restCadenceRing {
+  0%, 100% {
+    opacity: 0.22;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.65;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes motionArrowFlow {
+  0% {
+    stroke-dashoffset: 24;
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 0.95;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.5;
+  }
+}
+
+.athlete-muscle-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: muscleGlowPulse 2.2s ease-in-out infinite;
+}
+
+.athlete-cadence-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: restCadenceRing 4s ease-in-out infinite;
+}
+
+.athlete-motion-arrow {
+  stroke-dasharray: 4 3;
+  animation: motionArrowFlow 1.8s ease-in-out infinite;
+}
+
+/* 3-2-1 & 5-4-3-2-1 Peripheral Visual Border Flash Alerts */
+@keyframes timerAlertFlashWork {
+  0% {
+    opacity: 0.95;
+    box-shadow: inset 0 0 28px rgba(57, 255, 20, 0.35), 0 0 28px rgba(57, 255, 20, 0.55);
+  }
+  100% {
+    opacity: 0.15;
+    box-shadow: inset 0 0 8px rgba(57, 255, 20, 0.08), 0 0 8px rgba(57, 255, 20, 0.12);
+  }
+}
+
+@keyframes timerAlertFlashRest {
+  0% {
+    opacity: 0.95;
+    box-shadow: inset 0 0 28px rgba(34, 211, 238, 0.38), 0 0 28px rgba(34, 211, 238, 0.58);
+  }
+  100% {
+    opacity: 0.15;
+    box-shadow: inset 0 0 8px rgba(34, 211, 238, 0.08), 0 0 8px rgba(34, 211, 238, 0.12);
+  }
+}
+
+.timer-flash-work {
+  animation: timerAlertFlashWork 0.92s ease-out forwards;
+}
+
+.timer-flash-rest {
+  animation: timerAlertFlashRest 0.92s ease-out forwards;
 }

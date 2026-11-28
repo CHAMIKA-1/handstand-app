@@ -1,25 +1,58 @@
 import { supabase } from '../../lib/supabaseClient';
+import * as clientModule from '../../lib/supabaseClient';
 import { toLocalDateString } from './progression';
+import { isNetworkError } from '../../lib/localAuth';
+import {
+  isLocalModeEnabled,
+  setLocalModeEnabled,
+  getLocalProgression,
+  saveLocalProgression,
+  recordLocalWorkoutLog,
+  getLocalWorkoutLogs,
+  recordLocalPhaseTestResult,
+  getLocalPhaseTestResults,
+  recordLocalWorkoutSession,
+  getLocalWorkoutSessions,
+} from '../../lib/localStore';
 
 /**
  * Progression Repository
- * The ONLY place that talks to Supabase for:
- * - user_progression
- * - workout_logs (upserts; rest days write exercise_id = 'rest')
- * - phase_test_results
- * Designed with small, async functions to support offline-sync wrapping.
+ * Talks to Supabase if configured and reachable;
+ * automatically falls back to LocalStorage when missing, placeholder, or unreachable.
  */
+
+function shouldUseRemote() {
+  const isConfigured = Boolean(clientModule.isSupabaseConfigured ?? true);
+  return isConfigured && !isLocalModeEnabled();
+}
 
 export async function getUserProgression(userId) {
   if (!userId) throw new Error('userId is required');
-  const { data, error } = await supabase
-    .from('user_progression')
-    .select('*')
-    .eq('user_id', userId)
-    .maybeSingle();
 
-  if (error) throw error;
-  return data;
+  if (!shouldUseRemote()) {
+    return getLocalProgression(userId);
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('user_progression')
+      .select('*')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (error) throw error;
+    if (data) {
+      saveLocalProgression(userId, data);
+      return data;
+    }
+    return getLocalProgression(userId);
+  } catch (err) {
+    if (isNetworkError(err)) {
+      setLocalModeEnabled(true);
+      return getLocalProgression(userId);
+    }
+    throw err;
+  }
 }
 
 export async function saveUserProgression(userId, progressionData) {
@@ -32,14 +65,28 @@ export async function saveUserProgression(userId, progressionData) {
     last_completed_on: progressionData.last_completed_on || null,
   };
 
-  const { data, error } = await supabase
-    .from('user_progression')
-    .upsert(payload, { onConflict: 'user_id' })
-    .select()
-    .single();
+  saveLocalProgression(userId, payload);
 
-  if (error) throw error;
-  return data;
+  if (!shouldUseRemote()) {
+    return payload;
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('user_progression')
+      .upsert(payload, { onConflict: 'user_id' })
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data || payload;
+  } catch (err) {
+    if (isNetworkError(err)) {
+      setLocalModeEnabled(true);
+      return payload;
+    }
+    throw err;
+  }
 }
 
 export async function recordWorkoutLog(userId, { dayNumber, exerciseId, completedAt, completedOn }) {
@@ -55,14 +102,28 @@ export async function recordWorkoutLog(userId, { dayNumber, exerciseId, complete
     completed_on: dateStr,
   };
 
-  const { data, error } = await supabase
-    .from('workout_logs')
-    .upsert(payload, { onConflict: 'user_id,day_number,exercise_id' })
-    .select()
-    .single();
+  recordLocalWorkoutLog(userId, payload);
 
-  if (error) throw error;
-  return data;
+  if (!shouldUseRemote()) {
+    return payload;
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('workout_logs')
+      .upsert(payload, { onConflict: 'user_id,day_number,exercise_id' })
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data || payload;
+  } catch (err) {
+    if (isNetworkError(err)) {
+      setLocalModeEnabled(true);
+      return payload;
+    }
+    throw err;
+  }
 }
 
 export async function recordRestDay(userId, dayNumber, completedAt, completedOn) {
@@ -76,19 +137,32 @@ export async function recordRestDay(userId, dayNumber, completedAt, completedOn)
 
 export async function getWorkoutLogs(userId, dayNumber = null) {
   if (!userId) throw new Error('userId is required');
-  let query = supabase
-    .from('workout_logs')
-    .select('*')
-    .eq('user_id', userId)
-    .order('completed_at', { ascending: false });
 
-  if (dayNumber !== null && dayNumber !== undefined) {
-    query = query.eq('day_number', Number(dayNumber));
+  if (!shouldUseRemote()) {
+    return getLocalWorkoutLogs(userId, dayNumber);
   }
 
-  const { data, error } = await query;
-  if (error) throw error;
-  return data || [];
+  try {
+    let query = supabase
+      .from('workout_logs')
+      .select('*')
+      .eq('user_id', userId)
+      .order('completed_at', { ascending: false });
+
+    if (dayNumber !== null && dayNumber !== undefined) {
+      query = query.eq('day_number', Number(dayNumber));
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+    return data || [];
+  } catch (err) {
+    if (isNetworkError(err)) {
+      setLocalModeEnabled(true);
+      return getLocalWorkoutLogs(userId, dayNumber);
+    }
+    throw err;
+  }
 }
 
 export async function recordPhaseTestResult(userId, { phase, testId, value, passed, takenAt }) {
@@ -102,29 +176,128 @@ export async function recordPhaseTestResult(userId, { phase, testId, value, pass
     taken_at: takenAt || new Date().toISOString(),
   };
 
-  const { data, error } = await supabase
-    .from('phase_test_results')
-    .insert(payload)
-    .select()
-    .single();
+  recordLocalPhaseTestResult(userId, payload);
 
-  if (error) throw error;
-  return data;
+  if (!shouldUseRemote()) {
+    return payload;
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('phase_test_results')
+      .insert(payload)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data || payload;
+  } catch (err) {
+    if (isNetworkError(err)) {
+      setLocalModeEnabled(true);
+      return payload;
+    }
+    throw err;
+  }
 }
 
 export async function getPhaseTestResults(userId, phase = null) {
   if (!userId) throw new Error('userId is required');
-  let query = supabase
-    .from('phase_test_results')
-    .select('*')
-    .eq('user_id', userId)
-    .order('taken_at', { ascending: false });
 
-  if (phase !== null && phase !== undefined) {
-    query = query.eq('phase', Number(phase));
+  if (!shouldUseRemote()) {
+    return getLocalPhaseTestResults(userId, phase);
   }
 
-  const { data, error } = await query;
-  if (error) throw error;
-  return data || [];
+  try {
+    let query = supabase
+      .from('phase_test_results')
+      .select('*')
+      .eq('user_id', userId)
+      .order('taken_at', { ascending: false });
+
+    if (phase !== null && phase !== undefined) {
+      query = query.eq('phase', Number(phase));
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+    return data || [];
+  } catch (err) {
+    if (isNetworkError(err)) {
+      setLocalModeEnabled(true);
+      return getLocalPhaseTestResults(userId, phase);
+    }
+    throw err;
+  }
+}
+
+export async function recordWorkoutSession(
+  userId,
+  { dayNumber, phase = 1, exerciseIds = [], blocksCompleted = 0, streakAfter = 1, completedAt, completedOn }
+) {
+  if (!userId) throw new Error('userId is required');
+  const timestamp = completedAt || new Date().toISOString();
+  const dateStr = completedOn || toLocalDateString(timestamp);
+
+  const localEntry = recordLocalWorkoutSession(userId, {
+    dayNumber,
+    phase,
+    exerciseIds,
+    blocksCompleted,
+    streakAfter,
+    completedAt: timestamp,
+    completedOn: dateStr,
+  });
+
+  if (!shouldUseRemote()) {
+    return localEntry;
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('workout_sessions')
+      .upsert(
+        {
+          user_id: userId,
+          day_number: Number(dayNumber),
+          phase: Number(phase) || 1,
+          exercise_ids: Array.isArray(exerciseIds) ? exerciseIds : [],
+          blocks_completed: Number(blocksCompleted) || 0,
+          streak_after: Number(streakAfter) || 1,
+          completed_at: timestamp,
+          completed_on: dateStr,
+        },
+        { onConflict: 'user_id,day_number' }
+      )
+      .select()
+      .maybeSingle();
+
+    if (error) throw error;
+    return data || localEntry;
+  } catch (err) {
+    if (isNetworkError(err)) {
+      setLocalModeEnabled(true);
+    }
+    return localEntry;
+  }
+}
+
+export async function getWorkoutSessions(userId) {
+  if (!userId) return [];
+  if (!shouldUseRemote()) {
+    return getLocalWorkoutSessions(userId);
+  }
+  try {
+    const { data, error } = await supabase
+      .from('workout_sessions')
+      .select('*')
+      .eq('user_id', userId)
+      .order('completed_at', { ascending: false });
+    if (error) throw error;
+    return data || [];
+  } catch (err) {
+    if (isNetworkError(err)) {
+      setLocalModeEnabled(true);
+    }
+    return getLocalWorkoutSessions(userId);
+  }
 }

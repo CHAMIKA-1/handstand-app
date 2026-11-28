@@ -6,8 +6,28 @@ import { AuthProvider } from './features/auth/AuthContext';
 import App from './App';
 import './index.css';
 
-// Automatically register service worker for PWA offline app-shell caching
-registerSW({ immediate: true });
+// Only register service worker in production; unregister stale SWs & caches in dev mode
+if (import.meta.env.PROD) {
+  const updateSW = registerSW({
+    immediate: true,
+    onNeedRefresh() {
+      window.dispatchEvent(new CustomEvent('pwa-need-refresh', { detail: { updateSW } }));
+    },
+  });
+} else if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then((registrations) => {
+    for (const registration of registrations) {
+      registration.unregister();
+    }
+  });
+  if (typeof caches !== 'undefined') {
+    caches.keys().then((names) => {
+      for (const name of names) {
+        caches.delete(name);
+      }
+    });
+  }
+}
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
