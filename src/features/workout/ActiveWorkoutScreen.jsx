@@ -25,6 +25,8 @@ import {
   speakRestStartCue,
   speakStartCue,
 } from '../../lib/voiceCoach';
+import { getSoundEnabled, playCountdownBeep } from './audioCues';
+import { triggerSetHaptic } from '../../lib/haptics';
 
 export function ActiveWorkoutScreen() {
   const { dayNumber } = useParams();
@@ -36,20 +38,23 @@ export function ActiveWorkoutScreen() {
   const { progression, phaseTestResults, completeTrainingDay } = useProgression();
   const steps = useMemo(() => buildSessionSteps(dayInfo), [dayInfo]);
 
+  const [voiceOn, setVoiceOn] = useState(() => getVoiceCoachEnabled());
+  const [wristStatus, setWristStatus] = useState(() => getTodayWristReadiness(user?.id));
+  const [wristModalOpen, setWristModalOpen] = useState(() =>
+    Boolean(user?.id && !getTodayWristReadiness(user?.id))
+  );
+
   const ctrl = useActiveWorkoutController({
     steps,
     dayNum,
     dayInfo,
     progression,
     completeTrainingDay,
+    pausedByModal: wristModalOpen,
   });
 
-  const [voiceOn, setVoiceOn] = useState(() => getVoiceCoachEnabled());
-  const [wristStatus, setWristStatus] = useState(() => getTodayWristReadiness(user?.id));
-  const [wristModalOpen, setWristModalOpen] = useState(() =>
-    Boolean(user?.id && !getTodayWristReadiness(user?.id))
-  );
   const lastSpokenStepRef = useRef(-1);
+  const lastPrepKeyRef = useRef('');
   const halfwaySpokenStepRef = useRef(-1);
   const lastSpokenCountRef = useRef('');
 
@@ -60,21 +65,40 @@ export function ActiveWorkoutScreen() {
     return () => window.removeEventListener('voice-coach-pref-changed', onVoiceChange);
   }, []);
 
-  // Voice Coach cues synced to ActiveWorkoutScreen timer
+  // Tick-locked Voice Coach cues synced strictly to prepLeft (3-2-1-GO!) and timeLeft (5-4-3-2-1)
   useEffect(() => {
     if (!ctrl.isRunning || ctrl.isSessionDone || !ctrl.currentStep || wristModalOpen) return;
     const step = ctrl.currentStep;
     const totalDur = step.durationSeconds || 0;
 
-    if (lastSpokenStepRef.current !== ctrl.stepIndex) {
-      lastSpokenStepRef.current = ctrl.stepIndex;
-      if (step.phase === 'rest') speakRestStartCue();
-      else speakStartCue(step.exercise?.type === 'hold');
+    // 1. Prep countdown phase (3, 2, 1)
+    if (ctrl.prepLeft >= 1 && ctrl.prepLeft <= 3) {
+      const prepKey = `${ctrl.stepIndex}-prep-${ctrl.prepLeft}`;
+      if (lastPrepKeyRef.current !== prepKey) {
+        lastPrepKeyRef.current = prepKey;
+        if (getSoundEnabled()) playCountdownBeep(ctrl.prepLeft);
+        speakCountdownNumber(ctrl.prepLeft);
+        triggerSetHaptic();
+      }
+      return;
     }
 
+    // 2. Exact transition into active work (GO!/Hold!) or rest step
+    if (lastSpokenStepRef.current !== ctrl.stepIndex) {
+      lastSpokenStepRef.current = ctrl.stepIndex;
+      if (step.phase === 'rest') {
+        speakRestStartCue();
+      } else {
+        speakStartCue(step.exercise?.type === 'hold');
+        triggerSetHaptic();
+      }
+    }
+
+    // 3. Halfway cue (only >= 20s and strictly before final 5s window)
     if (
       step.phase === 'work' &&
       totalDur >= 20 &&
+      ctrl.timeLeft > 6 &&
       halfwaySpokenStepRef.current !== ctrl.stepIndex &&
       ctrl.timeLeft === Math.floor(totalDur / 2)
     ) {
@@ -82,6 +106,7 @@ export function ActiveWorkoutScreen() {
       speakHalfwayCue();
     }
 
+    // 4. Final 5, 4, 3, 2, 1 spoken once per integer second
     if (ctrl.timeLeft >= 1 && ctrl.timeLeft <= 5) {
       const key = `${ctrl.stepIndex}-${ctrl.timeLeft}`;
       if (lastSpokenCountRef.current !== key) {
@@ -89,7 +114,15 @@ export function ActiveWorkoutScreen() {
         speakCountdownNumber(ctrl.timeLeft);
       }
     }
-  }, [ctrl.isRunning, ctrl.isSessionDone, ctrl.currentStep, ctrl.stepIndex, ctrl.timeLeft, wristModalOpen]);
+  }, [
+    ctrl.isRunning,
+    ctrl.isSessionDone,
+    ctrl.currentStep,
+    ctrl.stepIndex,
+    ctrl.prepLeft,
+    ctrl.timeLeft,
+    wristModalOpen,
+  ]);
 
   if (!dayInfo || steps.length === 0) {
     return (
@@ -179,6 +212,8 @@ export function ActiveWorkoutScreen() {
       <ActiveWorkoutTimer
         step={currentStep}
         timeLeft={ctrl.timeLeft}
+        prepLeft={ctrl.prepLeft}
+        goFlash={ctrl.goFlash}
         totalDuration={totalDuration}
         isRunning={ctrl.isRunning}
         onToggleRun={ctrl.toggleRun}

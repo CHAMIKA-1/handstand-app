@@ -29,6 +29,7 @@ import {
 import {
   getVoiceCoachEnabled,
   setVoiceCoachEnabled,
+  warmUpVoiceCoach,
   speakCountdownNumber,
   speakHalfwayCue,
   speakRestCompleteCue,
@@ -36,6 +37,8 @@ import {
   speakStartCue,
 } from '../../lib/voiceCoach';
 import { triggerCelebrateHaptic, triggerSetHaptic } from '../../lib/haptics';
+
+const PREP_SECONDS = 3;
 
 function formatClock(sec) {
   const s = Math.max(0, Math.floor(sec));
@@ -63,10 +66,16 @@ export function GymFocusOverlay({
   const [showAnimPeek, setShowAnimPeek] = useState(false);
   const [voiceOn, setVoiceOn] = useState(() => getVoiceCoachEnabled());
 
-  // Timer state (shared cleanly between Hold countdown and Rest countdown)
+  // Timer state (shared cleanly between Hold countdown with 3s prep and Rest countdown)
   const [timerTotal, setTimerTotal] = useState(60);
   const [timeLeft, setTimeLeft] = useState(60);
+  const [prepLeft, setPrepLeft] = useState(0);
+  const [goBanner, setGoBanner] = useState(false);
   const [timerRunning, setTimerRunning] = useState(false);
+
+  const endAtRef = useRef(0);
+  const remainingMsRef = useRef(60000);
+  const lastPrepRef = useRef(-1);
   const lastCueRef = useRef(-1);
   const halfwayRef = useRef(false);
 
@@ -91,12 +100,23 @@ export function GymFocusOverlay({
     setShowAnimPeek(false);
     const firstItem = items[startIdx];
     const holdDur = Number(firstItem?.holdSeconds) || 0;
-    setTimerTotal(holdDur > 0 ? holdDur : Number(firstItem?.restSeconds) || 75);
-    setTimeLeft(holdDur > 0 ? holdDur : Number(firstItem?.restSeconds) || 75);
+    const initDur = holdDur > 0 ? holdDur : Number(firstItem?.restSeconds) || 75;
+    setTimerTotal(initDur);
+    setTimeLeft(initDur);
+    setPrepLeft(0);
+    setGoBanner(false);
+    remainingMsRef.current = initDur * 1000;
     setTimerRunning(false);
+    lastPrepRef.current = -1;
     lastCueRef.current = -1;
     halfwayRef.current = false;
   }, [open]);
+
+  useEffect(() => {
+    if (!goBanner) return undefined;
+    const id = window.setTimeout(() => setGoBanner(false), 750);
+    return () => window.clearTimeout(id);
+  }, [goBanner]);
 
   const currentItem = items[exIdx] || items[0] || null;
   const completedSets = currentItem?.completedSets || [];
@@ -111,18 +131,60 @@ export function GymFocusOverlay({
   const primaryColor = currentItem?.primaryColor || (mode === 'strength' ? '#F59E0B' : '#39FF14');
   const secondaryColor = currentItem?.secondaryColor || '#06B6D4';
 
-  // Countdown tick loop (pure decrement)
+  // Wall-clock tick loop (50ms resolution, zero drift for Prep + Hold/Rest)
   useEffect(() => {
     if (!open || !timerRunning) return undefined;
     const id = window.setInterval(() => {
-      setTimeLeft((prev) => (prev <= 1 ? 0 : prev - 1));
-    }, 1000);
+      const remMs = endAtRef.current - Date.now();
+      if (prepLeft > 0) {
+        if (remMs <= 0) {
+          // Exact 0ms transition from 3-2-1 prep into main hold clock!
+          const holdDur = Number(currentItem?.holdSeconds) || timerTotal || 45;
+          setPrepLeft(0);
+          setGoBanner(true);
+          setTimerTotal(holdDur);
+          setTimeLeft(holdDur);
+          remainingMsRef.current = holdDur * 1000;
+          endAtRef.current = Date.now() + holdDur * 1000;
+          lastCueRef.current = -1;
+          halfwayRef.current = false;
+          if (getSoundEnabled()) playGoChime();
+          speakStartCue(true);
+          triggerSetHaptic();
+          return;
+        }
+        remainingMsRef.current = remMs;
+        const nextPrep = Math.ceil(remMs / 1000);
+        setPrepLeft((prev) => (prev === nextPrep ? prev : nextPrep));
+        return;
+      }
+
+      if (remMs <= 0) {
+        remainingMsRef.current = 0;
+        setTimeLeft(0);
+        return;
+      }
+      remainingMsRef.current = remMs;
+      const nextSec = Math.ceil(remMs / 1000);
+      setTimeLeft((prev) => (prev === nextSec ? prev : nextSec));
+    }, 50);
     return () => window.clearInterval(id);
-  }, [open, timerRunning]);
+  }, [open, timerRunning, prepLeft, currentItem?.holdSeconds, timerTotal]);
+
+  // Tick-locked prep spoken digits (3, 2, 1)
+  useEffect(() => {
+    if (!open || !timerRunning || prepLeft < 1 || prepLeft > PREP_SECONDS) return;
+    if (lastPrepRef.current !== prepLeft) {
+      lastPrepRef.current = prepLeft;
+      if (getSoundEnabled()) playCountdownBeep(prepLeft);
+      speakCountdownNumber(prepLeft);
+      triggerSetHaptic();
+    }
+  }, [open, timerRunning, prepLeft]);
 
   // Clean completion & Hold -> Rest auto-transition handler
   useEffect(() => {
-    if (!open || !timerRunning || timeLeft !== 0) return;
+    if (!open || !timerRunning || prepLeft > 0 || timeLeft !== 0) return;
 
     triggerCelebrateHaptic();
     if (phase === 'work' && isTimedHold && currentItem) {
@@ -134,6 +196,8 @@ export function GymFocusOverlay({
       setPhase('rest');
       setTimerTotal(restDur);
       setTimeLeft(restDur);
+      remainingMsRef.current = restDur * 1000;
+      endAtRef.current = Date.now() + restDur * 1000;
       lastCueRef.current = -1;
       halfwayRef.current = false;
       speakRestStartCue();
@@ -142,14 +206,15 @@ export function GymFocusOverlay({
       if (getSoundEnabled()) playGoChime();
       speakRestCompleteCue();
     }
-  }, [open, timerRunning, timeLeft, phase, isTimedHold, currentItem, exIdx, nextSetIdx, onToggleSet]);
+  }, [open, timerRunning, prepLeft, timeLeft, phase, isTimedHold, currentItem, exIdx, nextSetIdx, onToggleSet]);
 
   // Voice Coach halfway & 5-4-3-2-1 spoken countdown cues
   useEffect(() => {
-    if (!open || !timerRunning) return;
+    if (!open || !timerRunning || prepLeft > 0) return;
     if (
       phase === 'work' &&
       timerTotal >= 20 &&
+      timeLeft > 6 &&
       !halfwayRef.current &&
       timeLeft === Math.floor(timerTotal / 2)
     ) {
@@ -161,7 +226,7 @@ export function GymFocusOverlay({
       if (timeLeft <= 3 && getSoundEnabled()) playCountdownBeep(timeLeft);
       speakCountdownNumber(timeLeft);
     }
-  }, [open, timerRunning, phase, timerTotal, timeLeft]);
+  }, [open, timerRunning, prepLeft, phase, timerTotal, timeLeft]);
 
   if (!open || !currentItem) return null;
 
@@ -171,10 +236,14 @@ export function GymFocusOverlay({
     setExIdx(safeIdx);
     setPhase('work');
     setTimerRunning(false);
+    setPrepLeft(0);
+    setGoBanner(false);
     const holdDur = Number(item?.holdSeconds) || 0;
     const dur = holdDur > 0 ? holdDur : Number(item?.restSeconds) || 75;
     setTimerTotal(dur);
     setTimeLeft(dur);
+    remainingMsRef.current = dur * 1000;
+    lastPrepRef.current = -1;
     lastCueRef.current = -1;
     halfwayRef.current = false;
   };
@@ -182,10 +251,16 @@ export function GymFocusOverlay({
   const startRestCountdown = (seconds) => {
     const dur = Math.max(15, Number(seconds) || 75);
     unlockAudio();
+    warmUpVoiceCoach();
     setPhase('rest');
+    setPrepLeft(0);
+    setGoBanner(false);
     setTimerTotal(dur);
     setTimeLeft(dur);
+    remainingMsRef.current = dur * 1000;
+    endAtRef.current = Date.now() + dur * 1000;
     setTimerRunning(true);
+    lastPrepRef.current = -1;
     lastCueRef.current = -1;
     halfwayRef.current = false;
     if (getSoundEnabled()) playRestChime();
@@ -194,27 +269,39 @@ export function GymFocusOverlay({
 
   const handleToggleHoldTimer = () => {
     unlockAudio();
+    warmUpVoiceCoach();
     const holdDur = Number(currentItem.holdSeconds) || 45;
     if (phase !== 'work') {
       setPhase('work');
       setTimerTotal(holdDur);
       setTimeLeft(holdDur);
+      remainingMsRef.current = holdDur * 1000;
     }
-    if (timeLeft === 0) {
-      setTimerTotal(holdDur);
-      setTimeLeft(holdDur);
-      halfwayRef.current = false;
-      lastCueRef.current = -1;
-      setTimerRunning(true);
-      if (getSoundEnabled()) playGoChime();
-      speakStartCue(true);
+    if (timerRunning) {
+      if (prepLeft > 0) {
+        setPrepLeft(0);
+        setTimerRunning(false);
+        return;
+      }
+      remainingMsRef.current = Math.max(0, endAtRef.current - Date.now());
+      setTimerRunning(false);
       return;
     }
-    if (!timerRunning && timeLeft === timerTotal) {
-      if (getSoundEnabled()) playGoChime();
-      speakStartCue(true);
+    if (timeLeft === 0 || timeLeft === holdDur) {
+      setTimerTotal(holdDur);
+      setTimeLeft(holdDur);
+      setPrepLeft(PREP_SECONDS);
+      setGoBanner(false);
+      lastPrepRef.current = -1;
+      lastCueRef.current = -1;
+      halfwayRef.current = false;
+      remainingMsRef.current = PREP_SECONDS * 1000;
+      endAtRef.current = Date.now() + PREP_SECONDS * 1000;
+      setTimerRunning(true);
+      return;
     }
-    setTimerRunning((r) => !r);
+    endAtRef.current = Date.now() + Math.max(100, remainingMsRef.current);
+    setTimerRunning(true);
   };
 
   const handlePrimaryCta = () => {
@@ -273,9 +360,14 @@ export function GymFocusOverlay({
   const stroke = 9;
   const radius = (ringSize - stroke) / 2;
   const circ = 2 * Math.PI * radius;
-  const pct = timerTotal > 0 ? Math.max(0, Math.min(100, (timeLeft / timerTotal) * 100)) : 0;
+  const pct =
+    prepLeft > 0
+      ? Math.max(0, Math.min(100, (prepLeft / PREP_SECONDS) * 100))
+      : timerTotal > 0
+        ? Math.max(0, Math.min(100, (timeLeft / timerTotal) * 100))
+        : 0;
   const dashOffset = circ - (pct / 100) * circ;
-  const isCritical = timerRunning && timeLeft <= 3 && timeLeft > 0;
+  const isCritical = timerRunning && prepLeft === 0 && timeLeft <= 3 && timeLeft > 0;
 
   return (
     <div
@@ -406,29 +498,51 @@ export function GymFocusOverlay({
                   cy={ringSize / 2}
                   r={radius}
                   fill="none"
-                  stroke={isCritical ? '#F59E0B' : phase === 'rest' ? '#06B6D4' : primaryColor}
+                  stroke={
+                    prepLeft > 0
+                      ? '#F59E0B'
+                      : isCritical
+                        ? '#F59E0B'
+                        : phase === 'rest'
+                          ? '#06B6D4'
+                          : primaryColor
+                  }
                   strokeWidth={stroke}
                   strokeLinecap="round"
                   strokeDasharray={circ}
                   strokeDashoffset={dashOffset}
                   style={{
-                    transition: 'stroke-dashoffset 0.35s linear',
-                    filter: `drop-shadow(0 0 12px ${phase === 'rest' ? '#06B6D4' : primaryColor})`,
+                    transition: 'stroke-dashoffset 0.25s linear',
+                    filter: `drop-shadow(0 0 12px ${
+                      prepLeft > 0 ? '#F59E0B' : phase === 'rest' ? '#06B6D4' : primaryColor
+                    })`,
                   }}
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center tabular-nums">
-                <span className="text-4xl font-mono font-black text-white leading-none">
-                  {formatClock(timeLeft)}
+                <span
+                  className={`font-mono font-black leading-none ${
+                    prepLeft > 0
+                      ? 'text-5xl text-amber-300'
+                      : goBanner
+                        ? 'text-3xl text-[#39FF14]'
+                        : 'text-4xl text-white'
+                  }`}
+                >
+                  {prepLeft > 0 ? prepLeft : goBanner ? 'HOLD!' : formatClock(timeLeft)}
                 </span>
                 <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 mt-1.5">
-                  {phase === 'rest'
-                    ? timeLeft === 0
-                      ? 'Go Next Set!'
-                      : 'Resting'
-                    : timerRunning
-                      ? 'Hold Steady'
-                      : 'Hold Ready'}
+                  {prepLeft > 0
+                    ? 'Get Ready'
+                    : goBanner
+                      ? 'Go!'
+                      : phase === 'rest'
+                        ? timeLeft === 0
+                          ? 'Go Next Set!'
+                          : 'Resting'
+                        : timerRunning
+                          ? 'Hold Steady'
+                          : 'Hold Ready'}
                 </span>
               </div>
             </div>
@@ -443,15 +557,27 @@ export function GymFocusOverlay({
                     className="min-h-[40px] px-4 rounded-xl bg-white text-black font-black text-xs flex items-center gap-1.5"
                   >
                     {timerRunning ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
-                    <span>{timerRunning ? 'Pause Hold' : 'Start Hold Timer'}</span>
+                    <span>
+                      {prepLeft > 0
+                        ? 'Cancel Prep'
+                        : timerRunning
+                          ? 'Pause Hold'
+                          : 'Start Hold Timer'}
+                    </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       const d = Number(currentItem.holdSeconds) || 45;
                       setTimerRunning(false);
+                      setPrepLeft(0);
+                      setGoBanner(false);
                       setTimerTotal(d);
                       setTimeLeft(d);
+                      remainingMsRef.current = d * 1000;
+                      lastPrepRef.current = -1;
+                      lastCueRef.current = -1;
+                      halfwayRef.current = false;
                     }}
                     className="min-h-[40px] px-3 rounded-xl bg-zinc-950 border border-white/15 text-zinc-300 text-xs font-bold flex items-center gap-1"
                   >
@@ -478,7 +604,14 @@ export function GymFocusOverlay({
                   <button
                     type="button"
                     onClick={() => {
-                      setTimeLeft((t) => t + 15);
+                      unlockAudio();
+                      const baseMs = timerRunning
+                        ? Math.max(0, endAtRef.current - Date.now())
+                        : remainingMsRef.current;
+                      const nextMs = baseMs + 15000;
+                      remainingMsRef.current = nextMs;
+                      endAtRef.current = Date.now() + nextMs;
+                      setTimeLeft(Math.ceil(nextMs / 1000));
                       setTimerTotal((tot) => tot + 15);
                       setTimerRunning(true);
                     }}

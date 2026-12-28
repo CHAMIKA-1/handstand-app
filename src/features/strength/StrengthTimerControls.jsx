@@ -26,13 +26,16 @@ import {
 import {
   getVoiceCoachEnabled,
   setVoiceCoachEnabled,
+  warmUpVoiceCoach,
   speakStartCue,
   speakHalfwayCue,
   speakCountdownNumber,
   speakRestStartCue,
   speakRestCompleteCue,
 } from '../../lib/voiceCoach';
-import { triggerCelebrateHaptic } from '../../lib/haptics';
+import { triggerCelebrateHaptic, triggerSetHaptic } from '../../lib/haptics';
+
+const PREP_SECONDS = 3;
 
 function formatClock(totalSeconds) {
   const safe = Math.max(0, Math.floor(totalSeconds));
@@ -57,12 +60,17 @@ export function InlineBlockTimer({
   const [timeLeft, setTimeLeft] = useState(durationSeconds);
   const [isRunning, setIsRunning] = useState(false);
   const [finished, setFinished] = useState(false);
+  const endAtRef = useRef(0);
+  const remainingMsRef = useRef(durationSeconds * 1000);
   const lastBeepRef = useRef(-1);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   useWakeLock(isRunning);
 
   useEffect(() => {
     setTimeLeft(durationSeconds);
+    remainingMsRef.current = durationSeconds * 1000;
     setIsRunning(false);
     setFinished(false);
     lastBeepRef.current = -1;
@@ -71,35 +79,43 @@ export function InlineBlockTimer({
   useEffect(() => {
     if (!isRunning) return undefined;
     const id = window.setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id);
-          setIsRunning(false);
-          setFinished(true);
-          if (getSoundEnabled()) {
-            if (tone === 'calm') {
-              playRestChime();
-            } else {
-              playCompletionTone();
-            }
+      const remMs = endAtRef.current - Date.now();
+      if (remMs <= 0) {
+        window.clearInterval(id);
+        remainingMsRef.current = 0;
+        setTimeLeft(0);
+        setIsRunning(false);
+        setFinished(true);
+        if (getSoundEnabled()) {
+          if (tone === 'calm') {
+            playRestChime();
+          } else {
+            playCompletionTone();
           }
-          triggerCelebrateHaptic();
-          onComplete?.();
-          return 0;
         }
-        return prev - 1;
-      });
-    }, 1000);
+        triggerCelebrateHaptic();
+        onCompleteRef.current?.();
+        return;
+      }
+      remainingMsRef.current = remMs;
+      const nextSec = Math.ceil(remMs / 1000);
+      setTimeLeft((prev) => (prev === nextSec ? prev : nextSec));
+    }, 50);
     return () => window.clearInterval(id);
-  }, [isRunning, tone, onComplete]);
+  }, [isRunning, tone]);
 
   useEffect(() => {
-    if (!isRunning || timeLeft > 3 || timeLeft < 1) return;
-    if (getSoundEnabled() && lastBeepRef.current !== timeLeft) {
+    if (!isRunning || timeLeft > 5 || timeLeft < 1) return;
+    if (lastBeepRef.current !== timeLeft) {
       lastBeepRef.current = timeLeft;
-      playCountdownBeep(timeLeft);
+      if (timeLeft <= 3 && getSoundEnabled()) {
+        playCountdownBeep(timeLeft);
+      }
+      if (tone !== 'calm') {
+        speakCountdownNumber(timeLeft);
+      }
     }
-  }, [isRunning, timeLeft]);
+  }, [isRunning, timeLeft, tone]);
 
   const progressPct =
     durationSeconds > 0
@@ -117,19 +133,30 @@ export function InlineBlockTimer({
 
   const handleToggle = () => {
     unlockAudio();
+    warmUpVoiceCoach();
     if (timeLeft === 0) {
+      remainingMsRef.current = durationSeconds * 1000;
+      endAtRef.current = Date.now() + durationSeconds * 1000;
+      lastBeepRef.current = -1;
       setTimeLeft(durationSeconds);
       setFinished(false);
       setIsRunning(true);
       return;
     }
-    setIsRunning((prev) => !prev);
+    if (isRunning) {
+      remainingMsRef.current = Math.max(0, endAtRef.current - Date.now());
+      setIsRunning(false);
+    } else {
+      endAtRef.current = Date.now() + Math.max(100, remainingMsRef.current);
+      setIsRunning(true);
+    }
   };
 
   const handleReset = () => {
     setIsRunning(false);
     setFinished(false);
     setTimeLeft(durationSeconds);
+    remainingMsRef.current = durationSeconds * 1000;
     lastBeepRef.current = -1;
   };
 
@@ -237,14 +264,25 @@ export function InlineBlockTimer({
  */
 export function PlankHoldTimer({ onHoldCompleted }) {
   const [preset, setPreset] = useState(45);
+  const [phase, setPhase] = useState('idle'); // 'idle' | 'prep' | 'running' | 'paused' | 'done'
+  const [prepLeft, setPrepLeft] = useState(0);
+  const [goBanner, setGoBanner] = useState(false);
   const [timeLeft, setTimeLeft] = useState(45);
-  const [isRunning, setIsRunning] = useState(false);
-  const [justFinished, setJustFinished] = useState(false);
   const [voiceOn, setVoiceOn] = useState(() => getVoiceCoachEnabled());
+
+  const endAtRef = useRef(0);
+  const remainingMsRef = useRef(45000);
+  const lastPrepRef = useRef(-1);
   const lastBeepRef = useRef(-1);
   const halfwayRef = useRef(false);
+  const onHoldCompletedRef = useRef(onHoldCompleted);
+  onHoldCompletedRef.current = onHoldCompleted;
 
-  useWakeLock(isRunning);
+  const isPrep = phase === 'prep';
+  const isRunning = phase === 'running';
+  const justFinished = phase === 'done';
+
+  useWakeLock(isPrep || isRunning);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -254,28 +292,80 @@ export function PlankHoldTimer({ onHoldCompleted }) {
   }, []);
 
   useEffect(() => {
-    if (!isRunning) return undefined;
-    const id = window.setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id);
-          setIsRunning(false);
-          setJustFinished(true);
-          if (getSoundEnabled()) playCompletionTone();
-          speakRestStartCue();
-          triggerCelebrateHaptic();
-          onHoldCompleted?.(preset);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [isRunning, preset, onHoldCompleted]);
+    if (!goBanner) return undefined;
+    const id = window.setTimeout(() => setGoBanner(false), 750);
+    return () => window.clearTimeout(id);
+  }, [goBanner]);
 
+  // Wall-clock 3 → 2 → 1 → HOLD! prep phase
   useEffect(() => {
-    if (!isRunning) return;
-    if (preset >= 20 && !halfwayRef.current && timeLeft === Math.floor(preset / 2)) {
+    if (phase !== 'prep') return undefined;
+    const id = window.setInterval(() => {
+      const remMs = endAtRef.current - Date.now();
+      if (remMs <= 0) {
+        window.clearInterval(id);
+        setPrepLeft(0);
+        setGoBanner(true);
+        remainingMsRef.current = preset * 1000;
+        endAtRef.current = Date.now() + preset * 1000;
+        lastBeepRef.current = -1;
+        halfwayRef.current = false;
+        setTimeLeft(preset);
+        setPhase('running');
+        if (getSoundEnabled()) playGoChime();
+        speakStartCue(true);
+        triggerSetHaptic();
+        return;
+      }
+      const nextPrep = Math.ceil(remMs / 1000);
+      setPrepLeft((prev) => (prev === nextPrep ? prev : nextPrep));
+    }, 50);
+    return () => window.clearInterval(id);
+  }, [phase, preset]);
+
+  // Tick-locked prep spoken digits (3, 2, 1)
+  useEffect(() => {
+    if (phase !== 'prep' || prepLeft < 1 || prepLeft > PREP_SECONDS) return;
+    if (lastPrepRef.current !== prepLeft) {
+      lastPrepRef.current = prepLeft;
+      if (getSoundEnabled()) playCountdownBeep(prepLeft);
+      speakCountdownNumber(prepLeft);
+      triggerSetHaptic();
+    }
+  }, [phase, prepLeft]);
+
+  // Wall-clock main plank hold timer
+  useEffect(() => {
+    if (phase !== 'running') return undefined;
+    const id = window.setInterval(() => {
+      const remMs = endAtRef.current - Date.now();
+      if (remMs <= 0) {
+        window.clearInterval(id);
+        remainingMsRef.current = 0;
+        setTimeLeft(0);
+        setPhase('done');
+        if (getSoundEnabled()) playCompletionTone();
+        speakRestStartCue();
+        triggerCelebrateHaptic();
+        onHoldCompletedRef.current?.(preset);
+        return;
+      }
+      remainingMsRef.current = remMs;
+      const nextSec = Math.ceil(remMs / 1000);
+      setTimeLeft((prev) => (prev === nextSec ? prev : nextSec));
+    }, 50);
+    return () => window.clearInterval(id);
+  }, [phase, preset]);
+
+  // Tick-locked halfway & final 5-4-3-2-1 countdown
+  useEffect(() => {
+    if (phase !== 'running') return;
+    if (
+      preset >= 20 &&
+      timeLeft > 6 &&
+      !halfwayRef.current &&
+      timeLeft === Math.floor(preset / 2)
+    ) {
       halfwayRef.current = true;
       speakHalfwayCue();
     }
@@ -286,34 +376,49 @@ export function PlankHoldTimer({ onHoldCompleted }) {
       }
       speakCountdownNumber(timeLeft);
     }
-  }, [isRunning, timeLeft, preset]);
+  }, [phase, timeLeft, preset]);
 
   const selectPreset = (sec) => {
-    setIsRunning(false);
-    setJustFinished(false);
+    setPhase('idle');
+    setPrepLeft(0);
+    setGoBanner(false);
     setPreset(sec);
     setTimeLeft(sec);
+    remainingMsRef.current = sec * 1000;
+    lastPrepRef.current = -1;
     lastBeepRef.current = -1;
     halfwayRef.current = false;
   };
 
   const toggleRun = () => {
     unlockAudio();
-    if (timeLeft === 0) {
-      setTimeLeft(preset);
-      setJustFinished(false);
-      halfwayRef.current = false;
+    warmUpVoiceCoach();
+    if (phase === 'idle' || phase === 'done') {
+      lastPrepRef.current = -1;
       lastBeepRef.current = -1;
-      setIsRunning(true);
-      if (getSoundEnabled()) playGoChime();
-      speakStartCue(true);
+      halfwayRef.current = false;
+      remainingMsRef.current = preset * 1000;
+      endAtRef.current = Date.now() + PREP_SECONDS * 1000;
+      setTimeLeft(preset);
+      setPrepLeft(PREP_SECONDS);
+      setGoBanner(false);
+      setPhase('prep');
       return;
     }
-    if (!isRunning && timeLeft === preset) {
-      if (getSoundEnabled()) playGoChime();
-      speakStartCue(true);
+    if (phase === 'prep') {
+      setPrepLeft(0);
+      setPhase('idle');
+      return;
     }
-    setIsRunning((p) => !p);
+    if (phase === 'running') {
+      remainingMsRef.current = Math.max(0, endAtRef.current - Date.now());
+      setPhase('paused');
+      return;
+    }
+    if (phase === 'paused') {
+      endAtRef.current = Date.now() + Math.max(100, remainingMsRef.current);
+      setPhase('running');
+    }
   };
 
   const isWarning = isRunning && timeLeft <= 3 && timeLeft > 0;
@@ -354,18 +459,30 @@ export function PlankHoldTimer({ onHoldCompleted }) {
 
         <div className="text-right">
           <p
-            className={`text-3xl font-mono font-black leading-none ${
-              isWarning
-                ? 'text-[#F59E0B] animate-pulse'
-                : justFinished
-                  ? 'text-emerald-400'
-                  : 'text-zinc-100'
+            className={`text-3xl font-mono font-black leading-none tabular-nums ${
+              isPrep
+                ? 'text-amber-300'
+                : isWarning || goBanner
+                  ? 'text-[#F59E0B] animate-pulse'
+                  : justFinished
+                    ? 'text-emerald-400'
+                    : 'text-zinc-100'
             }`}
           >
-            {formatClock(timeLeft)}
+            {isPrep ? `00:0${prepLeft}` : goBanner ? 'HOLD!' : formatClock(timeLeft)}
           </p>
           <p className="text-[10px] font-mono text-zinc-500 mt-1">
-            {justFinished ? 'Hold Complete!' : isRunning ? 'Keep core braced' : 'Ready'}
+            {isPrep
+              ? `Get ready... ${prepLeft}`
+              : goBanner
+                ? 'HOLD!'
+                : justFinished
+                  ? 'Hold Complete!'
+                  : isRunning
+                    ? 'Keep core braced'
+                    : phase === 'paused'
+                      ? 'Paused'
+                      : 'Ready'}
           </p>
         </div>
       </div>
@@ -388,13 +505,23 @@ export function PlankHoldTimer({ onHoldCompleted }) {
           type="button"
           onClick={toggleRun}
           className={`flex-1 min-h-[36px] rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 ${
-            isRunning
+            isPrep || isRunning
               ? 'bg-zinc-800 text-amber-300 border border-amber-500/40'
               : 'bg-[#06B6D4] text-zinc-950 hover:bg-cyan-400'
           }`}
         >
-          {isRunning ? <Pause size={13} /> : <Play size={13} />}
-          <span>{isRunning ? 'Pause Hold' : justFinished ? 'Hold Again' : `Start ${preset}s Hold`}</span>
+          {isPrep || isRunning ? <Pause size={13} /> : <Play size={13} />}
+          <span>
+            {isPrep
+              ? 'Cancel Prep'
+              : isRunning
+                ? 'Pause Hold'
+                : justFinished
+                  ? 'Hold Again'
+                  : phase === 'paused'
+                    ? 'Resume Hold'
+                    : `Start ${preset}s Hold`}
+          </span>
         </button>
 
         <button
@@ -429,6 +556,8 @@ export function FloatingRestTimer({
   const [soundOn, setSoundOn] = useState(() => getSoundEnabled());
   const [voiceOn, setVoiceOn] = useState(() => getVoiceCoachEnabled());
   const [flashTick, setFlashTick] = useState(0);
+  const endAtRef = useRef(0);
+  const remainingMsRef = useRef(initialSeconds * 1000);
   const lastBeepRef = useRef(-1);
 
   useWakeLock(open && isRunning);
@@ -444,8 +573,11 @@ export function FloatingRestTimer({
   useEffect(() => {
     if (!open || !triggerKey) return;
     unlockAudio();
+    warmUpVoiceCoach();
     setTotalDuration(preset);
     setTimeLeft(preset);
+    remainingMsRef.current = preset * 1000;
+    endAtRef.current = Date.now() + preset * 1000;
     setIsRunning(true);
     lastBeepRef.current = -1;
     if (getSoundEnabled()) {
@@ -457,18 +589,21 @@ export function FloatingRestTimer({
   useEffect(() => {
     if (!open || !isRunning) return undefined;
     const id = window.setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id);
-          setIsRunning(false);
-          if (getSoundEnabled()) playGoChime();
-          speakRestCompleteCue();
-          triggerCelebrateHaptic();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+      const remMs = endAtRef.current - Date.now();
+      if (remMs <= 0) {
+        window.clearInterval(id);
+        remainingMsRef.current = 0;
+        setTimeLeft(0);
+        setIsRunning(false);
+        if (getSoundEnabled()) playGoChime();
+        speakRestCompleteCue();
+        triggerCelebrateHaptic();
+        return;
+      }
+      remainingMsRef.current = remMs;
+      const nextSec = Math.ceil(remMs / 1000);
+      setTimeLeft((prev) => (prev === nextSec ? prev : nextSec));
+    }, 50);
     return () => window.clearInterval(id);
   }, [open, isRunning]);
 
@@ -498,18 +633,36 @@ export function FloatingRestTimer({
 
   const applyPreset = (sec) => {
     unlockAudio();
+    warmUpVoiceCoach();
     setPreset(sec);
     setTotalDuration(sec);
     setTimeLeft(sec);
+    remainingMsRef.current = sec * 1000;
+    endAtRef.current = Date.now() + sec * 1000;
     setIsRunning(true);
     lastBeepRef.current = -1;
   };
 
   const add15 = () => {
     unlockAudio();
-    setTimeLeft((p) => p + 15);
+    const baseMs = isRunning ? Math.max(0, endAtRef.current - Date.now()) : remainingMsRef.current;
+    const nextMs = baseMs + 15000;
+    remainingMsRef.current = nextMs;
+    endAtRef.current = Date.now() + nextMs;
+    setTimeLeft(Math.ceil(nextMs / 1000));
     setTotalDuration((t) => t + 15);
     setIsRunning(true);
+  };
+
+  const togglePause = () => {
+    unlockAudio();
+    if (isRunning) {
+      remainingMsRef.current = Math.max(0, endAtRef.current - Date.now());
+      setIsRunning(false);
+    } else if (remainingMsRef.current > 0) {
+      endAtRef.current = Date.now() + remainingMsRef.current;
+      setIsRunning(true);
+    }
   };
 
   const toggleSound = () => {
@@ -675,7 +828,7 @@ export function FloatingRestTimer({
 
               <button
                 type="button"
-                onClick={() => setIsRunning((p) => !p)}
+                onClick={togglePause}
                 className="px-2.5 py-1 rounded-lg bg-zinc-800 border border-white/15 text-zinc-100 text-[11px] font-semibold flex items-center gap-1"
               >
                 {isRunning ? <Pause size={11} /> : <Play size={11} />}

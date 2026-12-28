@@ -22,7 +22,11 @@ import {
   playGoChime,
   unlockAudio,
 } from '../../features/workout/audioCues';
-import { speakCountdownNumber, speakVoiceCue } from '../../lib/voiceCoach';
+import {
+  speakCountdownNumber,
+  speakVoiceCue,
+  warmUpVoiceCoach,
+} from '../../lib/voiceCoach';
 import { triggerCelebrateHaptic, triggerSetHaptic } from '../../lib/haptics';
 import { useLanguage } from '../../features/i18n/LanguageContext';
 
@@ -167,6 +171,8 @@ export function FormCheckCameraModal({ open, onClose }) {
   const chunksRef = useRef([]);
   const countdownIntervalRef = useRef(null);
   const recordIntervalRef = useRef(null);
+  const countdownEndAtRef = useRef(0);
+  const lastSpokenCountdownRef = useRef(-1);
 
   useWakeLock(open && (stage === 'countdown' || stage === 'recording'));
 
@@ -302,6 +308,19 @@ export function FormCheckCameraModal({ open, onClose }) {
     }
   }, [stage, playbackSpeed, clipUrl]);
 
+  // Tick-locked spoken self-timer countdown digits (5, 4, 3, 2, 1)
+  useEffect(() => {
+    if (!open || stage !== 'countdown' || countdownLeft < 1 || countdownLeft > 5) return;
+    if (lastSpokenCountdownRef.current !== countdownLeft) {
+      lastSpokenCountdownRef.current = countdownLeft;
+      if (countdownLeft <= 3 && getSoundEnabled()) {
+        playCountdownBeep(countdownLeft);
+      }
+      speakCountdownNumber(countdownLeft);
+      triggerSetHaptic();
+    }
+  }, [open, stage, countdownLeft]);
+
   if (!open) return null;
 
   const handleFlipCamera = () => {
@@ -369,7 +388,8 @@ export function FormCheckCameraModal({ open, onClose }) {
       setStage('recording');
       setRecordElapsed(0);
       if (getSoundEnabled()) playGoChime();
-      speakVoiceCue('Recording!', { rate: 1.08 });
+      speakVoiceCue('Recording!', { rate: 1.15 });
+      triggerSetHaptic();
 
       const startedAt = Date.now();
       recordIntervalRef.current = window.setInterval(() => {
@@ -388,27 +408,26 @@ export function FormCheckCameraModal({ open, onClose }) {
   const handleStartSelfTimer = () => {
     if (!cameraReady || stage !== 'preview') return;
     unlockAudio();
+    warmUpVoiceCoach();
     triggerSetHaptic();
     clearTimers();
 
-    let left = timerDelay;
-    setCountdownLeft(left);
+    lastSpokenCountdownRef.current = -1;
+    countdownEndAtRef.current = Date.now() + timerDelay * 1000;
+    setCountdownLeft(timerDelay);
     setStage('countdown');
-    if (getSoundEnabled()) playCountdownBeep(Math.min(3, left));
-    speakCountdownNumber(left);
 
     countdownIntervalRef.current = window.setInterval(() => {
-      left -= 1;
-      if (left <= 0) {
+      const remMs = countdownEndAtRef.current - Date.now();
+      if (remMs <= 0) {
         clearTimers();
         setCountdownLeft(0);
         beginMediaRecording();
-      } else {
-        setCountdownLeft(left);
-        if (left <= 3 && getSoundEnabled()) playCountdownBeep(left);
-        speakCountdownNumber(left);
+        return;
       }
-    }, 1000);
+      const nextSec = Math.ceil(remMs / 1000);
+      setCountdownLeft((prev) => (prev === nextSec ? prev : nextSec));
+    }, 50);
   };
 
   const handleStopRecording = () => {

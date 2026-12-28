@@ -27,12 +27,15 @@ import {
 import {
   getVoiceCoachEnabled,
   setVoiceCoachEnabled,
+  warmUpVoiceCoach,
   speakCountdownNumber,
   speakHalfwayCue,
   speakRestStartCue,
   speakStartCue,
 } from '../../lib/voiceCoach';
 import { triggerCelebrateHaptic, triggerSetHaptic } from '../../lib/haptics';
+
+const PREP_SECONDS = 3;
 import { useLanguage } from '../../features/i18n/LanguageContext';
 
 const EXPRESS_STEPS = [
@@ -134,12 +137,17 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
 
   const [stepIdx, setStepIdx] = useState(0);
   const [timeLeft, setTimeLeft] = useState(EXPRESS_STEPS[0].durationSec);
+  const [prepLeft, setPrepLeft] = useState(0);
+  const [goBanner, setGoBanner] = useState(false);
   const [running, setRunning] = useState(false);
   const [completedSteps, setCompletedSteps] = useState({});
   const [repChecks, setRepChecks] = useState({});
   const [voiceOn, setVoiceOn] = useState(() => getVoiceCoachEnabled());
   const [saving, setSaving] = useState(false);
 
+  const endAtRef = useRef(0);
+  const remainingMsRef = useRef(EXPRESS_STEPS[0].durationSec * 1000);
+  const lastPrepRef = useRef(-1);
   const lastCueRef = useRef(-1);
   const halfwayRef = useRef(false);
 
@@ -153,14 +161,24 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
     return () => window.removeEventListener('voice-coach-pref-changed', syncVoice);
   }, []);
 
+  useEffect(() => {
+    if (!goBanner) return undefined;
+    const id = window.setTimeout(() => setGoBanner(false), 750);
+    return () => window.clearTimeout(id);
+  }, [goBanner]);
+
   // Reset cleanly whenever opened
   useEffect(() => {
     if (!open) return undefined;
     setStepIdx(0);
     setTimeLeft(EXPRESS_STEPS[0].durationSec);
+    setPrepLeft(0);
+    setGoBanner(false);
+    remainingMsRef.current = EXPRESS_STEPS[0].durationSec * 1000;
     setRunning(false);
     setCompletedSteps({});
     setRepChecks({});
+    lastPrepRef.current = -1;
     lastCueRef.current = -1;
     halfwayRef.current = false;
 
@@ -173,31 +191,70 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
 
   const currentStep = EXPRESS_STEPS[stepIdx] || EXPRESS_STEPS[0];
 
-  // Countdown tick
+  // Wall-clock tick loop (50ms resolution, zero drift for 3s Prep + Main interval)
   useEffect(() => {
     if (!open || !running) return undefined;
     const id = window.setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id);
-          setRunning(false);
-          setCompletedSteps((map) => ({ ...map, [currentStep.id]: true }));
-          if (getSoundEnabled()) playCompletionTone();
-          triggerCelebrateHaptic();
-          speakRestStartCue();
-          return 0;
+      const remMs = endAtRef.current - Date.now();
+      if (prepLeft > 0) {
+        if (remMs <= 0) {
+          setPrepLeft(0);
+          setGoBanner(true);
+          remainingMsRef.current = currentStep.durationSec * 1000;
+          endAtRef.current = Date.now() + currentStep.durationSec * 1000;
+          lastCueRef.current = -1;
+          halfwayRef.current = false;
+          setTimeLeft(currentStep.durationSec);
+          if (getSoundEnabled()) playGoChime();
+          speakStartCue(currentStep.kind === 'timer');
+          triggerSetHaptic();
+          return;
         }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [open, running, currentStep.id]);
+        remainingMsRef.current = remMs;
+        const nextPrep = Math.ceil(remMs / 1000);
+        setPrepLeft((prev) => (prev === nextPrep ? prev : nextPrep));
+        return;
+      }
 
-  // Voice & countdown beeps
+      if (remMs <= 0) {
+        window.clearInterval(id);
+        remainingMsRef.current = 0;
+        setTimeLeft(0);
+        setRunning(false);
+        setCompletedSteps((map) => ({ ...map, [currentStep.id]: true }));
+        if (getSoundEnabled()) playCompletionTone();
+        triggerCelebrateHaptic();
+        speakRestStartCue();
+        return;
+      }
+      remainingMsRef.current = remMs;
+      const nextSec = Math.ceil(remMs / 1000);
+      setTimeLeft((prev) => (prev === nextSec ? prev : nextSec));
+    }, 50);
+    return () => window.clearInterval(id);
+  }, [open, running, prepLeft, currentStep.id, currentStep.durationSec, currentStep.kind]);
+
+  // Tick-locked prep spoken digits (3, 2, 1)
   useEffect(() => {
-    if (!open || !running) return;
+    if (!open || !running || prepLeft < 1 || prepLeft > PREP_SECONDS) return;
+    if (lastPrepRef.current !== prepLeft) {
+      lastPrepRef.current = prepLeft;
+      if (getSoundEnabled()) playCountdownBeep(prepLeft);
+      speakCountdownNumber(prepLeft);
+      triggerSetHaptic();
+    }
+  }, [open, running, prepLeft]);
+
+  // Tick-locked halfway & final 5-4-3-2-1 countdown cues
+  useEffect(() => {
+    if (!open || !running || prepLeft > 0) return;
     const total = currentStep.durationSec;
-    if (total >= 20 && !halfwayRef.current && timeLeft === Math.floor(total / 2)) {
+    if (
+      total >= 20 &&
+      timeLeft > 6 &&
+      !halfwayRef.current &&
+      timeLeft === Math.floor(total / 2)
+    ) {
       halfwayRef.current = true;
       speakHalfwayCue();
     }
@@ -206,7 +263,7 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
       if (timeLeft <= 3 && getSoundEnabled()) playCountdownBeep(timeLeft);
       speakCountdownNumber(timeLeft);
     }
-  }, [open, running, timeLeft, currentStep.durationSec]);
+  }, [open, running, prepLeft, timeLeft, currentStep.durationSec]);
 
   if (!open) return null;
 
@@ -220,27 +277,42 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
     const target = EXPRESS_STEPS[safeIdx];
     setStepIdx(safeIdx);
     setTimeLeft(target.durationSec);
+    setPrepLeft(0);
+    setGoBanner(false);
+    remainingMsRef.current = target.durationSec * 1000;
     setRunning(false);
+    lastPrepRef.current = -1;
     lastCueRef.current = -1;
     halfwayRef.current = false;
   };
 
   const handleToggleTimer = () => {
     unlockAudio();
-    if (timeLeft === 0) {
-      setTimeLeft(currentStep.durationSec);
-      lastCueRef.current = -1;
-      halfwayRef.current = false;
-      setRunning(true);
-      if (getSoundEnabled()) playGoChime();
-      speakStartCue(currentStep.kind === 'timer');
+    warmUpVoiceCoach();
+    if (running) {
+      if (prepLeft > 0) {
+        setPrepLeft(0);
+        setRunning(false);
+        return;
+      }
+      remainingMsRef.current = Math.max(0, endAtRef.current - Date.now());
+      setRunning(false);
       return;
     }
-    if (!running && timeLeft === currentStep.durationSec) {
-      if (getSoundEnabled()) playGoChime();
-      speakStartCue(currentStep.kind === 'timer');
+    if (timeLeft === 0 || timeLeft === currentStep.durationSec) {
+      setTimeLeft(currentStep.durationSec);
+      setPrepLeft(PREP_SECONDS);
+      setGoBanner(false);
+      lastPrepRef.current = -1;
+      lastCueRef.current = -1;
+      halfwayRef.current = false;
+      remainingMsRef.current = PREP_SECONDS * 1000;
+      endAtRef.current = Date.now() + PREP_SECONDS * 1000;
+      setRunning(true);
+      return;
     }
-    setRunning((r) => !r);
+    endAtRef.current = Date.now() + Math.max(100, remainingMsRef.current);
+    setRunning(true);
   };
 
   const handleToggleRepSet = (setIndex) => {
@@ -430,10 +502,22 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
             <div className="rounded-2xl bg-[#070C15] border border-white/12 p-3.5 flex items-center justify-between gap-3">
               <div>
                 <p className="text-[10px] font-mono uppercase tracking-wider text-cyan-300 font-bold">
-                  {running ? 'Active Countdown' : timeLeft === 0 ? 'Interval Done' : 'Timer Ready'}
+                  {prepLeft > 0
+                    ? `Get Ready • ${prepLeft}`
+                    : goBanner
+                      ? 'GO!'
+                      : running
+                        ? 'Active Countdown'
+                        : timeLeft === 0
+                          ? 'Interval Done'
+                          : 'Timer Ready'}
                 </p>
-                <p className="text-3xl font-mono font-black text-zinc-50 tabular-nums mt-0.5">
-                  {formatClock(timeLeft)}
+                <p
+                  className={`text-3xl font-mono font-black tabular-nums mt-0.5 ${
+                    prepLeft > 0 ? 'text-amber-300' : goBanner ? 'text-[#39FF14]' : 'text-zinc-50'
+                  }`}
+                >
+                  {prepLeft > 0 ? `00:0${prepLeft}` : goBanner ? 'GO!' : formatClock(timeLeft)}
                 </p>
                 {timeLeft === 0 && (
                   <p className="text-[10px] font-mono text-emerald-400 flex items-center gap-1 mt-0.5">
@@ -455,7 +539,11 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
                   type="button"
                   onClick={() => {
                     setRunning(false);
+                    setPrepLeft(0);
+                    setGoBanner(false);
                     setTimeLeft(currentStep.durationSec);
+                    remainingMsRef.current = currentStep.durationSec * 1000;
+                    lastPrepRef.current = -1;
                     lastCueRef.current = -1;
                     halfwayRef.current = false;
                   }}

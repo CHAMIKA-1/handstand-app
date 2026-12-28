@@ -22,9 +22,12 @@ import {
   speakCountdownNumber,
   speakHalfwayCue,
   speakStartCue,
+  warmUpVoiceCoach,
 } from '../../lib/voiceCoach';
 import { triggerCelebrateHaptic, triggerSetHaptic } from '../../lib/haptics';
 import { useLanguage } from '../../features/i18n/LanguageContext';
+
+const PREP_SECONDS = 3;
 
 function readinessKey(userId, dateStr = toLocalDateString()) {
   return `handstand_wrist_readiness_v1_${String(userId || 'anon')}_${dateStr}`;
@@ -92,44 +95,95 @@ export function WristReadinessModal({
   const { t } = useLanguage();
   const [selected, setSelected] = useState(initialStatus);
   const [warmupLeft, setWarmupLeft] = useState(60);
+  const [prepLeft, setPrepLeft] = useState(0);
+  const [goBanner, setGoBanner] = useState(false);
   const [warmupRunning, setWarmupRunning] = useState(false);
   const [warmupDone, setWarmupDone] = useState(false);
+  const endAtRef = useRef(0);
+  const remainingMsRef = useRef(60000);
+  const lastPrepRef = useRef(-1);
   const lastCueRef = useRef(-1);
   const halfwayRef = useRef(false);
 
   useWakeLock(open && warmupRunning);
 
   useEffect(() => {
+    if (!goBanner) return undefined;
+    const id = window.setTimeout(() => setGoBanner(false), 750);
+    return () => window.clearTimeout(id);
+  }, [goBanner]);
+
+  useEffect(() => {
     if (open) {
       setSelected(null);
       setWarmupLeft(60);
+      setPrepLeft(0);
+      setGoBanner(false);
+      remainingMsRef.current = 60000;
       setWarmupRunning(false);
       setWarmupDone(false);
+      lastPrepRef.current = -1;
       lastCueRef.current = -1;
       halfwayRef.current = false;
     }
   }, [open]);
 
+  // Wall-clock tick loop (50ms resolution, zero drift for 3s Prep + 60s Warmup)
   useEffect(() => {
     if (!open || !warmupRunning) return undefined;
     const id = window.setInterval(() => {
-      setWarmupLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id);
-          setWarmupRunning(false);
-          setWarmupDone(true);
-          if (getSoundEnabled()) playCompletionTone();
-          triggerCelebrateHaptic();
-          return 0;
+      const remMs = endAtRef.current - Date.now();
+      if (prepLeft > 0) {
+        if (remMs <= 0) {
+          setPrepLeft(0);
+          setGoBanner(true);
+          remainingMsRef.current = 60000;
+          endAtRef.current = Date.now() + 60000;
+          lastCueRef.current = -1;
+          halfwayRef.current = false;
+          setWarmupLeft(60);
+          if (getSoundEnabled()) playGoChime();
+          speakStartCue(false);
+          triggerSetHaptic();
+          return;
         }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [open, warmupRunning]);
+        remainingMsRef.current = remMs;
+        const nextPrep = Math.ceil(remMs / 1000);
+        setPrepLeft((prev) => (prev === nextPrep ? prev : nextPrep));
+        return;
+      }
 
+      if (remMs <= 0) {
+        window.clearInterval(id);
+        remainingMsRef.current = 0;
+        setWarmupLeft(0);
+        setWarmupRunning(false);
+        setWarmupDone(true);
+        if (getSoundEnabled()) playCompletionTone();
+        triggerCelebrateHaptic();
+        return;
+      }
+      remainingMsRef.current = remMs;
+      const nextSec = Math.ceil(remMs / 1000);
+      setWarmupLeft((prev) => (prev === nextSec ? prev : nextSec));
+    }, 50);
+    return () => window.clearInterval(id);
+  }, [open, warmupRunning, prepLeft]);
+
+  // Tick-locked prep spoken digits (3, 2, 1)
   useEffect(() => {
-    if (!open || !warmupRunning) return;
+    if (!open || !warmupRunning || prepLeft < 1 || prepLeft > PREP_SECONDS) return;
+    if (lastPrepRef.current !== prepLeft) {
+      lastPrepRef.current = prepLeft;
+      if (getSoundEnabled()) playCountdownBeep(prepLeft);
+      speakCountdownNumber(prepLeft);
+      triggerSetHaptic();
+    }
+  }, [open, warmupRunning, prepLeft]);
+
+  // Tick-locked halfway & final 5-4-3-2-1 countdown
+  useEffect(() => {
+    if (!open || !warmupRunning || prepLeft > 0) return;
     if (!halfwayRef.current && warmupLeft === 30) {
       halfwayRef.current = true;
       speakHalfwayCue();
@@ -139,7 +193,7 @@ export function WristReadinessModal({
       if (warmupLeft <= 3 && getSoundEnabled()) playCountdownBeep(warmupLeft);
       speakCountdownNumber(warmupLeft);
     }
-  }, [open, warmupRunning, warmupLeft]);
+  }, [open, warmupRunning, prepLeft, warmupLeft]);
 
   if (!open) return null;
 
@@ -153,29 +207,44 @@ export function WristReadinessModal({
     }
     setSelected(status);
     setWarmupLeft(60);
+    setPrepLeft(0);
+    setGoBanner(false);
+    remainingMsRef.current = 60000;
     setWarmupRunning(false);
     setWarmupDone(false);
+    lastPrepRef.current = -1;
     lastCueRef.current = -1;
     halfwayRef.current = false;
   };
 
   const toggleWarmup = () => {
     unlockAudio();
-    if (warmupLeft === 0) {
-      setWarmupLeft(60);
-      setWarmupDone(false);
-      halfwayRef.current = false;
-      lastCueRef.current = -1;
-      setWarmupRunning(true);
-      if (getSoundEnabled()) playGoChime();
-      speakStartCue(false);
+    warmUpVoiceCoach();
+    if (warmupRunning) {
+      if (prepLeft > 0) {
+        setPrepLeft(0);
+        setWarmupRunning(false);
+        return;
+      }
+      remainingMsRef.current = Math.max(0, endAtRef.current - Date.now());
+      setWarmupRunning(false);
       return;
     }
-    if (!warmupRunning && warmupLeft === 60) {
-      if (getSoundEnabled()) playGoChime();
-      speakStartCue(false);
+    if (warmupLeft === 0 || warmupLeft === 60) {
+      setWarmupLeft(60);
+      setWarmupDone(false);
+      setPrepLeft(PREP_SECONDS);
+      setGoBanner(false);
+      halfwayRef.current = false;
+      lastPrepRef.current = -1;
+      lastCueRef.current = -1;
+      remainingMsRef.current = PREP_SECONDS * 1000;
+      endAtRef.current = Date.now() + PREP_SECONDS * 1000;
+      setWarmupRunning(true);
+      return;
     }
-    setWarmupRunning((r) => !r);
+    endAtRef.current = Date.now() + Math.max(100, remainingMsRef.current);
+    setWarmupRunning(true);
   };
 
   return (
@@ -280,10 +349,24 @@ export function WristReadinessModal({
             <div className="rounded-2xl bg-[#070C15] border border-white/10 p-3.5 flex items-center justify-between gap-3">
               <div>
                 <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-300">
-                  {selected === 'Tight' ? t('wrist.timerWarmup') : t('wrist.timerMobility')}
+                  {prepLeft > 0
+                    ? `Get Ready • ${prepLeft}`
+                    : goBanner
+                      ? 'GO!'
+                      : selected === 'Tight'
+                        ? t('wrist.timerWarmup')
+                        : t('wrist.timerMobility')}
                 </p>
-                <p className="text-3xl font-mono font-black text-zinc-50 tabular-nums mt-0.5">
-                  00:{String(warmupLeft).padStart(2, '0')}
+                <p
+                  className={`text-3xl font-mono font-black tabular-nums mt-0.5 ${
+                    prepLeft > 0 ? 'text-amber-300' : goBanner ? 'text-[#39FF14]' : 'text-zinc-50'
+                  }`}
+                >
+                  {prepLeft > 0
+                    ? `00:0${prepLeft}`
+                    : goBanner
+                      ? 'GO!'
+                      : `00:${String(warmupLeft).padStart(2, '0')}`}
                 </p>
                 {warmupDone && (
                   <p className="text-[10px] font-mono text-emerald-400 flex items-center gap-1 mt-0.5">
@@ -306,7 +389,13 @@ export function WristReadinessModal({
                   onClick={() => {
                     setWarmupRunning(false);
                     setWarmupDone(false);
+                    setPrepLeft(0);
+                    setGoBanner(false);
                     setWarmupLeft(60);
+                    remainingMsRef.current = 60000;
+                    lastPrepRef.current = -1;
+                    lastCueRef.current = -1;
+                    halfwayRef.current = false;
                   }}
                   aria-label="Reset 60s timer"
                   className="w-10 h-10 rounded-xl bg-zinc-900 border border-white/10 text-zinc-300 flex items-center justify-center"
