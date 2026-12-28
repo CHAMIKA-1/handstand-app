@@ -10,9 +10,9 @@ import { isAdminUser } from '../admin/adminAuth';
 
 export function AppShell() {
   const location = useLocation();
-  const { user, profile } = useAuth();
+  const { user, profile, session } = useAuth();
   const { progression } = useProgression();
-  const showAdminEntry = Boolean(user && isAdminUser(user, profile));
+  const showAdminEntry = Boolean((user || session?.user) && isAdminUser(user, profile, session));
 
   const isMinimalLayout =
     [
@@ -30,32 +30,35 @@ export function AppShell() {
   const currentDay = progression?.current_unlocked_day || 1;
 
   return (
-    <div className="min-h-screen bg-[#0A0F14] text-zinc-100 flex flex-col items-center relative">
+    <div className="min-h-screen bg-[#080C14] text-zinc-100 flex flex-col items-center relative">
       {/* Ambient top glow */}
       <div
-        className={`pointer-events-none fixed inset-x-0 top-0 h-56 transition-all duration-300 ${
+        className={`pointer-events-none fixed inset-x-0 top-0 h-64 transition-all duration-300 ${
           isStrengthRoute
-            ? 'bg-[radial-gradient(ellipse_at_top,rgba(245,158,11,0.16),rgba(6,182,212,0.08)_45%,transparent_72%)]'
-            : 'bg-[radial-gradient(ellipse_at_top,rgba(6,182,212,0.12),transparent_65%)]'
+            ? 'bg-[radial-gradient(ellipse_at_top,rgba(249,115,22,0.18),rgba(139,92,246,0.1)_48%,transparent_75%)]'
+            : 'bg-[radial-gradient(ellipse_at_top,rgba(6,182,212,0.16),rgba(57,255,20,0.06)_48%,transparent_72%)]'
         }`}
       />
 
       {/* Viewport container: wider on /admin, sleek mobile ergonomics elsewhere */}
       <div
-        className={`w-full min-h-screen bg-[#0A0F14] flex flex-col relative border-x border-white/[0.06] shadow-2xl ${
+        className={`w-full min-h-screen bg-[#080C14] flex flex-col relative border-x border-white/[0.07] shadow-2xl ${
           isAdminRoute ? 'max-w-5xl' : 'max-w-md'
         }`}
       >
         {!isMinimalLayout && (
-          <header className="sticky top-0 z-40 bg-[#0A0F14]/88 backdrop-blur-xl border-b border-white/10 px-4 pt-safe py-2.5 flex items-center justify-between gap-2">
+          <header className="sticky top-0 z-40 bg-[#080C14]/88 backdrop-blur-2xl border-b border-white/10 px-4 pt-safe py-2.5 flex items-center justify-between gap-2">
             <Link to="/" className="flex items-center gap-2.5 min-w-0">
-              <BrandLogo size={32} />
+              <BrandLogo size={36} rounded="rounded-xl" />
               <div className="min-w-0">
                 <h1 className="text-sm font-extrabold tracking-tight text-slate-50 flex items-center gap-1.5 truncate">
-                  <span>6 Month Handstand</span>
+                  <span>6 Month</span>
+                  <span className="bg-gradient-to-r from-[#06B6D4] via-[#39FF14] to-[#F59E0B] bg-clip-text text-transparent">
+                    Handstand
+                  </span>
                 </h1>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-cyan-950/80 text-cyan-400 border border-cyan-500/30">
+                  <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-gradient-to-r from-cyan-500/20 to-emerald-500/15 text-cyan-300 border border-cyan-500/35">
                     {`Phase ${currentPhase}`}
                   </span>
                   <span className="text-[10px] font-mono text-zinc-400">

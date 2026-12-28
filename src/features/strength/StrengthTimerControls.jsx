@@ -369,6 +369,8 @@ export function FloatingRestTimer({
   triggerKey,
   initialSeconds = 75,
   contextLabel = 'Rest Between Sets',
+  primaryColor = '#F59E0B',
+  secondaryColor = '#06B6D4',
   onClose,
 }) {
   const [preset, setPreset] = useState(initialSeconds);
@@ -426,6 +428,13 @@ export function FloatingRestTimer({
   const isCritical = isRunning && timeLeft <= 3 && timeLeft > 0;
   const pct = totalDuration > 0 ? Math.max(0, Math.min(100, (timeLeft / totalDuration) * 100)) : 0;
 
+  // Glowing SVG Circular Ring for Floating Smart Rest Timer
+  const ringSize = 54;
+  const ringStroke = 5;
+  const ringR = (ringSize - ringStroke) / 2;
+  const ringCirc = 2 * Math.PI * ringR;
+  const ringDashOffset = ringCirc - (pct / 100) * ringCirc;
+
   const applyPreset = (sec) => {
     unlockAudio();
     setPreset(sec);
@@ -463,16 +472,62 @@ export function FloatingRestTimer({
 
       <div className="fixed left-1/2 -translate-x-1/2 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] w-[calc(100%-1.5rem)] max-w-[424px] z-[60]">
         <div
-          className={`rounded-2xl bg-[#0B121E]/96 backdrop-blur-xl border p-3.5 shadow-[0_14px_40px_rgba(0,0,0,0.72)] transition-all ${
+          className={`rounded-2xl bg-[#090F1B]/96 backdrop-blur-2xl border p-3.5 shadow-[0_14px_42px_rgba(0,0,0,0.78)] transition-all ${
             isCritical
-              ? 'border-[#F59E0B] shadow-[0_0_30px_rgba(245,158,11,0.45)]'
+              ? 'border-[#F59E0B] shadow-[0_0_32px_rgba(245,158,11,0.48)]'
               : timeLeft === 0
-                ? 'border-emerald-400/70 shadow-[0_0_24px_rgba(16,185,129,0.28)]'
-                : 'border-cyan-500/45 shadow-[0_0_24px_rgba(6,182,212,0.2)]'
+                ? 'border-emerald-400/75 shadow-[0_0_26px_rgba(16,185,129,0.32)]'
+                : 'border-white/15 shadow-[0_0_26px_rgba(6,182,212,0.22)]'
           }`}
         >
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
+          <div className="flex items-center justify-between gap-2.5">
+            {/* Glowing SVG Circular Progress Ring */}
+            <div className="relative w-[54px] h-[54px] shrink-0 flex items-center justify-center">
+              <svg width={ringSize} height={ringSize} className="-rotate-90">
+                <defs>
+                  <linearGradient id="restRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor={isCritical ? '#F97316' : primaryColor} />
+                    <stop offset="100%" stopColor={timeLeft === 0 ? '#10B981' : secondaryColor} />
+                  </linearGradient>
+                </defs>
+                <circle
+                  cx={ringSize / 2}
+                  cy={ringSize / 2}
+                  r={ringR}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.09)"
+                  strokeWidth={ringStroke}
+                />
+                <circle
+                  cx={ringSize / 2}
+                  cy={ringSize / 2}
+                  r={ringR}
+                  fill="none"
+                  stroke="url(#restRingGrad)"
+                  strokeWidth={ringStroke}
+                  strokeLinecap="round"
+                  strokeDasharray={ringCirc}
+                  strokeDashoffset={ringDashOffset}
+                  style={{
+                    transition: 'stroke-dashoffset 0.35s linear',
+                    filter: `drop-shadow(0 0 6px ${isCritical ? '#F59E0B' : primaryColor})`,
+                  }}
+                />
+              </svg>
+              <span
+                className={`absolute text-xs font-mono font-black ${
+                  isCritical
+                    ? 'text-[#F59E0B]'
+                    : timeLeft === 0
+                      ? 'text-emerald-400'
+                      : 'text-zinc-50'
+                }`}
+              >
+                {timeLeft}s
+              </span>
+            </div>
+
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <span
                   className={`w-2 h-2 rounded-full ${
@@ -487,21 +542,13 @@ export function FloatingRestTimer({
                   {timeLeft === 0 ? 'Rest Done — Next Set!' : 'Smart Rest Timer'}
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-400 truncate mt-0.5">{contextLabel}</p>
+              <p className="text-[11px] text-zinc-300/90 truncate mt-0.5">{contextLabel}</p>
+              <p className="text-[10px] font-mono text-zinc-500 mt-0.5">
+                Clock: {formatClock(timeLeft)}
+              </p>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              <p
-                className={`text-2xl font-mono font-black tracking-tight ${
-                  isCritical
-                    ? 'text-[#F59E0B]'
-                    : timeLeft === 0
-                      ? 'text-emerald-400'
-                      : 'text-zinc-50'
-                }`}
-              >
-                {formatClock(timeLeft)}
-              </p>
+            <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={toggleSound}
@@ -524,18 +571,8 @@ export function FloatingRestTimer({
             </div>
           </div>
 
-          {/* Countdown bar */}
-          <div className="mt-2.5 h-1.5 rounded-full bg-zinc-900 overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-300 ${
-                isCritical ? 'bg-[#F59E0B]' : timeLeft === 0 ? 'bg-emerald-400' : 'bg-[#06B6D4]'
-              }`}
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-
           {/* Preset chips & controls */}
-          <div className="mt-2.5 flex items-center justify-between gap-1.5 flex-wrap">
+          <div className="mt-3 flex items-center justify-between gap-1.5 flex-wrap">
             <div className="flex items-center gap-1">
               {[60, 75, 90].map((sec) => (
                 <button

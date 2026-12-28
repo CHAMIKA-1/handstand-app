@@ -5,6 +5,7 @@ import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { BrandLogo } from '../navigation/BrandLogo';
 import { IOSInstallModal } from '../navigation/PWAInstallBanner';
 import { isAdminUser } from '../admin/adminAuth';
+import { isStrengthAdminUser } from '../strength/strengthAuth';
 import {
   Download,
   CheckCircle,
@@ -14,10 +15,12 @@ import {
   LogOut,
   ChevronRight,
   Info,
+  Dumbbell,
+  Sparkles,
 } from 'lucide-react';
 
 export function ProfileScreen() {
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, session, signOut } = useAuth();
   const { progression } = useProgression();
   const {
     isInstallable,
@@ -36,10 +39,41 @@ export function ProfileScreen() {
   const userEmail = user?.email || '';
   const currentPhase = progression?.current_phase || 1;
   const currentDay = progression?.current_unlocked_day || 1;
-  const isAdmin = isAdminUser(user, profile);
+  const isAdmin = isAdminUser(user, profile, session);
+  const canOpenStrength = isStrengthAdminUser(user, profile, session);
 
   return (
     <div className="space-y-4">
+      {/* Private Admin Backup Shortcut to Strength & Daily Routine */}
+      {canOpenStrength && (
+        <Link
+          to="/strength"
+          className="relative overflow-hidden rounded-2xl p-4 bg-gradient-to-r from-[#F97316]/20 via-[#0E1624] to-[#06B6D4]/20 border border-[#F59E0B]/50 shadow-[0_0_24px_rgba(245,158,11,0.18)] flex items-center justify-between gap-3 hover:border-[#F59E0B] transition-all group"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#F97316] to-[#F59E0B] text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(245,158,11,0.45)]">
+              <Dumbbell size={20} strokeWidth={2.4} />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-[#F59E0B]">
+                <Sparkles size={10} />
+                <span>Private Admin Module</span>
+              </div>
+              <h3 className="text-sm font-extrabold text-zinc-50 truncate">
+                Open Strength &amp; Routine →
+              </h3>
+              <p className="text-[11px] text-zinc-300/85 truncate">
+                4-Day Cycle • Live Diet Timeline • Bulk Weight
+              </p>
+            </div>
+          </div>
+          <ChevronRight
+            size={18}
+            className="text-[#F59E0B] shrink-0 group-hover:translate-x-1 transition-transform"
+          />
+        </Link>
+      )}
+
       {/* Profile Header */}
       <div className="pro-card rounded-2xl p-4 flex items-center gap-3">
         <div className="w-14 h-14 rounded-full bg-zinc-900 border-2 border-[#22C55E]/60 flex items-center justify-center text-[#22C55E] shrink-0 shadow-[0_0_16px_rgba(34,197,94,0.2)]">

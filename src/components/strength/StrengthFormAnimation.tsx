@@ -16,6 +16,8 @@ export interface StrengthFormAnimationProps {
   musclesLabel?: string;
   defaultPlaying?: boolean;
   compact?: boolean;
+  primaryColor?: string;
+  secondaryColor?: string;
 }
 
 const FLOOR_Y = 138;
@@ -306,12 +308,14 @@ function DumbbellProp({
   orientation = 'horizontal',
   scale = 1,
   dimmed = false,
+  accentColor = '#F59E0B',
 }: {
   x: number;
   y: number;
   orientation?: 'horizontal' | 'vertical';
   scale?: number;
   dimmed?: boolean;
+  accentColor?: string;
 }) {
   const rot = orientation === 'vertical' ? 90 : 0;
   return (
@@ -320,16 +324,16 @@ function DumbbellProp({
       opacity={dimmed ? 0.72 : 1}
     >
       {/* Knurled steel bar */}
-      <rect x="-11" y="-1.7" width="22" height="3.4" rx="1.4" fill="#94a3b8" stroke="#1e293b" strokeWidth="0.6" />
+      <rect x="-11.5" y="-1.9" width="23" height="3.8" rx="1.5" fill="#cbd5e1" stroke="#0f172a" strokeWidth="0.6" />
       {/* Left inner + outer 6.5 kg plates */}
-      <rect x="-13.5" y="-5.6" width="3.8" height="11.2" rx="1.4" fill="#1e293b" stroke="#64748b" strokeWidth="0.7" />
-      <rect x="-9.6" y="-6.8" width="4.4" height="13.6" rx="1.5" fill="#0f172a" stroke="#f59e0b" strokeWidth="0.85" />
+      <rect x="-14" y="-6" width="4" height="12" rx="1.5" fill="#1e293b" stroke="#94a3b8" strokeWidth="0.75" />
+      <rect x="-9.8" y="-7.2" width="4.6" height="14.4" rx="1.6" fill="#0f172a" stroke={accentColor} strokeWidth="1.05" />
       {/* Right inner + outer 6.5 kg plates */}
-      <rect x="5.2" y="-6.8" width="4.4" height="13.6" rx="1.5" fill="#0f172a" stroke="#f59e0b" strokeWidth="0.85" />
-      <rect x="9.7" y="-5.6" width="3.8" height="11.2" rx="1.4" fill="#1e293b" stroke="#64748b" strokeWidth="0.7" />
-      {/* Center amber weight stripe */}
-      <line x1="-7.4" y1="-4.2" x2="-7.4" y2="4.2" stroke="#f59e0b" strokeWidth="0.9" strokeOpacity="0.85" />
-      <line x1="7.4" y1="-4.2" x2="7.4" y2="4.2" stroke="#f59e0b" strokeWidth="0.9" strokeOpacity="0.85" />
+      <rect x="5.2" y="-7.2" width="4.6" height="14.4" rx="1.6" fill="#0f172a" stroke={accentColor} strokeWidth="1.05" />
+      <rect x="10" y="-6" width="4" height="12" rx="1.5" fill="#1e293b" stroke="#94a3b8" strokeWidth="0.75" />
+      {/* Center accent weight stripe */}
+      <line x1="-7.5" y1="-4.5" x2="-7.5" y2="4.5" stroke={accentColor} strokeWidth="1.15" strokeOpacity="0.95" />
+      <line x1="7.5" y1="-4.5" x2="7.5" y2="4.5" stroke={accentColor} strokeWidth="1.15" strokeOpacity="0.95" />
     </g>
   );
 }
@@ -409,6 +413,8 @@ export function StrengthFormAnimation({
   musclesLabel = '',
   defaultPlaying = true,
   compact = false,
+  primaryColor = '#F59E0B',
+  secondaryColor = '#06B6D4',
 }: StrengthFormAnimationProps) {
   const uid = useId().replace(/:/g, '');
   const spec = STRENGTH_ANIMATIONS[exerciseId] || STRENGTH_ANIMATIONS['push-ups'];
@@ -514,26 +520,26 @@ export function StrengthFormAnimation({
         >
           <defs>
             <linearGradient id={gradTorso} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#cbd5e1" />
+              <stop offset="0%" stopColor="#e2e8f0" />
               <stop offset="100%" stopColor="#64748b" />
             </linearGradient>
             <linearGradient id={gradLimb} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#e2e8f0" />
+              <stop offset="0%" stopColor="#f8fafc" />
               <stop offset="100%" stopColor="#94a3b8" />
             </linearGradient>
             <radialGradient id={gradAmber} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#F59E0B" stopOpacity={tempo.isPeak ? '0.88' : '0.62'} />
-              <stop offset="60%" stopColor="#F59E0B" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+              <stop offset="0%" stopColor={primaryColor} stopOpacity={tempo.isPeak ? '0.94' : '0.68'} />
+              <stop offset="60%" stopColor={primaryColor} stopOpacity="0.26" />
+              <stop offset="100%" stopColor={primaryColor} stopOpacity="0" />
             </radialGradient>
             <radialGradient id={gradCyan} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#06B6D4" stopOpacity={tempo.isPeak ? '0.85' : '0.58'} />
-              <stop offset="60%" stopColor="#06B6D4" stopOpacity="0.2" />
-              <stop offset="100%" stopColor="#06B6D4" stopOpacity="0" />
+              <stop offset="0%" stopColor={secondaryColor} stopOpacity={tempo.isPeak ? '0.92' : '0.65'} />
+              <stop offset="60%" stopColor={secondaryColor} stopOpacity="0.24" />
+              <stop offset="100%" stopColor={secondaryColor} stopOpacity="0" />
             </radialGradient>
             <radialGradient id={gradFloor} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.16" />
-              <stop offset="55%" stopColor="#06B6D4" stopOpacity="0.08" />
+              <stop offset="0%" stopColor={primaryColor} stopOpacity="0.22" />
+              <stop offset="55%" stopColor={secondaryColor} stopOpacity="0.1" />
               <stop offset="100%" stopColor="#060A10" stopOpacity="0" />
             </radialGradient>
             <marker
@@ -541,11 +547,11 @@ export function StrengthFormAnimation({
               viewBox="0 0 10 10"
               refX="7"
               refY="5"
-              markerWidth="4.5"
-              markerHeight="4.5"
+              markerWidth="4.8"
+              markerHeight="4.8"
               orient="auto-start-reverse"
             >
-              <path d="M 1 2 L 8 5 L 1 8 z" fill="#06B6D4" />
+              <path d="M 1 2 L 8 5 L 1 8 z" fill={secondaryColor} />
             </marker>
           </defs>
 
@@ -688,9 +694,9 @@ export function StrengthFormAnimation({
             <path
               d={spec.motionArc}
               fill="none"
-              stroke="#06B6D4"
-              strokeOpacity="0.65"
-              strokeWidth="1.4"
+              stroke={secondaryColor}
+              strokeOpacity="0.82"
+              strokeWidth="1.6"
               strokeDasharray="3.5 3"
               strokeLinecap="round"
               markerEnd={`url(#${arrowId})`}
@@ -775,10 +781,10 @@ export function StrengthFormAnimation({
 
               {/* Back-hand Dumbbell when dual */}
               {spec.dumbbell === 'both-horizontal' && (
-                <DumbbellProp x={profilePose.backHand[0]} y={profilePose.backHand[1]} orientation="horizontal" scale={0.92} dimmed />
+                <DumbbellProp x={profilePose.backHand[0]} y={profilePose.backHand[1]} orientation="horizontal" scale={0.92} dimmed accentColor={primaryColor} />
               )}
               {spec.dumbbell === 'both-vertical' && (
-                <DumbbellProp x={profilePose.backHand[0]} y={profilePose.backHand[1]} orientation="vertical" scale={0.92} dimmed />
+                <DumbbellProp x={profilePose.backHand[0]} y={profilePose.backHand[1]} orientation="vertical" scale={0.92} dimmed accentColor={primaryColor} />
               )}
 
               {/* Torso, Neck & Head */}
@@ -818,7 +824,7 @@ export function StrengthFormAnimation({
 
               {/* Foreground Dumbbell Props */}
               {(spec.dumbbell === 'both-horizontal' || spec.dumbbell === 'front-horizontal') && (
-                <DumbbellProp x={profilePose.hand[0]} y={profilePose.hand[1]} orientation="horizontal" />
+                <DumbbellProp x={profilePose.hand[0]} y={profilePose.hand[1]} orientation="horizontal" accentColor={primaryColor} />
               )}
               {(spec.dumbbell === 'both-vertical' ||
                 spec.dumbbell === 'front-vertical' ||
@@ -829,6 +835,7 @@ export function StrengthFormAnimation({
                   y={profilePose.hand[1]}
                   orientation="vertical"
                   scale={spec.dumbbell === 'goblet-vertical' ? 1.05 : 1}
+                  accentColor={primaryColor}
                 />
               )}
             </g>
@@ -887,14 +894,14 @@ export function StrengthFormAnimation({
               {/* Bilateral 6.5 kg Dumbbells */}
               {spec.dumbbell === 'both-horizontal' && (
                 <>
-                  <DumbbellProp x={frontPose.leftHand[0]} y={frontPose.leftHand[1]} orientation="horizontal" />
-                  <DumbbellProp x={frontPose.rightHand[0]} y={frontPose.rightHand[1]} orientation="horizontal" />
+                  <DumbbellProp x={frontPose.leftHand[0]} y={frontPose.leftHand[1]} orientation="horizontal" accentColor={primaryColor} />
+                  <DumbbellProp x={frontPose.rightHand[0]} y={frontPose.rightHand[1]} orientation="horizontal" accentColor={primaryColor} />
                 </>
               )}
               {spec.dumbbell === 'both-vertical' && (
                 <>
-                  <DumbbellProp x={frontPose.leftHand[0]} y={frontPose.leftHand[1]} orientation="vertical" />
-                  <DumbbellProp x={frontPose.rightHand[0]} y={frontPose.rightHand[1]} orientation="vertical" />
+                  <DumbbellProp x={frontPose.leftHand[0]} y={frontPose.leftHand[1]} orientation="vertical" accentColor={primaryColor} />
+                  <DumbbellProp x={frontPose.rightHand[0]} y={frontPose.rightHand[1]} orientation="vertical" accentColor={primaryColor} />
                 </>
               )}
             </g>

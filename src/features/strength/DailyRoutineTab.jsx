@@ -108,7 +108,8 @@ export function DailyRoutineTab({
           <svg width={ringSize} height={ringSize} className="-rotate-90">
             <defs>
               <linearGradient id="routineRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#F59E0B" />
+                <stop offset="0%" stopColor="#F97316" />
+                <stop offset="50%" stopColor="#EC4899" />
                 <stop offset="100%" stopColor="#06B6D4" />
               </linearGradient>
             </defs>
@@ -208,9 +209,9 @@ export function DailyRoutineTab({
                   type="button"
                   onClick={() => onToggleItem?.(item.id)}
                   aria-label={`Toggle ${item.title}`}
-                  className={`mt-0.5 w-7 h-7 rounded-xl border flex items-center justify-center shrink-0 transition-all ${
+                  className={`mt-0.5 w-7 h-7 rounded-xl border flex items-center justify-center shrink-0 transition-all active:scale-90 ${
                     isChecked
-                      ? 'bg-[#F59E0B] border-amber-300 text-zinc-950 shadow-[0_0_12px_rgba(245,158,11,0.45)]'
+                      ? 'bg-gradient-to-br from-[#F97316] to-[#F59E0B] border-amber-300 text-zinc-950 shadow-[0_0_14px_rgba(245,158,11,0.5)] set-check-pop'
                       : 'bg-zinc-900/90 border-white/20 text-zinc-500 hover:border-cyan-400/60'
                   }`}
                 >

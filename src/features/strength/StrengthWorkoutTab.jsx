@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Award,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -10,6 +11,7 @@ import {
   HeartPulse,
   ShieldAlert,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { StrengthFormAnimation } from '../../components/strength/StrengthFormAnimation';
 import {
@@ -18,6 +20,7 @@ import {
   STRENGTH_WINDOW_LABEL,
   getCycleDayConfig,
 } from './strengthData';
+import { getDayTheme } from './dayThemes';
 import {
   getWorkoutDraft,
   saveWorkoutDraft,
@@ -29,6 +32,19 @@ import {
   FloatingRestTimer,
 } from './StrengthTimerControls';
 import { playCompletionTone, unlockAudio, getSoundEnabled } from '../workout/audioCues';
+
+const BURST_PARTICLES = [
+  { tx: '-88px', ty: '-72px', color: '#F97316', size: 9 },
+  { tx: '86px', ty: '-76px', color: '#06B6D4', size: 10 },
+  { tx: '-105px', ty: '8px', color: '#EC4899', size: 8 },
+  { tx: '104px', ty: '14px', color: '#8B5CF6', size: 9 },
+  { tx: '-54px', ty: '-98px', color: '#F59E0B', size: 7 },
+  { tx: '58px', ty: '-96px', color: '#10B981', size: 8 },
+  { tx: '-74px', ty: '70px', color: '#38BDF8', size: 8 },
+  { tx: '76px', ty: '66px', color: '#F472B6', size: 9 },
+  { tx: '0px', ty: '-108px', color: '#39FF14', size: 10 },
+  { tx: '0px', ty: '92px', color: '#F59E0B', size: 7 },
+];
 
 function buildInitialSets(dayConfig, savedDraft) {
   const map = {};
@@ -48,15 +64,125 @@ function buildInitialSets(dayConfig, savedDraft) {
   return map;
 }
 
+function WorkoutCelebrationModal({ summary, onClose }) {
+  if (!summary) return null;
+  const theme = getDayTheme(summary.completedDay);
+
+  return (
+    <div
+      className="fixed inset-0 z-[75] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Workout Completed Summary"
+    >
+      <div className="relative w-full max-w-sm strength-card rounded-3xl p-5 border border-white/15 overflow-hidden celebration-modal-in">
+        {/* Radial visual burst particles */}
+        <div className="pointer-events-none absolute left-1/2 top-20 -translate-x-1/2 -translate-y-1/2">
+          {BURST_PARTICLES.map((p, idx) => (
+            <span
+              key={idx}
+              className="burst-particle absolute rounded-full"
+              style={{
+                width: p.size,
+                height: p.size,
+                backgroundColor: p.color,
+                boxShadow: `0 0 12px ${p.color}`,
+                '--tx': p.tx,
+                '--ty': p.ty,
+              }}
+            />
+          ))}
+        </div>
+
+        {/* Top ambient glow */}
+        <div className={`pointer-events-none absolute inset-0 ${theme.headerAura}`} />
+
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close celebration summary"
+          className="absolute top-3.5 right-3.5 w-8 h-8 rounded-xl bg-zinc-900/90 border border-white/10 text-zinc-400 hover:text-white flex items-center justify-center z-10"
+        >
+          <X size={15} />
+        </button>
+
+        <div className="relative z-10 text-center space-y-3 pt-2">
+          <div
+            className="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-zinc-950 shadow-xl"
+            style={{
+              background: `linear-gradient(135deg, ${theme.primaryHex}, ${theme.secondaryHex})`,
+              boxShadow: `0 0 32px ${theme.glowRgba}`,
+            }}
+          >
+            <Award size={32} strokeWidth={2.4} />
+          </div>
+
+          <div>
+            <p className="text-[10px] font-mono font-black uppercase tracking-widest text-emerald-400">
+              Session Crushed ✓
+            </p>
+            <h3 className="text-xl font-black text-zinc-50 mt-0.5 leading-tight">
+              {summary.dayTitle}
+            </h3>
+            <p className="text-xs text-zinc-400 mt-1">
+              Logged to your history &amp; auto-checked in today&apos;s Daily Routine.
+            </p>
+          </div>
+
+          {/* Summary KPI Grid */}
+          <div className="grid grid-cols-3 gap-2 pt-1">
+            <div className="rounded-xl bg-[#070C16]/90 border border-white/10 p-2.5">
+              <p className="text-[9px] font-mono uppercase text-zinc-500">Sets</p>
+              <p className="text-base font-mono font-black text-zinc-50 mt-0.5">
+                {summary.setsCompleted}/{summary.totalSets}
+              </p>
+            </div>
+            <div className="rounded-xl bg-[#070C16]/90 border border-white/10 p-2.5">
+              <p className="text-[9px] font-mono uppercase text-zinc-500">Volume</p>
+              <p className="text-base font-mono font-black text-[#F59E0B] mt-0.5">
+                {summary.totalVolumeKg > 0 ? `${Math.round(summary.totalVolumeKg)}kg` : `${summary.totalReps}r`}
+              </p>
+            </div>
+            <div className="rounded-xl bg-[#070C16]/90 border border-white/10 p-2.5">
+              <p className="text-[9px] font-mono uppercase text-zinc-500">Time</p>
+              <p className="text-base font-mono font-black text-cyan-300 mt-0.5">
+                {summary.durationMinutes}m
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-emerald-950/50 border border-emerald-500/40 px-3 py-2 text-xs text-emerald-200 flex items-center justify-center gap-1.5">
+            <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
+            <span>
+              Cycle advanced to <strong>Day {summary.nextDay}</strong> • Total Sessions:{' '}
+              <strong>{summary.totalSessions}</strong>
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className={`w-full min-h-[44px] rounded-xl font-extrabold text-sm transition-all active:scale-[0.98] ${theme.gradientBtn}`}
+          >
+            Continue to Day {summary.nextDay} →
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function StrengthWorkoutTab({
   userId,
   cycleState,
   onWorkoutCompleted,
   onSwitchCycleDay,
+  onSelectedDayChange,
 }) {
   const activeCycleDay = cycleState?.current_day || 1;
   const [selectedDay, setSelectedDay] = useState(activeCycleDay);
   const dayConfig = useMemo(() => getCycleDayConfig(selectedDay), [selectedDay]);
+  const dayTheme = useMemo(() => getDayTheme(selectedDay), [selectedDay]);
 
   const [setsByExercise, setSetsByExercise] = useState(() =>
     buildInitialSets(dayConfig, getWorkoutDraft(userId, selectedDay))
@@ -73,13 +199,18 @@ export function StrengthWorkoutTab({
   const [restContext, setRestContext] = useState('Rest Between Sets');
 
   const [submitting, setSubmitting] = useState(false);
-  const [bannerMsg, setBannerMsg] = useState('');
+  const [celebrationSummary, setCelebrationSummary] = useState(null);
   const sessionStartRef = useRef(Date.now());
 
   // Sync selectedDay when cycle advances externally
   useEffect(() => {
     setSelectedDay(activeCycleDay);
   }, [activeCycleDay]);
+
+  // Inform parent of selected day so header/theme stays unified
+  useEffect(() => {
+    onSelectedDayChange?.(selectedDay);
+  }, [selectedDay, onSelectedDayChange]);
 
   // Reload draft & default open animations whenever day changes
   useEffect(() => {
@@ -156,18 +287,35 @@ export function StrengthWorkoutTab({
     unlockAudio();
     setSubmitting(true);
     try {
-      const exercisesJson = dayConfig.exercises.map((ex) => ({
-        id: ex.id,
-        name: ex.name,
-        equipment: ex.equipment,
-        isTimed: ex.isTimed,
-        sets: (setsByExercise[ex.id] || []).map((s) => ({
-          setNumber: s.setNumber,
-          reps: Number(s.reps) || 0,
-          weightKg: Number(s.weightKg) || 0,
-          completed: dayConfig.isRestDay ? true : Boolean(s.completed),
-        })),
-      }));
+      let totalVolumeKg = 0;
+      let totalReps = 0;
+      let doneSetsCount = 0;
+
+      const exercisesJson = dayConfig.exercises.map((ex) => {
+        const mappedSets = (setsByExercise[ex.id] || []).map((s) => {
+          const isDone = dayConfig.isRestDay ? true : Boolean(s.completed);
+          const repsVal = Number(s.reps) || 0;
+          const weightVal = Number(s.weightKg) || 0;
+          if (isDone) {
+            doneSetsCount += 1;
+            totalReps += repsVal;
+            totalVolumeKg += repsVal * weightVal;
+          }
+          return {
+            setNumber: s.setNumber,
+            reps: repsVal,
+            weightKg: weightVal,
+            completed: isDone,
+          };
+        });
+        return {
+          id: ex.id,
+          name: ex.name,
+          equipment: ex.equipment,
+          isTimed: ex.isTimed,
+          sets: mappedSets,
+        };
+      });
 
       const elapsedMin = Math.max(
         dayConfig.isRestDay ? 10 : 15,
@@ -184,9 +332,17 @@ export function StrengthWorkoutTab({
 
       if (getSoundEnabled()) playCompletionTone();
       setRestOpen(false);
-      setBannerMsg(
-        `Day ${dayConfig.day} (${dayConfig.name}) logged! Next up: Day ${result.cycleState.current_day}. Daily Routine auto-checked.`
-      );
+      setCelebrationSummary({
+        completedDay: dayConfig.day,
+        dayTitle: dayConfig.dayTitle,
+        setsCompleted: doneSetsCount,
+        totalSets: Math.max(1, totalSets),
+        totalVolumeKg,
+        totalReps,
+        durationMinutes: elapsedMin,
+        nextDay: result.cycleState.current_day,
+        totalSessions: result.cycleState.total_completed_sessions || 1,
+      });
       onWorkoutCompleted?.(result);
     } finally {
       setSubmitting(false);
@@ -201,38 +357,45 @@ export function StrengthWorkoutTab({
 
   return (
     <div className="space-y-4">
-      {/* Equipment & Schedule Header Card */}
-      <div className="strength-card rounded-2xl p-4 space-y-3 border border-amber-500/25">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-[10px] font-mono font-bold text-amber-300">
+      {/* Dynamic Day-Themed Equipment & Cycle Selector Card */}
+      <div
+        className={`relative overflow-hidden strength-card rounded-2xl p-4 space-y-3 border transition-all duration-300 ${dayTheme.borderAccent}`}
+      >
+        <div className={`pointer-events-none absolute inset-0 ${dayTheme.headerAura}`} />
+
+        <div className="relative flex items-center justify-between gap-2 flex-wrap">
+          <span
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-bold ${dayTheme.badgeClass}`}
+          >
             <Dumbbell size={11} />
             <span>{EQUIPMENT_BADGE}</span>
           </span>
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/35 text-[10px] font-mono text-cyan-300">
-            <Clock size={10} />
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-950/70 border border-white/15 text-[10px] font-mono text-zinc-200">
+            <Clock size={10} style={{ color: dayTheme.primaryHex }} />
             <span>{STRENGTH_WINDOW_LABEL}</span>
           </span>
         </div>
 
-        {/* 4-Day Cycle Pill Selector (D1 | D2 | D3 | D4) */}
-        <div className="grid grid-cols-4 gap-1.5">
+        {/* 4-Day Cycle Pill Selector (D1 Push | D2 Pull | D3 Legs | D4 Rest) */}
+        <div className="relative grid grid-cols-4 gap-1.5">
           {STRENGTH_CYCLE_DAYS.map((d) => {
             const isSelected = d.day === selectedDay;
             const isCurrentCycle = d.day === activeCycleDay;
+            const pillTheme = getDayTheme(d.day);
             return (
               <button
                 key={d.day}
                 type="button"
                 onClick={() => setSelectedDay(d.day)}
-                className={`relative rounded-xl py-2 px-1.5 border text-center transition-all ${
+                className={`relative rounded-xl py-2 px-1.5 border text-center transition-all duration-200 ${
                   isSelected
-                    ? 'bg-amber-500/18 border-[#F59E0B] text-amber-200 shadow-[0_0_16px_rgba(245,158,11,0.22)]'
-                    : 'bg-[#090F18]/90 border-white/10 text-zinc-400 hover:border-white/25 hover:text-zinc-200'
+                    ? pillTheme.pillActive
+                    : 'bg-[#080E18]/90 border-white/10 text-zinc-400 hover:border-white/25 hover:text-zinc-200'
                 }`}
               >
                 {isCurrentCycle && (
                   <span
-                    className="absolute -top-1.5 right-1.5 px-1.5 py-[1px] rounded-full bg-[#06B6D4] text-zinc-950 text-[8px] font-mono font-black uppercase"
+                    className={`absolute -top-1.5 right-1 px-1.5 py-[1px] rounded-full text-[8px] font-mono font-black uppercase ${pillTheme.nowBadge}`}
                     title="Your active cycle day"
                   >
                     NOW
@@ -246,21 +409,27 @@ export function StrengthWorkoutTab({
         </div>
 
         {/* Active Day Title & Completion Summary */}
-        <div className="flex items-end justify-between gap-3 pt-1">
+        <div className="relative flex items-end justify-between gap-3 pt-1">
           <div className="min-w-0">
-            <p className="text-[10px] font-mono uppercase tracking-wider text-cyan-400">
+            <p
+              className="text-[10px] font-mono font-bold uppercase tracking-wider"
+              style={{ color: dayTheme.secondaryHex }}
+            >
               {isPreviewingOtherDay
                 ? `Previewing Day ${selectedDay} (Active Cycle: Day ${activeCycleDay})`
                 : `Active Cycle Day • Session #${(cycleState?.total_completed_sessions || 0) + 1}`}
             </p>
-            <h2 className="text-base font-extrabold text-zinc-50 mt-0.5 leading-snug">
+            <h2 className="text-base font-black text-zinc-50 mt-0.5 leading-snug">
               {dayConfig.dayTitle}
             </h2>
           </div>
 
           {!dayConfig.isRestDay && (
             <div className="text-right shrink-0">
-              <p className="text-xs font-mono font-bold text-[#F59E0B]">
+              <p
+                className="text-xs font-mono font-black"
+                style={{ color: dayTheme.primaryHex }}
+              >
                 {completedSets}/{totalSets} sets
               </p>
               <p className="text-[10px] text-zinc-500">Logged today</p>
@@ -269,12 +438,12 @@ export function StrengthWorkoutTab({
         </div>
 
         {isPreviewingOtherDay && (
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-cyan-950/40 border border-cyan-500/30 px-3 py-2 text-[11px] text-cyan-200">
-            <span>Switched to Day {selectedDay} preview.</span>
+          <div className="relative flex items-center justify-between gap-2 rounded-xl bg-zinc-950/75 border border-white/15 px-3 py-2 text-[11px] text-zinc-200">
+            <span>Previewing Day {selectedDay}.</span>
             <button
               type="button"
               onClick={() => onSwitchCycleDay?.(selectedDay)}
-              className="px-2 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 font-bold text-[10px] hover:bg-cyan-500/30 shrink-0"
+              className={`px-2.5 py-1 rounded-lg font-bold text-[10px] shrink-0 ${dayTheme.indexBadge}`}
             >
               Set as Active Day
             </button>
@@ -282,26 +451,18 @@ export function StrengthWorkoutTab({
         )}
       </div>
 
-      {/* Completion Toast Banner */}
-      {bannerMsg && (
-        <div className="rounded-xl bg-emerald-950/60 border border-emerald-500/50 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-emerald-200">
-          <CheckCircle2 size={16} className="text-emerald-400 shrink-0 mt-0.5" />
-          <p className="leading-snug">{bannerMsg}</p>
-        </div>
-      )}
-
-      {/* DAY 4 REST DAY RECOVERY BANNER */}
+      {/* DAY 4 REST DAY RECOVERY VIEW (Fresh Emerald & Teal) */}
       {dayConfig.isRestDay ? (
         <div className="space-y-4">
-          <div className="rounded-2xl p-4 bg-gradient-to-br from-cyan-950/70 via-[#0C1420] to-amber-950/40 border border-cyan-400/45 shadow-[0_0_28px_rgba(6,182,212,0.16)] space-y-2.5">
-            <div className="flex items-center gap-2 text-cyan-300 text-xs font-mono font-bold uppercase tracking-wider">
+          <div className="rounded-2xl p-4 bg-gradient-to-br from-emerald-950/75 via-[#0B161C] to-teal-950/60 border border-emerald-400/50 shadow-[0_0_28px_rgba(16,185,129,0.2)] space-y-2.5">
+            <div className="flex items-center gap-2 text-emerald-300 text-xs font-mono font-bold uppercase tracking-wider">
               <HeartPulse size={15} />
               <span>Full Muscle &amp; Tendon Recovery Day</span>
             </div>
             <h3 className="text-base font-extrabold text-zinc-50">
               No Heavy Lifting Today — 10 Mins Light Stretching Only
             </h3>
-            <div className="rounded-xl bg-amber-500/12 border border-amber-500/40 p-3 flex items-start gap-2.5">
+            <div className="rounded-xl bg-amber-500/12 border border-amber-400/45 p-3 flex items-start gap-2.5">
               <ShieldAlert size={16} className="text-[#F59E0B] shrink-0 mt-0.5" />
               <p className="text-xs text-amber-100/95 leading-relaxed">
                 <strong>Handstand Tendon Reminder:</strong> Also rest your wrists &amp; shoulders from heavy
@@ -310,18 +471,17 @@ export function StrengthWorkoutTab({
             </div>
           </div>
 
-          {/* 10-Min Light Full-Body Stretching Card */}
-          <div className="strength-card rounded-2xl p-4 space-y-3.5 border border-cyan-500/30">
+          <div className="strength-card rounded-2xl p-4 space-y-3.5 border border-emerald-400/35">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <p className="text-[10px] font-mono uppercase tracking-wider text-cyan-400">
+                <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-teal-300">
                   Day 4 Mobility Flow
                 </p>
                 <h3 className="text-sm font-bold text-zinc-100 mt-0.5">
                   Light Full-Body Stretching (10 mins)
                 </h3>
               </div>
-              <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-[10px] font-mono text-cyan-300">
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/18 border border-emerald-400/45 text-[10px] font-mono font-bold text-emerald-300">
                 Recovery
               </span>
             </div>
@@ -331,6 +491,8 @@ export function StrengthWorkoutTab({
               exerciseName="Light Full-Body Stretching"
               cues={dayConfig.exercises[0].cues}
               musclesLabel={dayConfig.exercises[0].muscles}
+              primaryColor={dayTheme.primaryHex}
+              secondaryColor={dayTheme.secondaryHex}
             />
 
             <InlineBlockTimer
@@ -349,7 +511,7 @@ export function StrengthWorkoutTab({
             title="Warm-up • 10 Mins"
             subtitle="Joint rotations, arm swings, scapular activation & light cardio"
             durationSeconds={10 * 60}
-            accent="amber"
+            accent={selectedDay === 2 ? 'cyan' : 'amber'}
           />
 
           {/* EXERCISE CARDS (6 MOVEMENTS PER DAY) */}
@@ -365,18 +527,22 @@ export function StrengthWorkoutTab({
                   key={exercise.id}
                   className={`strength-card rounded-2xl p-4 space-y-3 border transition-all ${
                     allDone
-                      ? 'border-emerald-500/45 shadow-[0_0_20px_rgba(16,185,129,0.12)]'
-                      : 'border-white/10'
+                      ? 'border-emerald-400/55 shadow-[0_0_24px_rgba(16,185,129,0.16)]'
+                      : 'border-white/12'
                   }`}
                 >
                   {/* Exercise Header */}
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/35 text-[10px] font-mono font-extrabold text-[#F59E0B]">
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-black ${dayTheme.indexBadge}`}
+                        >
                           #{exIndex + 1}
                         </span>
-                        <span className="text-[10px] font-mono text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-2 py-0.5 rounded-full">
+                        <span
+                          className={`text-[10px] font-mono font-semibold border px-2 py-0.5 rounded-full ${dayTheme.repsPill}`}
+                        >
                           {exercise.sets} × {exercise.repsLabel}
                         </span>
                         <span className="text-[10px] font-mono text-zinc-400">
@@ -392,7 +558,7 @@ export function StrengthWorkoutTab({
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
                           allDone
-                            ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
+                            ? 'bg-emerald-500/20 border-emerald-400/55 text-emerald-300'
                             : 'bg-zinc-900 border-white/10 text-zinc-300'
                         }`}
                       >
@@ -402,20 +568,22 @@ export function StrengthWorkoutTab({
                         type="button"
                         onClick={() => toggleAnim(exercise.id)}
                         aria-label={isAnimExpanded ? 'Hide form guide' : 'Show form guide'}
-                        className="w-7 h-7 rounded-lg bg-zinc-900 border border-white/10 text-zinc-400 hover:text-amber-300 flex items-center justify-center"
+                        className="w-7 h-7 rounded-lg bg-zinc-900 border border-white/10 text-zinc-400 hover:text-zinc-100 flex items-center justify-center"
                       >
                         {isAnimExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                       </button>
                     </div>
                   </div>
 
-                  {/* Studio-Grade 2D SVG Exercise Form Animation */}
+                  {/* Studio-Grade 2D SVG Exercise Form Animation (Day-Themed!) */}
                   {isAnimExpanded && (
                     <StrengthFormAnimation
                       exerciseId={exercise.id}
                       exerciseName={exercise.name}
                       cues={exercise.cues}
                       musclesLabel={exercise.muscles}
+                      primaryColor={dayTheme.primaryHex}
+                      secondaryColor={dayTheme.secondaryHex}
                     />
                   )}
 
@@ -424,7 +592,7 @@ export function StrengthWorkoutTab({
                     <PlankHoldTimer onHoldCompleted={handlePlankHoldFinished} />
                   )}
 
-                  {/* Set Logging Table */}
+                  {/* Set Logging Table with Micro-Animated Checkboxes */}
                   <div className="space-y-1.5 pt-1">
                     <div className="grid grid-cols-[40px_1fr_1fr_44px] gap-2 px-1 text-[10px] font-mono uppercase tracking-wider text-zinc-500">
                       <span>Set</span>
@@ -436,10 +604,10 @@ export function StrengthWorkoutTab({
                     {sets.map((s, sIdx) => (
                       <div
                         key={s.setNumber}
-                        className={`grid grid-cols-[40px_1fr_1fr_44px] gap-2 items-center rounded-xl px-2 py-1.5 border transition-all ${
+                        className={`grid grid-cols-[40px_1fr_1fr_44px] gap-2 items-center rounded-xl px-2 py-1.5 border transition-all duration-200 ${
                           s.completed
-                            ? 'bg-amber-500/10 border-amber-500/35'
-                            : 'bg-[#080E17]/90 border-white/[0.07]'
+                            ? dayTheme.rowCompleted
+                            : 'bg-[#080E18]/90 border-white/[0.08]'
                         }`}
                       >
                         <span className="text-xs font-mono font-bold text-zinc-400">
@@ -461,7 +629,7 @@ export function StrengthWorkoutTab({
                               e.target.value === '' ? '' : Number(e.target.value)
                             )
                           }
-                          className="w-full min-h-[34px] rounded-lg bg-zinc-950/90 border border-white/10 px-2.5 text-xs font-mono font-bold text-zinc-100 focus:outline-none focus:border-[#F59E0B]"
+                          className="w-full min-h-[34px] rounded-lg bg-zinc-950/90 border border-white/10 px-2.5 text-xs font-mono font-bold text-zinc-100 focus:outline-none focus:border-white/40"
                         />
 
                         <input
@@ -481,20 +649,20 @@ export function StrengthWorkoutTab({
                               e.target.value === '' ? '' : Number(e.target.value)
                             )
                           }
-                          className="w-full min-h-[34px] rounded-lg bg-zinc-950/90 border border-white/10 px-2.5 text-xs font-mono font-bold text-cyan-200 focus:outline-none focus:border-[#06B6D4]"
+                          className="w-full min-h-[34px] rounded-lg bg-zinc-950/90 border border-white/10 px-2.5 text-xs font-mono font-bold text-cyan-200 focus:outline-none focus:border-cyan-400/60"
                         />
 
                         <button
                           type="button"
                           onClick={() => toggleSetComplete(exercise, sIdx)}
                           aria-label={`Mark ${exercise.name} set ${s.setNumber} complete`}
-                          className={`ml-auto w-9 h-9 rounded-xl border flex items-center justify-center transition-all ${
+                          className={`ml-auto w-9 h-9 rounded-xl border flex items-center justify-center transition-all active:scale-90 ${
                             s.completed
-                              ? 'bg-[#F59E0B] border-amber-300 text-zinc-950 shadow-[0_0_12px_rgba(245,158,11,0.45)]'
-                              : 'bg-zinc-900 border-white/15 text-zinc-500 hover:border-amber-400/60 hover:text-amber-300'
+                              ? `${dayTheme.checkActive} set-check-pop`
+                              : 'bg-zinc-900 border-white/15 text-zinc-500 hover:border-white/40 hover:text-zinc-200'
                           }`}
                         >
-                          <Check size={16} strokeWidth={2.75} />
+                          <Check size={16} strokeWidth={2.8} />
                         </button>
                       </div>
                     ))}
@@ -515,14 +683,17 @@ export function StrengthWorkoutTab({
         </>
       )}
 
-      {/* COMPLETE TODAY'S WORKOUT CTA (Advances 4-Day Cycle & Auto-Checks Routine) */}
-      <div className="strength-card rounded-2xl p-4 border border-amber-500/35 space-y-2.5">
+      {/* COMPLETE TODAY'S WORKOUT CTA (Dynamic Day Gradient) */}
+      <div className={`strength-card rounded-2xl p-4 border space-y-2.5 ${dayTheme.borderAccent}`}>
         <div className="flex items-center justify-between text-xs">
-          <span className="text-zinc-400 flex items-center gap-1.5">
-            <Flame size={14} className="text-[#F59E0B]" />
+          <span className="text-zinc-300 flex items-center gap-1.5">
+            <Flame size={14} style={{ color: dayTheme.primaryHex }} />
             <span>Completion-based cycle progression</span>
           </span>
-          <span className="font-mono text-[11px] text-cyan-300">
+          <span
+            className="font-mono font-bold text-[11px]"
+            style={{ color: dayTheme.secondaryHex }}
+          >
             Next: Day {dayConfig.day >= 4 ? 1 : dayConfig.day + 1}
           </span>
         </div>
@@ -531,7 +702,7 @@ export function StrengthWorkoutTab({
           type="button"
           onClick={handleCompleteWorkout}
           disabled={submitting}
-          className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-[#F59E0B] via-amber-400 to-[#F59E0B] text-zinc-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-[0_0_24px_rgba(245,158,11,0.35)] hover:brightness-105 active:scale-[0.99] transition-all disabled:opacity-60"
+          className={`w-full min-h-[50px] rounded-xl font-black text-sm flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] transition-all disabled:opacity-60 ${dayTheme.gradientBtn}`}
         >
           <Sparkles size={16} />
           <span>
@@ -548,13 +719,21 @@ export function StrengthWorkoutTab({
         </p>
       </div>
 
-      {/* Floating Smart Rest Timer */}
+      {/* Floating Smart Rest Timer with Glowing Circular SVG Progress Ring */}
       <FloatingRestTimer
         open={restOpen}
         triggerKey={restTriggerKey}
         initialSeconds={75}
         contextLabel={restContext}
+        primaryColor={dayTheme.primaryHex}
+        secondaryColor={dayTheme.secondaryHex}
         onClose={() => setRestOpen(false)}
+      />
+
+      {/* Celebratory Visual Burst & Workout Summary Modal */}
+      <WorkoutCelebrationModal
+        summary={celebrationSummary}
+        onClose={() => setCelebrationSummary(null)}
       />
     </div>
   );

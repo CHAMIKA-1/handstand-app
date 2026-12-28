@@ -70,13 +70,19 @@ export function LoginScreen() {
   return (
     <div className="flex-1 flex flex-col justify-between max-w-sm mx-auto w-full py-3">
       <div className="space-y-5">
-        <div className="pro-card rounded-2xl p-4 flex flex-col items-center text-center gap-3">
-          <BrandLogo size={58} />
+        <div className="pro-card rounded-2xl p-5 flex flex-col items-center text-center gap-3 border-cyan-500/25 bg-gradient-to-b from-[#0E1726]/95 to-[#080C14]/95">
+          <BrandLogo size={78} rounded="rounded-2xl" />
           <div className="space-y-1">
-            <h1 className="text-lg font-extrabold tracking-tight text-slate-50">
-              6 Month <span className="text-[#22C55E]">Handstand</span>
+            <h1 className="text-xl font-black tracking-tight text-slate-50">
+              6 Month{' '}
+              <span className="bg-gradient-to-r from-[#06B6D4] via-[#39FF14] to-[#F59E0B] bg-clip-text text-transparent">
+                Handstand
+              </span>
             </h1>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-950/70 border border-cyan-800/50 text-[10px] font-semibold text-cyan-400">
+            <p className="text-[11px] font-medium text-zinc-400">
+              Calisthenics • Bulk &amp; Strength Progression
+            </p>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-950/70 border border-cyan-500/40 text-[10px] font-semibold text-cyan-300 mt-1">
               <Lock size={11} /> {isLocalMode ? 'Local Storage Authentication' : 'Supabase Cloud Sync Auth'}
             </div>
           </div>

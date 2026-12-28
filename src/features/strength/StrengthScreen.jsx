@@ -4,6 +4,7 @@ import { CalendarCheck2, Dumbbell, Scale, Sparkles } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import { toLocalDateString } from '../progression/progression';
 import { isStrengthAdminUser } from './strengthAuth';
+import { getDayTheme } from './dayThemes';
 import {
   addBodyWeightLog,
   computeRoutineStreak,
@@ -28,10 +29,11 @@ const SUB_TABS = [
 ];
 
 export function StrengthScreen() {
-  const { user } = useAuth();
-  const isAllowed = isStrengthAdminUser(user);
+  const { user, profile, session } = useAuth();
+  const isAllowed = isStrengthAdminUser(user, profile, session);
 
   const [activeTab, setActiveTab] = useState('strength');
+  const [viewedCycleDay, setViewedCycleDay] = useState(1);
   const [cycleState, setCycleState] = useState(null);
   const [workoutLogs, setWorkoutLogs] = useState([]);
   const [todayRoutineLog, setTodayRoutineLog] = useState(() =>
@@ -96,6 +98,8 @@ export function StrengthScreen() {
     return <Navigate to="/" replace />;
   }
 
+  const activeTheme = getDayTheme(viewedCycleDay || cycleState?.current_day || 1);
+
   const handleWorkoutCompleted = async (result) => {
     setCycleState(result.cycleState);
     setWorkoutLogs((prev) => [result.log, ...prev]);
@@ -137,7 +141,10 @@ export function StrengthScreen() {
       {/* Private Pro Aesthetic Top Header */}
       <div className="flex items-center justify-between gap-2 px-0.5">
         <div>
-          <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-widest text-[#F59E0B]">
+          <div
+            className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-widest"
+            style={{ color: activeTheme.primaryHex }}
+          >
             <Sparkles size={11} />
             <span>Private Pro Module</span>
           </div>
@@ -146,7 +153,9 @@ export function StrengthScreen() {
           </h1>
         </div>
 
-        <span className="px-2.5 py-1 rounded-full bg-[#0C131F] border border-cyan-500/35 text-[10px] font-mono font-bold text-cyan-300">
+        <span
+          className={`px-2.5 py-1 rounded-full border text-[10px] font-mono font-black ${activeTheme.badgeClass}`}
+        >
           Day {cycleState?.current_day || 1}/4
         </span>
       </div>
@@ -155,7 +164,7 @@ export function StrengthScreen() {
       <div
         role="tablist"
         aria-label="Strength module sections"
-        className="p-1 rounded-2xl bg-[#070B12]/95 border border-white/10 grid grid-cols-3 gap-1 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+        className="p-1 rounded-2xl bg-[#070B14]/95 border border-white/12 grid grid-cols-3 gap-1 shadow-[0_10px_28px_rgba(0,0,0,0.5)]"
       >
         {SUB_TABS.map((tab) => {
           const Icon = tab.icon;
@@ -167,15 +176,16 @@ export function StrengthScreen() {
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveTab(tab.id)}
-              className={`min-h-[40px] rounded-xl px-2 py-1.5 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all ${
+              className={`min-h-[42px] rounded-xl px-2 py-1.5 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all duration-200 ${
                 isActive
-                  ? 'bg-gradient-to-r from-[#F59E0B]/20 to-[#06B6D4]/20 border border-[#F59E0B]/60 text-amber-200 shadow-[0_0_16px_rgba(245,158,11,0.18)]'
-                  : 'border border-transparent text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-gradient-to-r from-[#F97316]/25 via-[#F59E0B]/20 to-[#06B6D4]/25 border border-[#F59E0B]/65 text-zinc-50 shadow-[0_0_18px_rgba(245,158,11,0.24)]'
+                  : 'border border-transparent text-zinc-400 hover:text-zinc-100'
               }`}
             >
               <Icon
                 size={13}
-                className={isActive ? 'text-[#F59E0B]' : 'text-zinc-500'}
+                style={isActive ? { color: activeTheme.primaryHex } : undefined}
+                className={isActive ? '' : 'text-zinc-500'}
               />
               <span className="truncate">{tab.label}</span>
             </button>
@@ -195,6 +205,7 @@ export function StrengthScreen() {
           cycleState={cycleState}
           onWorkoutCompleted={handleWorkoutCompleted}
           onSwitchCycleDay={handleSwitchCycleDay}
+          onSelectedDayChange={setViewedCycleDay}
         />
       ) : activeTab === 'routine' ? (
         <DailyRoutineTab
