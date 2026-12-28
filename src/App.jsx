@@ -9,6 +9,8 @@ import { RoadmapScreen } from './features/roadmap/RoadmapScreen';
 import { HealthScreen } from './features/health/HealthScreen';
 import { ProfileScreen } from './features/profile/ProfileScreen';
 import { AdminDashboardScreen } from './features/admin/AdminDashboardScreen';
+import { StrengthScreen } from './features/strength/StrengthScreen';
+import { StrengthRouteGuard } from './features/strength/StrengthRouteGuard';
 import { LoginScreen } from './features/auth/LoginScreen';
 import { ResetPasswordScreen } from './features/auth/ResetPasswordScreen';
 import { OnboardingScreen } from './features/auth/OnboardingScreen';
@@ -90,6 +92,16 @@ export function App() {
           element={
             <ProtectedRoute>
               <AdminDashboardScreen />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/strength"
+          element={
+            <ProtectedRoute>
+              <StrengthRouteGuard>
+                <StrengthScreen />
+              </StrengthRouteGuard>
             </ProtectedRoute>
           }
         />

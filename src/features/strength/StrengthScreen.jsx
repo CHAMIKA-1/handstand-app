@@ -1,0 +1,217 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Navigate } from 'react-router-dom';
+import { CalendarCheck2, Dumbbell, Scale, Sparkles } from 'lucide-react';
+import { useAuth } from '../auth/useAuth';
+import { toLocalDateString } from '../progression/progression';
+import { isStrengthAdminUser } from './strengthAuth';
+import {
+  addBodyWeightLog,
+  computeRoutineStreak,
+  createEmptyRoutineLog,
+  deleteBodyWeightLog,
+  fetchBodyWeightLogs,
+  fetchDailyRoutineHistory,
+  fetchStrengthCycleState,
+  fetchStrengthWorkoutLogs,
+  syncPendingStrengthData,
+  toggleRoutineItem,
+  updateStrengthCycleState,
+} from './strengthRepo';
+import { StrengthWorkoutTab } from './StrengthWorkoutTab';
+import { DailyRoutineTab } from './DailyRoutineTab';
+import { BulkProgressTab } from './BulkProgressTab';
+
+const SUB_TABS = [
+  { id: 'strength', label: 'Strength', icon: Dumbbell },
+  { id: 'routine', label: 'Daily Routine', icon: CalendarCheck2 },
+  { id: 'bulk', label: 'Bulk Progress', icon: Scale },
+];
+
+export function StrengthScreen() {
+  const { user } = useAuth();
+  const isAllowed = isStrengthAdminUser(user);
+
+  const [activeTab, setActiveTab] = useState('strength');
+  const [cycleState, setCycleState] = useState(null);
+  const [workoutLogs, setWorkoutLogs] = useState([]);
+  const [todayRoutineLog, setTodayRoutineLog] = useState(() =>
+    createEmptyRoutineLog(user?.id || '')
+  );
+  const [routineStreak, setRoutineStreak] = useState(0);
+  const [weightLogs, setWeightLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadAll = useCallback(async () => {
+    if (!user?.id || !isAllowed) {
+      setLoading(false);
+      return;
+    }
+    try {
+      await syncPendingStrengthData(user.id);
+      const [cycle, wLogs, routineRes, weights] = await Promise.all([
+        fetchStrengthCycleState(user.id),
+        fetchStrengthWorkoutLogs(user.id),
+        fetchDailyRoutineHistory(user.id),
+        fetchBodyWeightLogs(user.id),
+      ]);
+
+      setCycleState(cycle);
+      setWorkoutLogs(wLogs);
+      setTodayRoutineLog(routineRes.todayLog);
+      setRoutineStreak(computeRoutineStreak(routineRes.history));
+      setWeightLogs(weights);
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.id, isAllowed]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  // Automatically sync offline changes when browser reconnects
+  useEffect(() => {
+    if (!user?.id || !isAllowed || typeof window === 'undefined') return undefined;
+    const handleOnline = () => {
+      syncPendingStrengthData(user.id).then(() => loadAll());
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [user?.id, isAllowed, loadAll]);
+
+  // Reset daily routine checklist cleanly when a new local calendar date begins
+  useEffect(() => {
+    if (!user?.id || !isAllowed || typeof window === 'undefined') return undefined;
+    const id = window.setInterval(() => {
+      const currentDate = toLocalDateString();
+      if (todayRoutineLog?.log_date && todayRoutineLog.log_date !== currentDate) {
+        loadAll();
+      }
+    }, 60000);
+    return () => window.clearInterval(id);
+  }, [user?.id, isAllowed, todayRoutineLog?.log_date, loadAll]);
+
+  // Private Admin-only route guard: redirect regular users silently
+  if (!isAllowed) {
+    return <Navigate to="/" replace />;
+  }
+
+  const handleWorkoutCompleted = async (result) => {
+    setCycleState(result.cycleState);
+    setWorkoutLogs((prev) => [result.log, ...prev]);
+    if (result.routineLog) {
+      setTodayRoutineLog(result.routineLog);
+    }
+    const routineRes = await fetchDailyRoutineHistory(user.id);
+    setRoutineStreak(computeRoutineStreak(routineRes.history));
+  };
+
+  const handleSwitchCycleDay = async (dayNumber) => {
+    if (!user?.id) return;
+    const updated = await updateStrengthCycleState(user.id, { current_day: dayNumber });
+    setCycleState(updated);
+  };
+
+  const handleToggleRoutine = async (itemId) => {
+    if (!user?.id) return;
+    const updated = await toggleRoutineItem(user.id, itemId);
+    setTodayRoutineLog(updated);
+    const routineRes = await fetchDailyRoutineHistory(user.id);
+    setRoutineStreak(computeRoutineStreak(routineRes.history));
+  };
+
+  const handleAddWeight = async (payload) => {
+    if (!user?.id) return;
+    const { logs } = await addBodyWeightLog(user.id, payload);
+    setWeightLogs(logs);
+  };
+
+  const handleDeleteWeight = async (logId) => {
+    if (!user?.id) return;
+    const updated = await deleteBodyWeightLog(user.id, logId);
+    setWeightLogs(updated);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Private Pro Aesthetic Top Header */}
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <div>
+          <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-widest text-[#F59E0B]">
+            <Sparkles size={11} />
+            <span>Private Pro Module</span>
+          </div>
+          <h1 className="text-lg font-black tracking-tight text-zinc-50 leading-tight">
+            Strength &amp; Daily Routine
+          </h1>
+        </div>
+
+        <span className="px-2.5 py-1 rounded-full bg-[#0C131F] border border-cyan-500/35 text-[10px] font-mono font-bold text-cyan-300">
+          Day {cycleState?.current_day || 1}/4
+        </span>
+      </div>
+
+      {/* Smooth Obsidian Segmented Top Switcher */}
+      <div
+        role="tablist"
+        aria-label="Strength module sections"
+        className="p-1 rounded-2xl bg-[#070B12]/95 border border-white/10 grid grid-cols-3 gap-1 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+      >
+        {SUB_TABS.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(tab.id)}
+              className={`min-h-[40px] rounded-xl px-2 py-1.5 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all ${
+                isActive
+                  ? 'bg-gradient-to-r from-[#F59E0B]/20 to-[#06B6D4]/20 border border-[#F59E0B]/60 text-amber-200 shadow-[0_0_16px_rgba(245,158,11,0.18)]'
+                  : 'border border-transparent text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <Icon
+                size={13}
+                className={isActive ? 'text-[#F59E0B]' : 'text-zinc-500'}
+              />
+              <span className="truncate">{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Sub-view Body */}
+      {loading ? (
+        <div className="strength-card rounded-2xl p-8 text-center border border-white/10">
+          <div className="w-7 h-7 mx-auto rounded-full border-2 border-[#F59E0B]/30 border-t-[#F59E0B] animate-spin" />
+          <p className="text-xs font-mono text-zinc-400 mt-3">Loading Strength &amp; Routine...</p>
+        </div>
+      ) : activeTab === 'strength' ? (
+        <StrengthWorkoutTab
+          userId={user?.id}
+          cycleState={cycleState}
+          onWorkoutCompleted={handleWorkoutCompleted}
+          onSwitchCycleDay={handleSwitchCycleDay}
+        />
+      ) : activeTab === 'routine' ? (
+        <DailyRoutineTab
+          todayLog={todayRoutineLog}
+          streak={routineStreak}
+          onToggleItem={handleToggleRoutine}
+          onJumpToStrength={() => setActiveTab('strength')}
+        />
+      ) : (
+        <BulkProgressTab
+          weightLogs={weightLogs}
+          workoutLogs={workoutLogs}
+          totalSessions={cycleState?.total_completed_sessions || workoutLogs.length}
+          onAddWeight={handleAddWeight}
+          onDeleteWeight={handleDeleteWeight}
+        />
+      )}
+    </div>
+  );
+}

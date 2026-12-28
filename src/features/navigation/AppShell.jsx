@@ -25,13 +25,20 @@ export function AppShell() {
     ].includes(location.pathname) || location.pathname.endsWith('/active');
 
   const isAdminRoute = location.pathname === '/admin';
+  const isStrengthRoute = location.pathname.startsWith('/strength');
   const currentPhase = progression?.current_phase || 1;
   const currentDay = progression?.current_unlocked_day || 1;
 
   return (
     <div className="min-h-screen bg-[#0A0F14] text-zinc-100 flex flex-col items-center relative">
       {/* Ambient top glow */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 h-56 bg-[radial-gradient(ellipse_at_top,rgba(6,182,212,0.12),transparent_65%)]" />
+      <div
+        className={`pointer-events-none fixed inset-x-0 top-0 h-56 transition-all duration-300 ${
+          isStrengthRoute
+            ? 'bg-[radial-gradient(ellipse_at_top,rgba(245,158,11,0.16),rgba(6,182,212,0.08)_45%,transparent_72%)]'
+            : 'bg-[radial-gradient(ellipse_at_top,rgba(6,182,212,0.12),transparent_65%)]'
+        }`}
+      />
 
       {/* Viewport container: wider on /admin, sleek mobile ergonomics elsewhere */}
       <div

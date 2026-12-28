@@ -1,0 +1,592 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  Play,
+  Pause,
+  RotateCcw,
+  Timer,
+  Plus,
+  SkipForward,
+  Volume2,
+  VolumeX,
+  X,
+  Sparkles,
+} from 'lucide-react';
+import { useWakeLock } from '../workout/useWakeLock';
+import {
+  getSoundEnabled,
+  setSoundEnabled,
+  unlockAudio,
+  playCountdownBeep,
+  playGoChime,
+  playRestChime,
+  playCompletionTone,
+} from '../workout/audioCues';
+
+function formatClock(totalSeconds) {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+/**
+ * Reusable interactive countdown timer card (Warm-up 10m, Cool-down 15m,
+ * Day 4 Stretching 10m, Meditation 5m, Face Exercise 6m).
+ */
+export function InlineBlockTimer({
+  title,
+  subtitle,
+  durationSeconds,
+  accent = 'amber',
+  tone = 'standard',
+  compact = false,
+  onComplete,
+}) {
+  const [timeLeft, setTimeLeft] = useState(durationSeconds);
+  const [isRunning, setIsRunning] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const lastBeepRef = useRef(-1);
+
+  useWakeLock(isRunning);
+
+  useEffect(() => {
+    setTimeLeft(durationSeconds);
+    setIsRunning(false);
+    setFinished(false);
+    lastBeepRef.current = -1;
+  }, [durationSeconds]);
+
+  useEffect(() => {
+    if (!isRunning) return undefined;
+    const id = window.setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(id);
+          setIsRunning(false);
+          setFinished(true);
+          if (getSoundEnabled()) {
+            if (tone === 'calm') {
+              playRestChime();
+            } else {
+              playCompletionTone();
+            }
+          }
+          onComplete?.();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [isRunning, tone, onComplete]);
+
+  useEffect(() => {
+    if (!isRunning || timeLeft > 3 || timeLeft < 1) return;
+    if (getSoundEnabled() && lastBeepRef.current !== timeLeft) {
+      lastBeepRef.current = timeLeft;
+      playCountdownBeep(timeLeft);
+    }
+  }, [isRunning, timeLeft]);
+
+  const progressPct =
+    durationSeconds > 0
+      ? Math.min(100, Math.max(0, ((durationSeconds - timeLeft) / durationSeconds) * 100))
+      : 0;
+
+  const isAmber = accent === 'amber';
+  const accentText = isAmber ? 'text-[#F59E0B]' : 'text-[#06B6D4]';
+  const barFill = isAmber ? 'bg-[#F59E0B]' : 'bg-[#06B6D4]';
+  const activeBorder = isRunning
+    ? isAmber
+      ? 'border-amber-500/60 shadow-[0_0_20px_rgba(245,158,11,0.16)]'
+      : 'border-cyan-500/60 shadow-[0_0_20px_rgba(6,182,212,0.16)]'
+    : 'border-white/10';
+
+  const handleToggle = () => {
+    unlockAudio();
+    if (timeLeft === 0) {
+      setTimeLeft(durationSeconds);
+      setFinished(false);
+      setIsRunning(true);
+      return;
+    }
+    setIsRunning((prev) => !prev);
+  };
+
+  const handleReset = () => {
+    setIsRunning(false);
+    setFinished(false);
+    setTimeLeft(durationSeconds);
+    lastBeepRef.current = -1;
+  };
+
+  if (compact) {
+    return (
+      <div
+        className={`rounded-xl bg-[#0A1019]/90 border px-2.5 py-2 flex items-center justify-between gap-2 transition-all ${activeBorder}`}
+      >
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold text-zinc-300 truncate">{title}</p>
+          <p className={`text-sm font-mono font-extrabold leading-tight ${finished ? 'text-emerald-400' : accentText}`}>
+            {formatClock(timeLeft)}
+          </p>
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={handleToggle}
+            aria-label={isRunning ? `Pause ${title}` : `Start ${title}`}
+            className={`min-h-[30px] min-w-[30px] px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-all ${
+              isRunning
+                ? 'bg-zinc-800 text-amber-300 border border-amber-500/40'
+                : isAmber
+                  ? 'bg-[#F59E0B] text-zinc-950 hover:bg-amber-400'
+                  : 'bg-[#06B6D4] text-zinc-950 hover:bg-cyan-400'
+            }`}
+          >
+            {isRunning ? <Pause size={12} /> : <Play size={12} />}
+            <span>{isRunning ? 'Pause' : finished ? 'Again' : 'Start'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleReset}
+            aria-label={`Reset ${title}`}
+            className="min-h-[30px] min-w-[30px] rounded-lg bg-zinc-900 border border-white/10 text-zinc-400 hover:text-zinc-100 flex items-center justify-center"
+          >
+            <RotateCcw size={12} />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`strength-card rounded-2xl p-4 border transition-all ${activeBorder}`}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className={`flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider ${accentText}`}>
+            <Timer size={12} />
+            <span>{title}</span>
+          </div>
+          {subtitle && <p className="text-xs text-zinc-400 mt-0.5">{subtitle}</p>}
+        </div>
+
+        <div className="text-right shrink-0">
+          <p className={`text-2xl font-mono font-black tracking-tight ${finished ? 'text-emerald-400' : 'text-zinc-100'}`}>
+            {formatClock(timeLeft)}
+          </p>
+          {finished && (
+            <span className="text-[10px] font-mono font-semibold text-emerald-400">DONE ✓</span>
+          )}
+        </div>
+      </div>
+
+      {/* Progress Track */}
+      <div className="mt-3 h-1.5 rounded-full bg-zinc-900 overflow-hidden">
+        <div
+          className={`h-full rounded-full transition-all duration-300 ${barFill}`}
+          style={{ width: `${progressPct}%` }}
+        />
+      </div>
+
+      <div className="mt-3 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={handleToggle}
+          className={`flex-1 min-h-[38px] rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all ${
+            isRunning
+              ? 'bg-zinc-800 text-amber-300 border border-amber-500/40'
+              : isAmber
+                ? 'bg-[#F59E0B] text-zinc-950 hover:bg-amber-400 shadow-[0_0_16px_rgba(245,158,11,0.28)]'
+                : 'bg-[#06B6D4] text-zinc-950 hover:bg-cyan-400 shadow-[0_0_16px_rgba(6,182,212,0.28)]'
+          }`}
+        >
+          {isRunning ? <Pause size={14} /> : <Play size={14} />}
+          <span>{isRunning ? 'Pause Timer' : finished ? 'Restart' : 'Start Timer'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleReset}
+          aria-label={`Reset ${title}`}
+          className="min-h-[38px] px-3 rounded-xl bg-zinc-900/90 border border-white/10 text-zinc-300 hover:text-white text-xs font-semibold flex items-center gap-1"
+        >
+          <RotateCcw size={13} />
+          <span>Reset</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Dedicated 45s / 60s Plank Hold Countdown Timer with audio beep + wake lock.
+ */
+export function PlankHoldTimer({ onHoldCompleted }) {
+  const [preset, setPreset] = useState(45);
+  const [timeLeft, setTimeLeft] = useState(45);
+  const [isRunning, setIsRunning] = useState(false);
+  const [justFinished, setJustFinished] = useState(false);
+  const lastBeepRef = useRef(-1);
+
+  useWakeLock(isRunning);
+
+  useEffect(() => {
+    if (!isRunning) return undefined;
+    const id = window.setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(id);
+          setIsRunning(false);
+          setJustFinished(true);
+          if (getSoundEnabled()) playCompletionTone();
+          onHoldCompleted?.(preset);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [isRunning, preset, onHoldCompleted]);
+
+  useEffect(() => {
+    if (!isRunning || timeLeft > 3 || timeLeft < 1) return;
+    if (getSoundEnabled() && lastBeepRef.current !== timeLeft) {
+      lastBeepRef.current = timeLeft;
+      playCountdownBeep(timeLeft);
+    }
+  }, [isRunning, timeLeft]);
+
+  const selectPreset = (sec) => {
+    setIsRunning(false);
+    setJustFinished(false);
+    setPreset(sec);
+    setTimeLeft(sec);
+    lastBeepRef.current = -1;
+  };
+
+  const toggleRun = () => {
+    unlockAudio();
+    if (timeLeft === 0) {
+      setTimeLeft(preset);
+      setJustFinished(false);
+      setIsRunning(true);
+      if (getSoundEnabled()) playGoChime();
+      return;
+    }
+    if (!isRunning && timeLeft === preset && getSoundEnabled()) {
+      playGoChime();
+    }
+    setIsRunning((p) => !p);
+  };
+
+  const isWarning = isRunning && timeLeft <= 3 && timeLeft > 0;
+
+  return (
+    <div
+      className={`rounded-xl p-3 bg-[#070D16] border transition-all ${
+        isWarning
+          ? 'border-amber-400 shadow-[0_0_24px_rgba(245,158,11,0.45)]'
+          : isRunning
+            ? 'border-cyan-400/60 shadow-[0_0_16px_rgba(6,182,212,0.2)]'
+            : 'border-cyan-500/25'
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1">
+            <Sparkles size={11} />
+            <span>Plank Hold Timer • Wake Lock</span>
+          </p>
+          <div className="flex items-center gap-1.5 mt-1.5">
+            {[45, 60].map((sec) => (
+              <button
+                key={sec}
+                type="button"
+                onClick={() => selectPreset(sec)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border transition-all ${
+                  preset === sec
+                    ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300'
+                    : 'bg-zinc-900 border-white/10 text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {sec}s
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="text-right">
+          <p
+            className={`text-3xl font-mono font-black leading-none ${
+              isWarning
+                ? 'text-[#F59E0B] animate-pulse'
+                : justFinished
+                  ? 'text-emerald-400'
+                  : 'text-zinc-100'
+            }`}
+          >
+            {formatClock(timeLeft)}
+          </p>
+          <p className="text-[10px] font-mono text-zinc-500 mt-1">
+            {justFinished ? 'Hold Complete!' : isRunning ? 'Keep core braced' : 'Ready'}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-2.5 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={toggleRun}
+          className={`flex-1 min-h-[36px] rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 ${
+            isRunning
+              ? 'bg-zinc-800 text-amber-300 border border-amber-500/40'
+              : 'bg-[#06B6D4] text-zinc-950 hover:bg-cyan-400'
+          }`}
+        >
+          {isRunning ? <Pause size={13} /> : <Play size={13} />}
+          <span>{isRunning ? 'Pause Hold' : justFinished ? 'Hold Again' : `Start ${preset}s Hold`}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => selectPreset(preset)}
+          className="min-h-[36px] px-3 rounded-lg bg-zinc-900 border border-white/10 text-zinc-300 text-xs font-semibold"
+        >
+          Reset
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Floating Smart Rest Timer (default 75s, presets 60s | 75s | 90s, +15s / Skip,
+ * 3-2-1 peripheral flash, Web Audio beep tones, Screen Wake Lock).
+ */
+export function FloatingRestTimer({
+  open,
+  triggerKey,
+  initialSeconds = 75,
+  contextLabel = 'Rest Between Sets',
+  onClose,
+}) {
+  const [preset, setPreset] = useState(initialSeconds);
+  const [totalDuration, setTotalDuration] = useState(initialSeconds);
+  const [timeLeft, setTimeLeft] = useState(initialSeconds);
+  const [isRunning, setIsRunning] = useState(false);
+  const [soundOn, setSoundOn] = useState(() => getSoundEnabled());
+  const [flashTick, setFlashTick] = useState(0);
+  const lastBeepRef = useRef(-1);
+
+  useWakeLock(open && isRunning);
+
+  // Restart automatically whenever a new set checkbox is tapped
+  useEffect(() => {
+    if (!open || !triggerKey) return;
+    unlockAudio();
+    setTotalDuration(preset);
+    setTimeLeft(preset);
+    setIsRunning(true);
+    lastBeepRef.current = -1;
+    if (getSoundEnabled()) {
+      playRestChime();
+    }
+  }, [open, triggerKey, preset]);
+
+  useEffect(() => {
+    if (!open || !isRunning) return undefined;
+    const id = window.setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(id);
+          setIsRunning(false);
+          if (getSoundEnabled()) playGoChime();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [open, isRunning]);
+
+  useEffect(() => {
+    if (!open || !isRunning || timeLeft > 3 || timeLeft < 1) return;
+    if (lastBeepRef.current !== timeLeft) {
+      lastBeepRef.current = timeLeft;
+      setFlashTick((t) => t + 1);
+      if (soundOn) {
+        playCountdownBeep(timeLeft);
+      }
+    }
+  }, [open, isRunning, timeLeft, soundOn]);
+
+  if (!open) return null;
+
+  const isCritical = isRunning && timeLeft <= 3 && timeLeft > 0;
+  const pct = totalDuration > 0 ? Math.max(0, Math.min(100, (timeLeft / totalDuration) * 100)) : 0;
+
+  const applyPreset = (sec) => {
+    unlockAudio();
+    setPreset(sec);
+    setTotalDuration(sec);
+    setTimeLeft(sec);
+    setIsRunning(true);
+    lastBeepRef.current = -1;
+  };
+
+  const add15 = () => {
+    unlockAudio();
+    setTimeLeft((p) => p + 15);
+    setTotalDuration((t) => t + 15);
+    setIsRunning(true);
+  };
+
+  const toggleSound = () => {
+    unlockAudio();
+    setSoundOn((prev) => {
+      const next = !prev;
+      setSoundEnabled(next);
+      return next;
+    });
+  };
+
+  return (
+    <>
+      {/* 3-2-1 Peripheral Visual Border Flash Overlay */}
+      {isCritical && (
+        <div
+          key={`rest-flash-${flashTick}`}
+          className="pointer-events-none fixed inset-0 z-[55] border-[4px] border-[#F59E0B] timer-flash-amber"
+        />
+      )}
+
+      <div className="fixed left-1/2 -translate-x-1/2 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] w-[calc(100%-1.5rem)] max-w-[424px] z-[60]">
+        <div
+          className={`rounded-2xl bg-[#0B121E]/96 backdrop-blur-xl border p-3.5 shadow-[0_14px_40px_rgba(0,0,0,0.72)] transition-all ${
+            isCritical
+              ? 'border-[#F59E0B] shadow-[0_0_30px_rgba(245,158,11,0.45)]'
+              : timeLeft === 0
+                ? 'border-emerald-400/70 shadow-[0_0_24px_rgba(16,185,129,0.28)]'
+                : 'border-cyan-500/45 shadow-[0_0_24px_rgba(6,182,212,0.2)]'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    timeLeft === 0
+                      ? 'bg-emerald-400'
+                      : isCritical
+                        ? 'bg-[#F59E0B] animate-ping'
+                        : 'bg-[#06B6D4] animate-pulse'
+                  }`}
+                />
+                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-300">
+                  {timeLeft === 0 ? 'Rest Done — Next Set!' : 'Smart Rest Timer'}
+                </span>
+              </div>
+              <p className="text-[11px] text-zinc-400 truncate mt-0.5">{contextLabel}</p>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <p
+                className={`text-2xl font-mono font-black tracking-tight ${
+                  isCritical
+                    ? 'text-[#F59E0B]'
+                    : timeLeft === 0
+                      ? 'text-emerald-400'
+                      : 'text-zinc-50'
+                }`}
+              >
+                {formatClock(timeLeft)}
+              </p>
+              <button
+                type="button"
+                onClick={toggleSound}
+                aria-label={soundOn ? 'Mute rest timer audio' : 'Unmute rest timer audio'}
+                className="w-7 h-7 rounded-lg bg-zinc-900 border border-white/10 text-zinc-400 hover:text-zinc-100 flex items-center justify-center"
+              >
+                {soundOn ? <Volume2 size={13} /> : <VolumeX size={13} />}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsRunning(false);
+                  onClose?.();
+                }}
+                aria-label="Close rest timer"
+                className="w-7 h-7 rounded-lg bg-zinc-900 border border-white/10 text-zinc-400 hover:text-zinc-100 flex items-center justify-center"
+              >
+                <X size={13} />
+              </button>
+            </div>
+          </div>
+
+          {/* Countdown bar */}
+          <div className="mt-2.5 h-1.5 rounded-full bg-zinc-900 overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                isCritical ? 'bg-[#F59E0B]' : timeLeft === 0 ? 'bg-emerald-400' : 'bg-[#06B6D4]'
+              }`}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+
+          {/* Preset chips & controls */}
+          <div className="mt-2.5 flex items-center justify-between gap-1.5 flex-wrap">
+            <div className="flex items-center gap-1">
+              {[60, 75, 90].map((sec) => (
+                <button
+                  key={sec}
+                  type="button"
+                  onClick={() => applyPreset(sec)}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-mono font-bold border transition-all ${
+                    preset === sec
+                      ? 'bg-amber-500/20 border-amber-400/70 text-amber-300'
+                      : 'bg-zinc-900 border-white/10 text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  {sec}s
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={add15}
+                className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-cyan-500/30 text-cyan-300 text-[11px] font-mono font-bold flex items-center gap-0.5 hover:bg-cyan-950/50"
+              >
+                <Plus size={11} />
+                <span>15s</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsRunning((p) => !p)}
+                className="px-2.5 py-1 rounded-lg bg-zinc-800 border border-white/15 text-zinc-100 text-[11px] font-semibold flex items-center gap-1"
+              >
+                {isRunning ? <Pause size={11} /> : <Play size={11} />}
+                <span>{isRunning ? 'Pause' : 'Resume'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsRunning(false);
+                  onClose?.();
+                }}
+                className="px-2.5 py-1 rounded-lg bg-[#F59E0B] text-zinc-950 text-[11px] font-bold flex items-center gap-0.5"
+              >
+                <SkipForward size={11} />
+                <span>Skip</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
