@@ -10,11 +10,10 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: [
         'custom-logo.png',
+        'favicon.png',
         'icon-192.png',
         'icon-512.png',
         'apple-touch-icon.png',
-        'favicon.svg',
-        'pwa-icon.svg',
       ],
       manifest: {
         name: '6 Month Handstand & Strength',

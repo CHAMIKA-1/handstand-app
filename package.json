@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "generate:plan": "node scripts/generate-plan.mjs",
-    "validate:plan": "node scripts/validate-plan.mjs"
+    "validate:plan": "node scripts/validate-plan.mjs",
+    "icons:build": "powershell -ExecutionPolicy Bypass -File scripts/generate-custom-icons.ps1"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.3",
