@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Flame, Target, Trophy } from 'lucide-react';
 import { UserAvatar } from '../../components/profile/AthleteAvatars';
 import { AthleteRankPill } from '../../components/profile/AthleteRankCard';
-import { StreakFreezePill } from '../../components/gamification/StreakFreezeModal';
+import { StreakFreezePill } from '../../components/gamification/StreakFreezePill';
 import { toLocalDateString } from '../progression/progression';
 import { useLanguage } from '../i18n/LanguageContext';
 

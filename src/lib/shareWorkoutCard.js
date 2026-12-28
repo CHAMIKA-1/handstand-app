@@ -123,10 +123,10 @@ export async function generateWorkoutCardBlob({
   ctx.strokeStyle = frameGrad;
   ctx.stroke();
 
-  // Top Custom Logo Badge
+  // Top Custom Logo Badge (v2 Gold/Cyan Emblem)
   const logoImg =
-    (await loadImageSafe('/custom-logo.png')) ||
-    (await loadImageSafe('/custom-logo.png.webp'));
+    (await loadImageSafe('/custom-logo.png?v=2')) ||
+    (await loadImageSafe('/custom-logo.png'));
   if (logoImg) {
     ctx.save();
     drawRoundedRect(ctx, W / 2 - 92, 170, 184, 184, 38);
@@ -237,7 +237,7 @@ export async function generateWorkoutCardBlob({
   // Subtle App Footer Branding
   ctx.fillStyle = '#94A3B8';
   ctx.font = '700 26px monospace';
-  ctx.fillText('6 MONTH HANDSTAND • BULK & STRENGTH PWA', W / 2, H - 155);
+  ctx.fillText('HANDSTAND PRO • 6-MONTH HANDSTAND & STRENGTH', W / 2, H - 155);
 
   return new Promise((resolve, reject) => {
     try {

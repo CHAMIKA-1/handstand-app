@@ -403,3 +403,6 @@ export function AvatarCropModal({ open, file, onCancel, onConfirm }) {
   }
   return modalNode;
 }
+
+
+export default AvatarCropModal;

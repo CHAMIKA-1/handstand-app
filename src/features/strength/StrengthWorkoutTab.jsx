@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   Check,
@@ -16,7 +16,6 @@ import {
   X,
 } from 'lucide-react';
 import { StrengthFormAnimation } from '../../components/strength/StrengthFormAnimation';
-import { GymFocusOverlay } from '../../components/workout/GymFocusOverlay';
 import {
   EQUIPMENT_BADGE,
   STRENGTH_CYCLE_DAYS,
@@ -36,11 +35,13 @@ import {
 } from './StrengthTimerControls';
 import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
 import { triggerConfettiBurst } from '../../components/common/ConfettiBurst';
-import { BreathingVisualizerModal } from '../../components/wellness/BreathingVisualizerModal';
 import { computeLiveStrengthSessionVolume } from '../analytics/fitnessWrappedEngine';
 import { useLanguage } from '../i18n/LanguageContext';
 import { playCompletionTone, unlockAudio, getSoundEnabled } from '../workout/audioCues';
 import { triggerSetHaptic, triggerCelebrateHaptic } from '../../lib/haptics';
+
+const GymFocusOverlay = lazy(() => import('../../components/workout/GymFocusOverlay'));
+const BreathingVisualizerModal = lazy(() => import('../../components/wellness/BreathingVisualizerModal'));
 
 const BURST_PARTICLES = [
   { tx: '-88px', ty: '-72px', color: '#F97316', size: 9 },
@@ -888,30 +889,38 @@ export function StrengthWorkoutTab({
         }}
       />
 
-      {/* Post-Workout 4-7-8 Breathing Visualizer */}
-      <BreathingVisualizerModal
-        open={breatheOpen}
-        initialMode="relax"
-        onClose={() => setBreatheOpen(false)}
-      />
+      {/* Post-Workout 4-7-8 Breathing Visualizer (lazy-loaded on tap) */}
+      {breatheOpen && (
+        <Suspense fallback={null}>
+          <BreathingVisualizerModal
+            open={true}
+            initialMode="relax"
+            onClose={() => setBreatheOpen(false)}
+          />
+        </Suspense>
+      )}
 
-      {/* OLED Distraction-Free Gym Focus Mode Overlay */}
-      <GymFocusOverlay
-        open={focusOpen}
-        mode="strength"
-        sessionTitle={dayConfig.dayTitle}
-        items={focusItems}
-        onToggleSet={(exIdx, setIdx, forceVal) => {
-          const ex = dayConfig.exercises[exIdx];
-          if (!ex) return;
-          const current = setsByExercise[ex.id]?.[setIdx];
-          if (!current) return;
-          const nextVal = forceVal !== undefined ? Boolean(forceVal) : !current.completed;
-          updateSetField(ex.id, setIdx, 'completed', nextVal);
-        }}
-        onCompleteWorkout={handleCompleteWorkout}
-        onClose={() => setFocusOpen(false)}
-      />
+      {/* OLED Distraction-Free Gym Focus Mode Overlay (lazy-loaded on tap) */}
+      {focusOpen && (
+        <Suspense fallback={null}>
+          <GymFocusOverlay
+            open={true}
+            mode="strength"
+            sessionTitle={dayConfig.dayTitle}
+            items={focusItems}
+            onToggleSet={(exIdx, setIdx, forceVal) => {
+              const ex = dayConfig.exercises[exIdx];
+              if (!ex) return;
+              const current = setsByExercise[ex.id]?.[setIdx];
+              if (!current) return;
+              const nextVal = forceVal !== undefined ? Boolean(forceVal) : !current.completed;
+              updateSetField(ex.id, setIdx, 'completed', nextVal);
+            }}
+            onCompleteWorkout={handleCompleteWorkout}
+            onClose={() => setFocusOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

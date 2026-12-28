@@ -14,20 +14,36 @@
 
 body {
   margin: 0;
-  background-color: #0A0F14;
+  background-color: #000000;
   color: #f4f4f5;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
 }
 
-/* Glassmorphic Pro Surface Utilities */
+button,
+a,
+[role='button'],
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* GPU-friendly scrolling virtualization for long lists (26 weeks, roadmap, leaderboard) */
+.cv-list-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+}
+
+/* Crisp Pro Surface Utilities (no nested backdrop-blur inside scrolling cards for 60fps Android GPU) */
 .pro-card {
-  background: linear-gradient(160deg, rgba(16, 24, 38, 0.88) 0%, rgba(10, 15, 24, 0.9) 100%);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: linear-gradient(160deg, rgba(15, 23, 42, 0.92) 0%, rgba(9, 14, 24, 0.96) 100%);
   border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .pb-nav-safe {
@@ -144,12 +160,10 @@ body {
   animation: timerAlertFlashRest 0.92s ease-out forwards;
 }
 
-/* Strength & Daily Routine Pro Obsidian Glassmorphism & Micro-Animations */
+/* Strength & Daily Routine Pro Obsidian Surface & Micro-Animations (GPU-friendly, zero scrolling blur) */
 .strength-card {
-  background: linear-gradient(155deg, rgba(15, 23, 38, 0.92) 0%, rgba(7, 11, 20, 0.95) 100%);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  background: linear-gradient(155deg, rgba(15, 23, 38, 0.94) 0%, rgba(7, 11, 20, 0.97) 100%);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 @keyframes setCheckPop {

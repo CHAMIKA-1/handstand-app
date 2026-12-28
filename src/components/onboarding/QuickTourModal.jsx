@@ -173,3 +173,6 @@ export function QuickTourModal({ open, onComplete }) {
     </div>
   );
 }
+
+
+export default QuickTourModal;

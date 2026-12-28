@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useProgression } from '../progression/useProgression';
@@ -20,16 +20,15 @@ import {
 } from '../gamification/streakFreeze';
 import { AchievementBadgesGrid } from '../../components/profile/AchievementBadgesGrid';
 import { AthleteRankCard } from '../../components/profile/AthleteRankCard';
-import { LeaderboardModal } from '../../components/leaderboard/LeaderboardModal';
-import { FitnessWrappedModal } from '../../components/analytics/FitnessWrappedModal';
-import {
-  StreakFreezeModal,
-  StreakFreezePill,
-} from '../../components/gamification/StreakFreezeModal';
+import { StreakFreezePill } from '../../components/gamification/StreakFreezePill';
 import { ProfileIdentityCard } from './ProfileIdentityCard';
 import { ProfileSettingsCard } from './ProfileSettingsCard';
-import { HelpSafetyModal } from '../../components/onboarding/HelpSafetyModal';
 import { useLanguage } from '../i18n/LanguageContext';
+
+const HelpSafetyModal = lazy(() => import('../../components/onboarding/HelpSafetyModal'));
+const LeaderboardModal = lazy(() => import('../../components/leaderboard/LeaderboardModal'));
+const FitnessWrappedModal = lazy(() => import('../../components/analytics/FitnessWrappedModal'));
+const StreakFreezeModal = lazy(() => import('../../components/gamification/StreakFreezeModal'));
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { useToast } from '../../components/common/ToastContext';
 import { BrandLogo } from '../navigation/BrandLogo';
@@ -726,11 +725,15 @@ export function ProfileScreen() {
       </div>
 
       <IOSInstallModal open={showIOSGuide} onClose={() => setShowIOSGuide(false)} />
-      <HelpSafetyModal
-        open={helpOpen}
-        onClose={() => setHelpOpen(false)}
-        onReplayTour={openQuickTour}
-      />
+      {helpOpen && (
+        <Suspense fallback={null}>
+          <HelpSafetyModal
+            open={true}
+            onClose={() => setHelpOpen(false)}
+            onReplayTour={openQuickTour}
+          />
+        </Suspense>
+      )}
       <ResetProgressModal
         open={Boolean(resetModalMode)}
         mode={resetModalMode || 'handstand'}
@@ -738,36 +741,51 @@ export function ProfileScreen() {
         onConfirm={handleConfirmReset}
         onClose={() => setResetModalMode(null)}
       />
-      <LeaderboardModal
-        open={leaderboardOpen}
-        onClose={() => setLeaderboardOpen(false)}
-        userId={user?.id}
-        appProfile={appProfile}
-        updateAppProfile={updateAppProfile}
-        xpState={xpState}
-        currentStreak={progression?.current_streak || 0}
-      />
-      <StreakFreezeModal
-        open={freezeOpen}
-        onClose={() => setFreezeOpen(false)}
-        freezeState={freezeState}
-        streak={progression?.current_streak || 0}
-        trainedToday={trainedToday}
-        activating={activatingFreeze}
-        onConfirmActivate={handleActivateFreeze}
-      />
-      <FitnessWrappedModal
-        open={wrappedOpen}
-        onClose={() => setWrappedOpen(false)}
-        appProfile={appProfile}
-        progression={progression}
-        completedDays={completedDays}
-        workoutLogs={workoutLogs}
-        strengthLogs={badgeData.strengthLogs}
-        routineHistory={badgeData.routineHistory}
-        holds={badgeData.holds}
-        expressLogs={badgeData.expressLogs}
-      />
+      {leaderboardOpen && (
+        <Suspense fallback={null}>
+          <LeaderboardModal
+            open={true}
+            onClose={() => setLeaderboardOpen(false)}
+            userId={user?.id}
+            appProfile={appProfile}
+            updateAppProfile={updateAppProfile}
+            xpState={xpState}
+            currentStreak={progression?.current_streak || 0}
+          />
+        </Suspense>
+      )}
+      {freezeOpen && (
+        <Suspense fallback={null}>
+          <StreakFreezeModal
+            open={true}
+            onClose={() => setFreezeOpen(false)}
+            freezeState={freezeState}
+            streak={progression?.current_streak || 0}
+            trainedToday={trainedToday}
+            activating={activatingFreeze}
+            onConfirmActivate={handleActivateFreeze}
+          />
+        </Suspense>
+      )}
+      {wrappedOpen && (
+        <Suspense fallback={null}>
+          <FitnessWrappedModal
+            open={true}
+            onClose={() => setWrappedOpen(false)}
+            appProfile={appProfile}
+            progression={progression}
+            completedDays={completedDays}
+            workoutLogs={workoutLogs}
+            strengthLogs={badgeData.strengthLogs}
+            routineHistory={badgeData.routineHistory}
+            holds={badgeData.holds}
+            expressLogs={badgeData.expressLogs}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
+
+
+export default ProfileScreen;

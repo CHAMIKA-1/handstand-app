@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
 import { Play, Pause, Gauge } from 'lucide-react';
 import {
   STRENGTH_ANIMATIONS,
@@ -406,7 +406,7 @@ function getFrontMuscleAnchors(
     .filter((v): v is { key: string; x: number; y: number; r: number; tone: 'amber' | 'cyan' } => Boolean(v));
 }
 
-export function StrengthFormAnimation({
+export const StrengthFormAnimation = memo(function StrengthFormAnimation({
   exerciseId,
   exerciseName,
   cues = [],
@@ -917,7 +917,7 @@ export function StrengthFormAnimation({
                 r={tempo.isPeak ? m.r * 1.18 : m.r}
                 fill={`url(#${m.tone === 'amber' ? gradAmber : gradCyan})`}
                 className="athlete-muscle-glow"
-                style={{ animationPlayState: isPlaying ? 'running' : 'paused' }}
+                style={{ animationPlayState: isPlaying && isVisible ? 'running' : 'paused' }}
               />
             ))}
           </g>
@@ -925,7 +925,7 @@ export function StrengthFormAnimation({
 
         {/* Top-Left Live Phase Indicator Pill */}
         <div
-          className={`absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-bold uppercase tracking-wider backdrop-blur-md transition-colors ${phaseBadgeClasses}`}
+          className={`absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-bold uppercase tracking-wider transition-colors ${phaseBadgeClasses}`}
         >
           <span className={`w-1.5 h-1.5 rounded-full ${phaseDotColor}`} />
           <span>{isPlaying ? tempo.phaseText : 'Paused'}</span>
@@ -937,10 +937,10 @@ export function StrengthFormAnimation({
             type="button"
             onClick={() => setSpeed((s) => (s === 1 ? 0.5 : 1))}
             aria-label={speed === 1 ? 'Switch to 0.5x slow motion' : 'Switch to 1x normal speed'}
-            className={`min-h-[28px] px-2 py-1 rounded-lg border text-[10px] font-mono font-bold flex items-center gap-1 backdrop-blur-md transition-all ${
+            className={`min-h-[28px] px-2 py-1 rounded-lg border text-[10px] font-mono font-bold flex items-center gap-1 transition-transform duration-150 ease-out active:scale-95 ${
               speed === 0.5
-                ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-300'
-                : 'bg-slate-950/80 border-white/15 text-zinc-300 hover:border-amber-400/50'
+                ? 'bg-cyan-950/90 border-cyan-400/60 text-cyan-300'
+                : 'bg-slate-950/90 border-white/15 text-zinc-300 hover:border-amber-400/50'
             }`}
           >
             <Gauge size={11} />
@@ -951,10 +951,10 @@ export function StrengthFormAnimation({
             type="button"
             onClick={() => setIsPlaying((p) => !p)}
             aria-label={isPlaying ? 'Pause form animation' : 'Play form animation'}
-            className={`min-h-[28px] min-w-[28px] px-2 py-1 rounded-lg border flex items-center justify-center backdrop-blur-md transition-all ${
+            className={`min-h-[28px] min-w-[28px] px-2 py-1 rounded-lg border flex items-center justify-center transition-transform duration-150 ease-out active:scale-95 ${
               isPlaying
-                ? 'bg-slate-950/80 border-white/15 text-amber-400 hover:border-amber-400/60'
-                : 'bg-amber-500/20 border-amber-400/60 text-amber-300'
+                ? 'bg-slate-950/90 border-white/15 text-amber-400 hover:border-amber-400/60'
+                : 'bg-amber-950/90 border-amber-400/60 text-amber-300'
             }`}
           >
             {isPlaying ? <Pause size={12} /> : <Play size={12} />}
@@ -964,11 +964,11 @@ export function StrengthFormAnimation({
         {/* Bottom-Left Target Muscle Tag & Equipment Pill */}
         {musclesLabel && (
           <div className="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between gap-2 pointer-events-none">
-            <span className="text-[10px] font-medium text-zinc-300/90 bg-slate-950/75 border border-white/10 px-2 py-0.5 rounded-md backdrop-blur-sm truncate">
+            <span className="text-[10px] font-medium text-zinc-300/90 bg-slate-950/90 border border-white/10 px-2 py-0.5 rounded-md truncate">
               {musclesLabel}
             </span>
             {spec.dumbbell !== 'none' && (
-              <span className="text-[9px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 shrink-0">
+              <span className="text-[9px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-950/90 border border-amber-500/40 text-amber-300 shrink-0">
                 6.5 kg DB
               </span>
             )}
@@ -989,6 +989,6 @@ export function StrengthFormAnimation({
       )}
     </div>
   );
-}
+});
 
 export default StrengthFormAnimation;

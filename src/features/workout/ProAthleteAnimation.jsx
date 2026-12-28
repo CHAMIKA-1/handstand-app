@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
 import { Play, Pause, Gauge } from 'lucide-react';
 import exerciseAnimations from '../../data/exerciseAnimations.json';
 import {
@@ -20,7 +20,7 @@ const DEFAULT_ANIM = {
   ],
 };
 
-export function ProAthleteAnimation({
+export const ProAthleteAnimation = memo(function ProAthleteAnimation({
   exerciseId,
   exerciseName,
   isPlaying = true,
@@ -251,10 +251,10 @@ export function ProAthleteAnimation({
             type="button"
             onClick={() => setSpeed((s) => (s === 1 ? 0.5 : 1))}
             aria-label={speed === 1 ? 'Switch to 0.5x slow motion' : 'Switch to 1x normal speed'}
-            className={`min-h-[26px] px-2 py-0.5 rounded-lg border text-[10px] font-mono font-bold flex items-center gap-1 backdrop-blur-md transition-all ${
+            className={`min-h-[26px] px-2 py-0.5 rounded-lg border text-[10px] font-mono font-bold flex items-center gap-1 transition-transform duration-150 ease-out active:scale-95 ${
               speed === 0.5
-                ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-200'
-                : 'bg-slate-950/85 border-white/15 text-zinc-300 hover:border-neon/60'
+                ? 'bg-cyan-950/90 border-cyan-400/60 text-cyan-200'
+                : 'bg-slate-950/92 border-white/15 text-zinc-300 hover:border-neon/60'
             }`}
           >
             <Gauge size={11} />
@@ -265,10 +265,10 @@ export function ProAthleteAnimation({
             type="button"
             onClick={() => setLocalPlaying((p) => !p)}
             aria-label={localPlaying ? 'Pause animation' : 'Play animation'}
-            className={`min-h-[26px] min-w-[26px] px-1.5 py-0.5 rounded-lg border flex items-center justify-center backdrop-blur-md transition-all ${
+            className={`min-h-[26px] min-w-[26px] px-1.5 py-0.5 rounded-lg border flex items-center justify-center transition-transform duration-150 ease-out active:scale-95 ${
               localPlaying
-                ? 'bg-slate-950/85 border-white/15 text-neon hover:border-neon/60'
-                : 'bg-emerald-500/20 border-neon/60 text-neon'
+                ? 'bg-slate-950/92 border-white/15 text-neon hover:border-neon/60'
+                : 'bg-emerald-950/90 border-neon/60 text-neon'
             }`}
           >
             {localPlaying ? <Pause size={12} /> : <Play size={12} />}
@@ -277,4 +277,4 @@ export function ProAthleteAnimation({
       )}
     </div>
   );
-}
+});

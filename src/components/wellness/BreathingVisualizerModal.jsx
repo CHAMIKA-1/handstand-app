@@ -384,3 +384,6 @@ export function BreathingVisualizerModal({ open, onClose, initialMode = 'box' })
   }
   return modalContent;
 }
+
+
+export default BreathingVisualizerModal;

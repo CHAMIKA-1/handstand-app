@@ -174,3 +174,6 @@ export function StreakFreezeModal({
   }
   return modalContent;
 }
+
+
+export default StreakFreezeModal;

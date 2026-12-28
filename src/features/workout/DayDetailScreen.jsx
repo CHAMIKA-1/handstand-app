@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -36,10 +36,11 @@ import {
   WristReadinessModal,
   getTodayWristReadiness,
 } from '../../components/workout/WristReadinessModal';
-import { GymFocusOverlay } from '../../components/workout/GymFocusOverlay';
-import { FormCheckCameraModal } from '../../components/camera/FormCheckCameraModal';
 import { playStartCue, playCompletionTone, unlockAudio, getSoundEnabled } from './audioCues';
 import { triggerSetHaptic, triggerCelebrateHaptic } from '../../lib/haptics';
+
+const GymFocusOverlay = lazy(() => import('../../components/workout/GymFocusOverlay'));
+const FormCheckCameraModal = lazy(() => import('../../components/camera/FormCheckCameraModal'));
 
 const SECTION_BADGES = {
   warmup: 'text-amber-300 bg-amber-500/15 border-amber-400/40',
@@ -744,29 +745,40 @@ export function DayDetailScreen() {
         onBackToWorkouts={() => navigate('/')}
       />
 
-      {/* OLED Distraction-Free Gym Focus Mode Overlay */}
-      <GymFocusOverlay
-        open={focusOpen}
-        mode="handstand"
-        sessionTitle={`Day ${dayInfo.day} • ${dayInfo.title}`}
-        items={focusItems}
-        onToggleSet={(blockIdx, setIdx, forceVal) => {
-          const block = blocks[blockIdx];
-          if (!block) return;
-          const count = Math.max(1, Number(block.sets) || 1);
-          const arr = Array.from({ length: count }, (_, i) => Boolean(checkedSets[blockIdx]?.[i]));
-          arr[setIdx] = forceVal !== undefined ? Boolean(forceVal) : !arr[setIdx];
-          setCheckedSets((prev) => ({ ...prev, [blockIdx]: arr }));
-        }}
-        onCompleteWorkout={handleCompleteSession}
-        onClose={() => setFocusOpen(false)}
-      />
+      {/* OLED Distraction-Free Gym Focus Mode Overlay (lazy-loaded on tap) */}
+      {focusOpen && (
+        <Suspense fallback={null}>
+          <GymFocusOverlay
+            open={true}
+            mode="handstand"
+            sessionTitle={`Day ${dayInfo.day} • ${dayInfo.title}`}
+            items={focusItems}
+            onToggleSet={(blockIdx, setIdx, forceVal) => {
+              const block = blocks[blockIdx];
+              if (!block) return;
+              const count = Math.max(1, Number(block.sets) || 1);
+              const arr = Array.from({ length: count }, (_, i) => Boolean(checkedSets[blockIdx]?.[i]));
+              arr[setIdx] = forceVal !== undefined ? Boolean(forceVal) : !arr[setIdx];
+              setCheckedSets((prev) => ({ ...prev, [blockIdx]: arr }));
+            }}
+            onCompleteWorkout={handleCompleteSession}
+            onClose={() => setFocusOpen(false)}
+          />
+        </Suspense>
+      )}
 
-      {/* Form-Check Alignment Camera */}
-      <FormCheckCameraModal
-        open={formCamOpen}
-        onClose={() => setFormCamOpen(false)}
-      />
+      {/* Form-Check Alignment Camera (lazy-loaded on tap) */}
+      {formCamOpen && (
+        <Suspense fallback={null}>
+          <FormCheckCameraModal
+            open={true}
+            onClose={() => setFormCamOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
+
+
+export default DayDetailScreen;

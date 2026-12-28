@@ -1,15 +1,9 @@
+import { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AppShell } from './features/navigation/AppShell';
 import { WorkoutScreen } from './features/workout/WorkoutScreen';
-import { DayDetailScreen } from './features/workout/DayDetailScreen';
-import { ActiveWorkoutScreen } from './features/workout/ActiveWorkoutScreen';
 import { PhaseTestScreen } from './features/progression/PhaseTestScreen';
 import { PlacementScreen } from './features/progression/PlacementScreen';
-import { RoadmapScreen } from './features/roadmap/RoadmapScreen';
-import { HealthScreen } from './features/health/HealthScreen';
-import { ProfileScreen } from './features/profile/ProfileScreen';
-import { AdminDashboardScreen } from './features/admin/AdminDashboardScreen';
-import { StrengthScreen } from './features/strength/StrengthScreen';
 import { StrengthRouteGuard } from './features/strength/StrengthRouteGuard';
 import { LoginScreen } from './features/auth/LoginScreen';
 import { ResetPasswordScreen } from './features/auth/ResetPasswordScreen';
@@ -17,12 +11,26 @@ import { OnboardingScreen } from './features/auth/OnboardingScreen';
 import { TermsScreen } from './features/legal/TermsScreen';
 import { PrivacyScreen } from './features/legal/PrivacyScreen';
 import { ProtectedRoute } from './features/auth/ProtectedRoute';
+import { PageLoadingSkeleton } from './components/common/SkeletonCard';
+
+// Route-level lazy chunks for fast initial boot on mobile
+const RoadmapScreen = lazy(() => import('./features/roadmap/RoadmapScreen'));
+const HealthScreen = lazy(() => import('./features/health/HealthScreen'));
+const StrengthScreen = lazy(() => import('./features/strength/StrengthScreen'));
+const ProfileScreen = lazy(() => import('./features/profile/ProfileScreen'));
+const AdminDashboardScreen = lazy(() => import('./features/admin/AdminDashboardScreen'));
+const DayDetailScreen = lazy(() => import('./features/workout/DayDetailScreen'));
+const ActiveWorkoutScreen = lazy(() => import('./features/workout/ActiveWorkoutScreen'));
+
+function LazyScreen({ children }) {
+  return <Suspense fallback={<PageLoadingSkeleton />}>{children}</Suspense>;
+}
 
 export function App() {
   return (
     <Routes>
       <Route element={<AppShell />}>
-        {/* Core app routes guarded by ProtectedRoute */}
+        {/* Primary landing route stays eagerly loaded for instant first paint */}
         <Route
           path="/"
           element={
@@ -35,7 +43,9 @@ export function App() {
           path="/day/:dayNumber"
           element={
             <ProtectedRoute>
-              <DayDetailScreen />
+              <LazyScreen>
+                <DayDetailScreen />
+              </LazyScreen>
             </ProtectedRoute>
           }
         />
@@ -43,7 +53,9 @@ export function App() {
           path="/day/:dayNumber/active"
           element={
             <ProtectedRoute>
-              <ActiveWorkoutScreen />
+              <LazyScreen>
+                <ActiveWorkoutScreen />
+              </LazyScreen>
             </ProtectedRoute>
           }
         />
@@ -67,7 +79,9 @@ export function App() {
           path="/roadmap"
           element={
             <ProtectedRoute>
-              <RoadmapScreen />
+              <LazyScreen>
+                <RoadmapScreen />
+              </LazyScreen>
             </ProtectedRoute>
           }
         />
@@ -75,7 +89,9 @@ export function App() {
           path="/health"
           element={
             <ProtectedRoute>
-              <HealthScreen />
+              <LazyScreen>
+                <HealthScreen />
+              </LazyScreen>
             </ProtectedRoute>
           }
         />
@@ -83,7 +99,9 @@ export function App() {
           path="/profile"
           element={
             <ProtectedRoute>
-              <ProfileScreen />
+              <LazyScreen>
+                <ProfileScreen />
+              </LazyScreen>
             </ProtectedRoute>
           }
         />
@@ -91,7 +109,9 @@ export function App() {
           path="/admin"
           element={
             <ProtectedRoute>
-              <AdminDashboardScreen />
+              <LazyScreen>
+                <AdminDashboardScreen />
+              </LazyScreen>
             </ProtectedRoute>
           }
         />
@@ -100,7 +120,9 @@ export function App() {
           element={
             <ProtectedRoute>
               <StrengthRouteGuard>
-                <StrengthScreen />
+                <LazyScreen>
+                  <StrengthScreen />
+                </LazyScreen>
               </StrengthRouteGuard>
             </ProtectedRoute>
           }

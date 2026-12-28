@@ -1,7 +1,8 @@
+import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Lock, Coffee, Award, Play, RotateCcw } from 'lucide-react';
 
-export function DayListItem({ dayInfo, status = 'locked' }) {
+export const DayListItem = memo(function DayListItem({ dayInfo, status = 'locked' }) {
   if (!dayInfo) return null;
 
   const isLocked = status === 'locked';
@@ -131,4 +132,4 @@ export function DayListItem({ dayInfo, status = 'locked' }) {
       {content}
     </Link>
   );
-}
+});

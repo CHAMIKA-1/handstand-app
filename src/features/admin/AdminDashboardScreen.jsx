@@ -141,3 +141,6 @@ export function AdminDashboardScreen() {
     </div>
   );
 }
+
+
+export default AdminDashboardScreen;

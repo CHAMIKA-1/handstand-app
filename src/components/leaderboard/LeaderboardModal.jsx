@@ -394,7 +394,7 @@ export function LeaderboardModal({
                   return (
                     <div
                       key={entry.user_id || idx}
-                      className={`rounded-xl px-3 py-2.5 border flex items-center justify-between gap-2.5 transition-all ${
+                      className={`cv-list-item rounded-xl px-3 py-2.5 border flex items-center justify-between gap-2.5 transition-colors duration-150 ${
                         isMe
                           ? 'bg-emerald-500/12 border-[var(--accent-primary,#39FF14)] shadow-[0_0_16px_var(--accent-glow,rgba(57,255,20,0.2))]'
                           : 'bg-[#070C15]/90 border-white/[0.08]'
@@ -482,3 +482,6 @@ export function LeaderboardModal({
   }
   return modalContent;
 }
+
+
+export default LeaderboardModal;

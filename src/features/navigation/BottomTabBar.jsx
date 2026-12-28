@@ -3,6 +3,7 @@ import { Dumbbell, MapPin, Activity, User } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import { canAccessStrength } from '../strength/strengthAuth';
 import { useLanguage } from '../i18n/LanguageContext';
+import { prefetchRouteChunk } from '../../lib/routePrefetch';
 
 const baseNavItems = [
   {
@@ -63,6 +64,8 @@ export function BottomTabBar() {
               key={item.name}
               to={item.to}
               end={item.to === '/'}
+              onPointerEnter={() => prefetchRouteChunk(item.to)}
+              onTouchStart={() => prefetchRouteChunk(item.to)}
               className={({ isActive }) =>
                 `group relative flex-1 min-h-[50px] min-w-[44px] flex flex-col items-center justify-center py-1 transition-all duration-200 select-none ${
                   isActive

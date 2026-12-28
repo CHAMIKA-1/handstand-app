@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   Camera,
   Check,
@@ -15,11 +15,12 @@ import {
   AthletePresetAvatar,
   UserAvatar,
 } from '../../components/profile/AthleteAvatars';
-import { AvatarCropModal } from '../../components/profile/AvatarCropModal';
 import { useToast } from '../../components/common/ToastContext';
 import { syncLeaderboardIfOptedIn } from '../leaderboard/leaderboardRepo';
 import { isSupabaseConfigured } from '../../lib/supabaseClient';
 import { isLocalModeEnabled } from '../../lib/localStore';
+
+const AvatarCropModal = lazy(() => import('../../components/profile/AvatarCropModal'));
 
 export function ProfileIdentityCard({
   userEmail,
@@ -365,13 +366,17 @@ export function ProfileIdentityCard({
         </div>
       )}
 
-      {/* Interactive Circular Crop & Zoom Modal */}
-      <AvatarCropModal
-        open={Boolean(pendingCropFile)}
-        file={pendingCropFile}
-        onCancel={() => setPendingCropFile(null)}
-        onConfirm={handleConfirmCroppedUpload}
-      />
+      {/* Interactive Circular Crop & Zoom Modal (lazy-loaded on image select) */}
+      {pendingCropFile && (
+        <Suspense fallback={null}>
+          <AvatarCropModal
+            open={true}
+            file={pendingCropFile}
+            onCancel={() => setPendingCropFile(null)}
+            onConfirm={handleConfirmCroppedUpload}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

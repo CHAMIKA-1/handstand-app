@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { Clock, HeartPulse, Sparkles } from 'lucide-react';
 import {
   computeMuscleRecovery,
@@ -34,7 +34,7 @@ function getStatusBadgeClass(tone) {
   return 'bg-emerald-500/15 border-emerald-400/45 text-emerald-300';
 }
 
-export function MuscleRecoveryMap({ handstandLogs = [], strengthLogs = [] }) {
+export const MuscleRecoveryMap = memo(function MuscleRecoveryMap({ handstandLogs = [], strengthLogs = [] }) {
   const recovery = useMemo(
     () => computeMuscleRecovery({ handstandLogs, strengthLogs }),
     [handstandLogs, strengthLogs]
@@ -282,4 +282,4 @@ export function MuscleRecoveryMap({ handstandLogs = [], strengthLogs = [] }) {
       )}
     </div>
   );
-}
+});

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
 import {
   ChevronRight,
   Dumbbell,
@@ -12,8 +12,9 @@ import {
 } from 'lucide-react';
 import { toLocalDateString } from '../progression/progression';
 import { computeStrengthPersonalBests } from './strengthRepo';
-import { ProgressVaultModal } from '../../components/health/ProgressVaultModal';
 import { useLanguage } from '../i18n/LanguageContext';
+
+const ProgressVaultModal = lazy(() => import('../../components/health/ProgressVaultModal'));
 
 function buildWeightChart(logs, width = 320, height = 152) {
   const recent = (logs || []).slice(-24);
@@ -520,11 +521,15 @@ export function BulkProgressTab({
         )}
       </div>
 
-      <ProgressVaultModal
-        open={vaultOpen}
-        onClose={() => setVaultOpen(false)}
-        userId={userId}
-      />
+      {vaultOpen && (
+        <Suspense fallback={null}>
+          <ProgressVaultModal
+            open={true}
+            onClose={() => setVaultOpen(false)}
+            userId={userId}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

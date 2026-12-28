@@ -601,3 +601,6 @@ export function GymFocusOverlay({
     </div>
   );
 }
+
+
+export default GymFocusOverlay;

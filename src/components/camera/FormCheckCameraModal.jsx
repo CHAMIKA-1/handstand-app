@@ -741,3 +741,6 @@ export function FormCheckCameraModal({ open, onClose }) {
   }
   return modalContent;
 }
+
+
+export default FormCheckCameraModal;

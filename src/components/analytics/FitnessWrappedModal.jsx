@@ -482,3 +482,6 @@ export function FitnessWrappedModal({
   }
   return modalContent;
 }
+
+
+export default FitnessWrappedModal;

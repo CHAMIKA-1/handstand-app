@@ -34,7 +34,7 @@ export function RoadmapPhaseCard({
 
   return (
     <div
-      className={`pro-card rounded-2xl p-4 transition-all ${
+      className={`cv-list-item pro-card rounded-2xl p-4 transition-colors duration-150 ${
         isCurrent
           ? 'border-[#22C55E]/50 shadow-[0_0_20px_rgba(34,197,94,0.12)]'
           : isCompleted

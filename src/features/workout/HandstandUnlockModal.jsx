@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Award, CheckCircle2, Flame, LockOpen, Sparkles, Wind, X } from 'lucide-react';
 import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
 import { triggerConfettiBurst } from '../../components/common/ConfettiBurst';
-import { BreathingVisualizerModal } from '../../components/wellness/BreathingVisualizerModal';
 import { useLanguage } from '../i18n/LanguageContext';
+
+const BreathingVisualizerModal = lazy(() => import('../../components/wellness/BreathingVisualizerModal'));
 
 const BURST_DOTS = [
   { tx: '-84px', ty: '-72px', color: '#39FF14', size: 9 },
@@ -196,11 +197,15 @@ export function HandstandUnlockModal({
         </div>
       </div>
 
-      <BreathingVisualizerModal
-        open={breatheOpen}
-        initialMode="relax"
-        onClose={() => setBreatheOpen(false)}
-      />
+      {breatheOpen && (
+        <Suspense fallback={null}>
+          <BreathingVisualizerModal
+            open={true}
+            initialMode="relax"
+            onClose={() => setBreatheOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

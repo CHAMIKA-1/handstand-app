@@ -627,3 +627,6 @@ export function ProgressVaultModal({ open, onClose, userId }) {
   }
   return modalContent;
 }
+
+
+export default ProgressVaultModal;

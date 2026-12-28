@@ -1,4 +1,6 @@
-export function ProAthleteStage({
+import { memo } from 'react';
+
+export const ProAthleteStage = memo(function ProAthleteStage({
   uid = 'stage',
   wall,
   alignment,
@@ -150,4 +152,4 @@ export function ProAthleteStage({
       )}
     </g>
   );
-}
+});

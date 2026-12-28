@@ -207,3 +207,6 @@ export function RoadmapScreen() {
     </div>
   );
 }
+
+
+export default RoadmapScreen;

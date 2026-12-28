@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { CheckCircle2, Flame, Trophy, Loader2, Wind } from 'lucide-react';
 import { PostWorkoutCheckinForm } from './PostWorkoutCheckinForm';
 import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
 import { triggerConfettiBurst } from '../../components/common/ConfettiBurst';
-import { BreathingVisualizerModal } from '../../components/wellness/BreathingVisualizerModal';
 import { useLanguage } from '../i18n/LanguageContext';
+
+const BreathingVisualizerModal = lazy(() => import('../../components/wellness/BreathingVisualizerModal'));
 
 export function SessionCompleteCard({
   dayInfo,
@@ -104,11 +105,15 @@ export function SessionCompleteCard({
         onSkipReturn={onReturnHome}
       />
 
-      <BreathingVisualizerModal
-        open={breatheOpen}
-        initialMode="relax"
-        onClose={() => setBreatheOpen(false)}
-      />
+      {breatheOpen && (
+        <Suspense fallback={null}>
+          <BreathingVisualizerModal
+            open={true}
+            initialMode="relax"
+            onClose={() => setBreatheOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -1,17 +1,18 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Outlet, useLocation, Link } from 'react-router-dom';
 import { HelpCircle, Shield, WifiOff } from 'lucide-react';
 import { BottomTabBar } from './BottomTabBar';
 import { BrandLogo } from './BrandLogo';
 import { PWAInstallBanner } from './PWAInstallBanner';
 import { SWUpdateToast } from './SWUpdateToast';
-import { QuickTourModal } from '../../components/onboarding/QuickTourModal';
-import { HelpSafetyModal } from '../../components/onboarding/HelpSafetyModal';
 import { useAuth } from '../auth/useAuth';
 import { useProgression } from '../progression/useProgression';
 import { useUserAppProfile } from '../profile/UserAppProfileContext';
 import { useLanguage } from '../i18n/LanguageContext';
 import { isAdminUser } from '../admin/adminAuth';
+
+const QuickTourModal = lazy(() => import('../../components/onboarding/QuickTourModal'));
+const HelpSafetyModal = lazy(() => import('../../components/onboarding/HelpSafetyModal'));
 
 export function AppShell() {
   const location = useLocation();
@@ -94,18 +95,18 @@ export function AppShell() {
             <Link to="/" className="flex items-center gap-2.5 min-w-0">
               <BrandLogo size={36} rounded="rounded-xl" />
               <div className="min-w-0">
-                <h1 className="text-sm font-extrabold tracking-tight text-slate-50 flex items-center gap-1.5 truncate">
-                  <span>6 Month</span>
-                  <span className="bg-gradient-to-r from-[#06B6D4] via-[#39FF14] to-[#F59E0B] bg-clip-text text-transparent">
-                    Handstand
+                <h1 className="text-sm font-black tracking-tight text-slate-50 flex items-center gap-1 truncate leading-tight">
+                  <span>Handstand</span>
+                  <span className="bg-gradient-to-r from-[#FBBF24] via-[#F59E0B] to-[#06B6D4] bg-clip-text text-transparent">
+                    Pro
                   </span>
                 </h1>
                 <div className="flex items-center gap-1.5 mt-0.5 tabular-nums">
-                  <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-gradient-to-r from-cyan-500/20 to-emerald-500/15 text-cyan-300 border border-cyan-500/35">
-                    {`Phase ${currentPhase}`}
+                  <span className="hidden sm:inline text-[9px] font-medium text-zinc-400 truncate">
+                    6-Month Handstand &amp; Strength
                   </span>
-                  <span className="text-[10px] font-mono text-zinc-400">
-                    {`Day ${currentDay}`}
+                  <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-gradient-to-r from-amber-500/15 to-cyan-500/15 text-amber-200 border border-amber-400/30">
+                    {`P${currentPhase} • D${currentDay}`}
                   </span>
                 </div>
               </div>
@@ -197,16 +198,24 @@ export function AppShell() {
         {!isMinimalLayout && <BottomTabBar />}
         <SWUpdateToast />
 
-        <QuickTourModal
-          open={tourOpen || shouldAutoShowTour}
-          onComplete={markOnboardingSeen}
-        />
+        {(tourOpen || shouldAutoShowTour) && (
+          <Suspense fallback={null}>
+            <QuickTourModal
+              open={true}
+              onComplete={markOnboardingSeen}
+            />
+          </Suspense>
+        )}
 
-        <HelpSafetyModal
-          open={helpOpen}
-          onClose={() => setHelpOpen(false)}
-          onReplayTour={openQuickTour}
-        />
+        {helpOpen && (
+          <Suspense fallback={null}>
+            <HelpSafetyModal
+              open={true}
+              onClose={() => setHelpOpen(false)}
+              onReplayTour={openQuickTour}
+            />
+          </Suspense>
+        )}
       </div>
     </div>
   );

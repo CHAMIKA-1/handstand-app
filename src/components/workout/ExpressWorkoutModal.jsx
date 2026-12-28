@@ -519,3 +519,6 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
   }
   return modalContent;
 }
+
+
+export default ExpressWorkoutModal;

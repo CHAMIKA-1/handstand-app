@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   Award,
   CheckCircle2,
@@ -65,7 +66,7 @@ const ACCENT_STYLES = {
   },
 };
 
-export function AchievementBadgesGrid({ badges = [], unlockedCount = 0, totalCount = 8 }) {
+export const AchievementBadgesGrid = memo(function AchievementBadgesGrid({ badges = [], unlockedCount = 0, totalCount = 8 }) {
   return (
     <div className="pro-card rounded-2xl p-4 space-y-3 border-white/12">
       <div className="flex items-center justify-between gap-2">
@@ -150,4 +151,4 @@ export function AchievementBadgesGrid({ badges = [], unlockedCount = 0, totalCou
       </div>
     </div>
   );
-}
+});

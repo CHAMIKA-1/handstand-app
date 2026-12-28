@@ -16,6 +16,16 @@ export function SkeletonCard({ lines = 3, className = '' }) {
   );
 }
 
+export function PageLoadingSkeleton() {
+  return (
+    <div className="space-y-4 pb-6" aria-label="Loading screen">
+      <SkeletonCard lines={2} />
+      <SkeletonCard lines={4} />
+      <SkeletonCard lines={3} />
+    </div>
+  );
+}
+
 export function WorkoutSkeleton() {
   return (
     <div className="space-y-4 pb-6" aria-label="Loading workout plan">

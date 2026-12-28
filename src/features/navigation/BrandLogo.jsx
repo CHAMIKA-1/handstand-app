@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 
-const LOGO_SOURCES = ['/custom-logo.png', '/custom-logo.png.webp'];
+const LOGO_SOURCES = ['/custom-logo.png?v=2', '/custom-logo.png'];
 
-export function BrandLogo({
+export const BrandLogo = memo(function BrandLogo({
   size = 36,
   showWordmark = false,
   subtitle = '',
@@ -20,35 +20,32 @@ export function BrandLogo({
 
   return (
     <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
-      {/* Vibrant neon multi-gradient glowing badge framing custom-logo.png */}
+      {/* Pure-black emblem frame with refined Gold/Cyan hairline glow */}
       <div
         style={{ width: size, height: size }}
-        className={`relative shrink-0 p-[1.5px] ${rounded} bg-gradient-to-tr from-[#06B6D4] via-[#F59E0B] to-[#EC4899] shadow-[0_0_18px_rgba(6,182,212,0.34),0_0_12px_rgba(245,158,11,0.22)]`}
+        className={`relative shrink-0 overflow-hidden bg-black ${rounded} border border-amber-400/30 shadow-[0_0_15px_rgba(251,191,36,0.18)] flex items-center justify-center`}
       >
-        <div
-          className={`w-full h-full overflow-hidden bg-[#080C14] ${rounded} flex items-center justify-center`}
-        >
-          <img
-            src={currentSrc}
-            alt="6 Month Handstand & Strength Logo"
-            width={size}
-            height={size}
-            onError={handleError}
-            className="w-full h-full object-cover"
-          />
-        </div>
+        <img
+          src={currentSrc}
+          alt="Handstand Pro — 6-Month Handstand & Strength Logo"
+          width={size}
+          height={size}
+          decoding="async"
+          onError={handleError}
+          className="w-full h-full object-cover"
+        />
       </div>
 
       {showWordmark && (
         <div className="min-w-0 leading-tight">
-          <span className="block text-sm font-extrabold tracking-tight text-slate-50 truncate">
-            6 Month{' '}
-            <span className="bg-gradient-to-r from-[#06B6D4] via-[#39FF14] to-[#F59E0B] bg-clip-text text-transparent">
-              Handstand
+          <span className="block text-sm font-black tracking-tight text-slate-50 truncate">
+            Handstand{' '}
+            <span className="bg-gradient-to-r from-[#FBBF24] via-[#F59E0B] to-[#06B6D4] bg-clip-text text-transparent">
+              Pro
             </span>
           </span>
           {subtitle && (
-            <span className="block text-[10px] font-mono uppercase tracking-wider text-cyan-400/90 truncate">
+            <span className="block text-[10px] font-mono uppercase tracking-wider text-amber-300/85 truncate">
               {subtitle}
             </span>
           )}
@@ -56,4 +53,4 @@ export function BrandLogo({
       )}
     </div>
   );
-}
+});

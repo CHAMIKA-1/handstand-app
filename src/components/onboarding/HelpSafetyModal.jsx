@@ -170,3 +170,6 @@ export function HelpSafetyModal({ open, onClose, onReplayTour }) {
     </div>
   );
 }
+
+
+export default HelpSafetyModal;

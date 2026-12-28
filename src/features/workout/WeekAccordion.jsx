@@ -1,8 +1,9 @@
+import { memo } from 'react';
 import { ChevronDown, ChevronUp, CheckCircle2, Lock } from 'lucide-react';
 import { DayListItem } from './DayListItem';
 import { getDayStatus } from '../progression/progression';
 
-export function WeekAccordion({
+export const WeekAccordion = memo(function WeekAccordion({
   weekNumber,
   days = [],
   isOpen = false,
@@ -22,7 +23,7 @@ export function WeekAccordion({
 
   return (
     <div
-      className={`rounded-2xl border transition-all overflow-hidden ${
+      className={`cv-list-item rounded-2xl border transition-colors duration-150 overflow-hidden ${
         isCurrentWeek
           ? 'bg-[#0C1624]/95 border-neon/45 shadow-[0_0_20px_rgba(57,255,20,0.08)]'
           : isAllCompleted
@@ -99,4 +100,4 @@ export function WeekAccordion({
       )}
     </div>
   );
-}
+});

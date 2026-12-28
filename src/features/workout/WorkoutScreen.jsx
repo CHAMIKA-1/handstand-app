@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { Suspense, lazy, useState, useMemo, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ShieldAlert, Compass, Dumbbell, Timer, Zap, ChevronRight, Video } from 'lucide-react';
 import workoutPlan from '../../data/workoutPlan.json';
@@ -23,10 +23,6 @@ import {
 import { syncLeaderboardIfOptedIn } from '../leaderboard/leaderboardRepo';
 import { WorkoutSkeleton } from '../../components/common/SkeletonCard';
 import { useToast } from '../../components/common/ToastContext';
-import { LeaderboardModal } from '../../components/leaderboard/LeaderboardModal';
-import { ExpressWorkoutModal } from '../../components/workout/ExpressWorkoutModal';
-import { StreakFreezeModal } from '../../components/gamification/StreakFreezeModal';
-import { FormCheckCameraModal } from '../../components/camera/FormCheckCameraModal';
 import { HomeGreetingHeader } from './HomeGreetingHeader';
 import { TodayCard } from './TodayCard';
 import { WeekAccordion } from './WeekAccordion';
@@ -34,6 +30,11 @@ import { FreestandingHoldView } from './FreestandingHoldView';
 import { HandstandUnlockModal } from './HandstandUnlockModal';
 import { playCompletionTone, unlockAudio, getSoundEnabled } from './audioCues';
 import { triggerCelebrateHaptic } from '../../lib/haptics';
+
+const LeaderboardModal = lazy(() => import('../../components/leaderboard/LeaderboardModal'));
+const ExpressWorkoutModal = lazy(() => import('../../components/workout/ExpressWorkoutModal'));
+const StreakFreezeModal = lazy(() => import('../../components/gamification/StreakFreezeModal'));
+const FormCheckCameraModal = lazy(() => import('../../components/camera/FormCheckCameraModal'));
 
 export function WorkoutScreen() {
   const navigate = useNavigate();
@@ -135,9 +136,9 @@ export function WorkoutScreen() {
     }
   }, [unlockedDay]);
 
-  const handleToggleWeek = (weekNumber) => {
+  const handleToggleWeek = useCallback((weekNumber) => {
     setOpenWeek((prev) => (prev === weekNumber ? null : weekNumber));
-  };
+  }, []);
 
   const currentDayInfo = useMemo(() => {
     return getDayInfo(unlockedDay) || workoutPlan[0];
@@ -438,40 +439,56 @@ export function WorkoutScreen() {
         onClose={() => setUnlockModal(null)}
       />
 
-      {/* 10-Min Busy Day Express Circuit Modal */}
-      <ExpressWorkoutModal
-        open={expressOpen}
-        onClose={() => setExpressOpen(false)}
-        onCompleteExpress={handleCompleteExpress}
-      />
+      {/* 10-Min Busy Day Express Circuit Modal (lazy-loaded on tap) */}
+      {expressOpen && (
+        <Suspense fallback={null}>
+          <ExpressWorkoutModal
+            open={true}
+            onClose={() => setExpressOpen(false)}
+            onCompleteExpress={handleCompleteExpress}
+          />
+        </Suspense>
+      )}
 
-      {/* Opt-In Community Leaderboard Modal */}
-      <LeaderboardModal
-        open={leaderboardOpen}
-        onClose={() => setLeaderboardOpen(false)}
-        userId={user?.id}
-        appProfile={appProfile}
-        updateAppProfile={updateAppProfile}
-        xpState={xpState}
-        currentStreak={progression?.current_streak || 0}
-      />
+      {/* Opt-In Community Leaderboard Modal (lazy-loaded on tap) */}
+      {leaderboardOpen && (
+        <Suspense fallback={null}>
+          <LeaderboardModal
+            open={true}
+            onClose={() => setLeaderboardOpen(false)}
+            userId={user?.id}
+            appProfile={appProfile}
+            updateAppProfile={updateAppProfile}
+            xpState={xpState}
+            currentStreak={progression?.current_streak || 0}
+          />
+        </Suspense>
+      )}
 
-      {/* Weekly Streak Freeze Confirmation Modal */}
-      <StreakFreezeModal
-        open={freezeOpen}
-        onClose={() => setFreezeOpen(false)}
-        freezeState={freezeState}
-        streak={progression?.current_streak || 0}
-        trainedToday={trainedToday}
-        activating={activatingFreeze}
-        onConfirmActivate={handleActivateFreeze}
-      />
+      {/* Weekly Streak Freeze Confirmation Modal (lazy-loaded on tap) */}
+      {freezeOpen && (
+        <Suspense fallback={null}>
+          <StreakFreezeModal
+            open={true}
+            onClose={() => setFreezeOpen(false)}
+            freezeState={freezeState}
+            streak={progression?.current_streak || 0}
+            trainedToday={trainedToday}
+            activating={activatingFreeze}
+            onConfirmActivate={handleActivateFreeze}
+          />
+        </Suspense>
+      )}
 
-      {/* Form-Check Alignment Camera Modal */}
-      <FormCheckCameraModal
-        open={formCamOpen}
-        onClose={() => setFormCamOpen(false)}
-      />
+      {/* Form-Check Alignment Camera Modal (lazy-loaded on tap) */}
+      {formCamOpen && (
+        <Suspense fallback={null}>
+          <FormCheckCameraModal
+            open={true}
+            onClose={() => setFormCamOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

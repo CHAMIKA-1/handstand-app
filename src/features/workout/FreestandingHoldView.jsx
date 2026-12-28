@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { Suspense, lazy, useState, useEffect, useRef, useCallback } from 'react';
 import { Video } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import { useLanguage } from '../i18n/LanguageContext';
@@ -17,8 +17,9 @@ import { FreestandingStopwatchCard } from './FreestandingStopwatchCard';
 import { FreestandingProgressChart } from './FreestandingProgressChart';
 import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
 import { triggerConfettiBurst } from '../../components/common/ConfettiBurst';
-import { FormCheckCameraModal } from '../../components/camera/FormCheckCameraModal';
 import { triggerCelebrateHaptic } from '../../lib/haptics';
+
+const FormCheckCameraModal = lazy(() => import('../../components/camera/FormCheckCameraModal'));
 
 const PREP_SECONDS = 5;
 
@@ -199,10 +200,14 @@ export function FreestandingHoldView() {
 
       <FreestandingProgressChart holds={holds} />
 
-      <FormCheckCameraModal
-        open={formCamOpen}
-        onClose={() => setFormCamOpen(false)}
-      />
+      {formCamOpen && (
+        <Suspense fallback={null}>
+          <FormCheckCameraModal
+            open={true}
+            onClose={() => setFormCamOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

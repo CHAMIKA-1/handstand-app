@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -25,9 +25,10 @@ import {
   parseTime24,
 } from './strengthData';
 import { InlineBlockTimer } from './StrengthTimerControls';
-import { BreathingVisualizerModal } from '../../components/wellness/BreathingVisualizerModal';
 import { triggerSetHaptic } from '../../lib/haptics';
 import { useLanguage } from '../i18n/LanguageContext';
+
+const BreathingVisualizerModal = lazy(() => import('../../components/wellness/BreathingVisualizerModal'));
 
 function getLiveMinutes(date = new Date()) {
   return date.getHours() * 60 + date.getMinutes();
@@ -669,12 +670,16 @@ export function DailyRoutineTab({
         onClose={() => setCustomizeOpen(false)}
       />
 
-      {/* Guided Box Breathing & Cooldown Visualizer */}
-      <BreathingVisualizerModal
-        open={breatheOpen}
-        initialMode="box"
-        onClose={() => setBreatheOpen(false)}
-      />
+      {/* Guided Box Breathing & Cooldown Visualizer (lazy-loaded on tap) */}
+      {breatheOpen && (
+        <Suspense fallback={null}>
+          <BreathingVisualizerModal
+            open={true}
+            initialMode="box"
+            onClose={() => setBreatheOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

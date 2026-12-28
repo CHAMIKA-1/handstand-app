@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Activity, ChevronRight, Heart, Lock, Play, Sparkles, Wind } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
@@ -9,13 +9,14 @@ import { getWorkoutCheckins, getFreestandingHolds } from './trackingRepo';
 import { fetchDailyRoutineHistory, fetchStrengthWorkoutLogs } from '../strength/strengthRepo';
 import { getExpressWorkoutLogs } from '../gamification/streakFreeze';
 import { MuscleRecoveryMap } from '../../components/recovery/MuscleRecoveryMap';
-import { ProgressVaultModal } from '../../components/health/ProgressVaultModal';
-import { FitnessWrappedModal } from '../../components/analytics/FitnessWrappedModal';
-import { BreathingVisualizerModal } from '../../components/wellness/BreathingVisualizerModal';
 import { HealthMetricsCard } from './HealthMetricsCard';
 import { ConsistencyHeatmapCard } from './ConsistencyHeatmapCard';
 import { FreestandingProgressChart } from '../workout/FreestandingProgressChart';
 import { CheckinHistoryCard } from './CheckinHistoryCard';
+
+const ProgressVaultModal = lazy(() => import('../../components/health/ProgressVaultModal'));
+const FitnessWrappedModal = lazy(() => import('../../components/analytics/FitnessWrappedModal'));
+const BreathingVisualizerModal = lazy(() => import('../../components/wellness/BreathingVisualizerModal'));
 
 export function HealthScreen() {
   const { user, profile, updateProfile, recordBodyMetric } = useAuth();
@@ -200,31 +201,46 @@ export function HealthScreen() {
         </span>
       </div>
 
-      {/* V4 Modals */}
-      <ProgressVaultModal
-        open={vaultOpen}
-        onClose={() => setVaultOpen(false)}
-        userId={user?.id}
-      />
+      {/* V4 Modals (lazy-loaded on tap) */}
+      {vaultOpen && (
+        <Suspense fallback={null}>
+          <ProgressVaultModal
+            open={true}
+            onClose={() => setVaultOpen(false)}
+            userId={user?.id}
+          />
+        </Suspense>
+      )}
 
-      <FitnessWrappedModal
-        open={wrappedOpen}
-        onClose={() => setWrappedOpen(false)}
-        appProfile={appProfile}
-        progression={progression}
-        completedDays={completedDays}
-        workoutLogs={workoutLogs}
-        strengthLogs={strengthLogs}
-        routineHistory={routineHistory}
-        holds={holds}
-        expressLogs={expressLogs}
-      />
+      {wrappedOpen && (
+        <Suspense fallback={null}>
+          <FitnessWrappedModal
+            open={true}
+            onClose={() => setWrappedOpen(false)}
+            appProfile={appProfile}
+            progression={progression}
+            completedDays={completedDays}
+            workoutLogs={workoutLogs}
+            strengthLogs={strengthLogs}
+            routineHistory={routineHistory}
+            holds={holds}
+            expressLogs={expressLogs}
+          />
+        </Suspense>
+      )}
 
-      <BreathingVisualizerModal
-        open={breatheOpen}
-        initialMode="box"
-        onClose={() => setBreatheOpen(false)}
-      />
+      {breatheOpen && (
+        <Suspense fallback={null}>
+          <BreathingVisualizerModal
+            open={true}
+            initialMode="box"
+            onClose={() => setBreatheOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
+
+
+export default HealthScreen;
