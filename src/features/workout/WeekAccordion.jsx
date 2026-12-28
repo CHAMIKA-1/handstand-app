@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, CheckCircle2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, CheckCircle2, Lock } from 'lucide-react';
 import { DayListItem } from './DayListItem';
 import { getDayStatus } from '../progression/progression';
 
@@ -10,78 +10,91 @@ export function WeekAccordion({
   progression,
   phaseTestResults = [],
 }) {
-  const completedCount = days.filter(
-    (d) => getDayStatus(d.day, progression, new Date(), { phaseTestResults }) === 'completed'
-  ).length;
-
-  const isAllCompleted = completedCount === days.length && days.length > 0;
-  const isCurrentWeek = days.some(
-    (d) => getDayStatus(d.day, progression, new Date(), { phaseTestResults }) === 'unlocked'
+  const statuses = days.map((d) =>
+    getDayStatus(d.day, progression, new Date(), { phaseTestResults })
   );
+  const completedCount = statuses.filter((s) => s === 'completed').length;
+  const isAllCompleted = completedCount === days.length && days.length > 0;
+  const isCurrentWeek = statuses.some((s) => s === 'unlocked');
+  const isFullyLocked = statuses.every((s) => s === 'locked');
+  const pct = days.length > 0 ? Math.round((completedCount / days.length) * 100) : 0;
+  const phaseNum = days[0]?.phase || 1;
 
   return (
     <div
       className={`rounded-2xl border transition-all overflow-hidden ${
         isCurrentWeek
-          ? 'bg-zinc-900/90 border-neon/30 shadow-[0_0_15px_rgba(57,255,20,0.05)]'
-          : 'bg-zinc-900/60 border-zinc-800/80'
+          ? 'bg-[#0C1624]/95 border-neon/45 shadow-[0_0_20px_rgba(57,255,20,0.08)]'
+          : isAllCompleted
+            ? 'bg-[#0A131C]/85 border-emerald-500/30'
+            : 'bg-[#090E17]/75 border-white/[0.08]'
       }`}
     >
       {/* Accordion Header */}
       <button
         type="button"
         onClick={() => onToggle(weekNumber)}
-        className="w-full min-h-[48px] px-4 py-3 flex items-center justify-between text-left hover:bg-zinc-800/40 active:bg-zinc-800/60 transition-colors"
+        className="w-full min-h-[54px] px-3.5 py-3 flex items-center justify-between gap-2 text-left hover:bg-white/[0.03] active:bg-white/[0.05] transition-colors"
       >
-        <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-zinc-800 font-mono text-xs font-bold text-zinc-200">
-            W{weekNumber}
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            className={`flex items-center justify-center w-8 h-8 rounded-xl font-mono text-xs font-black border shrink-0 ${
+              isCurrentWeek
+                ? 'bg-neon/20 border-neon/60 text-neon'
+                : isAllCompleted
+                  ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
+                  : 'bg-zinc-900 border-white/10 text-zinc-400'
+            }`}
+          >
+            {isFullyLocked ? <Lock size={13} /> : `W${weekNumber}`}
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-zinc-100">
-                Week {weekNumber}
-              </span>
+
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-sm font-bold text-zinc-100">Week {weekNumber}</span>
+              <span className="text-[10px] font-mono text-zinc-500">• P{phaseNum}</span>
+
               {isCurrentWeek && (
-                <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-neon/10 text-neon border border-neon/20">
-                  Current
+                <span className="inline-flex items-center gap-1 text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded-full bg-neon/15 text-neon border border-neon/40">
+                  <span className="w-1.5 h-1.5 rounded-full bg-neon animate-pulse" />
+                  <span>Active</span>
                 </span>
               )}
+
               {isAllCompleted && (
-                <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/50 flex items-center gap-1">
+                <span className="text-[9px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-500/40 inline-flex items-center gap-1">
                   <CheckCircle2 size={10} /> Done
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-zinc-400 mt-0.5">
-              {completedCount} of {days.length} days completed
-            </p>
+
+            <div className="flex items-center gap-2 mt-1">
+              <div className="w-20 h-1.5 rounded-full bg-zinc-900 overflow-hidden">
+                <div
+                  className={`h-full rounded-full ${
+                    isAllCompleted ? 'bg-emerald-400' : 'bg-gradient-to-r from-cyan-400 to-neon'
+                  }`}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <span className="text-[10px] font-mono text-zinc-400">
+                {completedCount}/{days.length} days
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-zinc-400">
-          <span className="text-xs font-mono">
-            {completedCount}/{days.length}
-          </span>
+        <div className="flex items-center gap-1.5 text-zinc-400 shrink-0">
           {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
         </div>
       </button>
 
       {/* Accordion Body */}
       {isOpen && (
-        <div className="px-3 pb-3 pt-1 space-y-2 border-t border-zinc-800/60">
-          {days.map((dayInfo) => {
-            const status = getDayStatus(dayInfo.day, progression, new Date(), {
-              phaseTestResults,
-            });
-            return (
-              <DayListItem
-                key={dayInfo.day}
-                dayInfo={dayInfo}
-                status={status}
-              />
-            );
-          })}
+        <div className="px-3 pb-3 pt-1.5 space-y-2 border-t border-white/[0.07]">
+          {days.map((dayInfo, idx) => (
+            <DayListItem key={dayInfo.day} dayInfo={dayInfo} status={statuses[idx]} />
+          ))}
         </div>
       )}
     </div>

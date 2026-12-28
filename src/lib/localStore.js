@@ -79,9 +79,21 @@ export function saveLocalProfile(userId, updates = {}) {
   return updated;
 }
 
-// --- User Progression ---
+// --- User Progression (per-user scoped key + synced snapshot map for Admin) ---
+function userProgressionKey(userId) {
+  return `handstand_progression_v2_${String(userId || 'anonymous')}`;
+}
+
+function userCompletedDaysKey(userId) {
+  return `handstand_completed_days_v2_${String(userId || 'anonymous')}`;
+}
+
 export function getLocalProgression(userId) {
   if (!userId) return null;
+  const scoped = readJSON(userProgressionKey(userId), null);
+  if (scoped && typeof scoped === 'object') {
+    return scoped;
+  }
   const store = readJSON(PROGRESSION_KEY, {});
   return (
     store[userId] || {
@@ -96,7 +108,6 @@ export function getLocalProgression(userId) {
 
 export function saveLocalProgression(userId, data = {}) {
   if (!userId) return null;
-  const store = readJSON(PROGRESSION_KEY, {});
   const payload = {
     user_id: userId,
     current_unlocked_day: Number(data.current_unlocked_day) || 1,
@@ -104,9 +115,69 @@ export function saveLocalProgression(userId, data = {}) {
     current_streak: Number(data.current_streak) || 0,
     last_completed_on: data.last_completed_on || null,
   };
+  writeJSON(userProgressionKey(userId), payload);
+  const store = readJSON(PROGRESSION_KEY, {});
   store[userId] = payload;
   writeJSON(PROGRESSION_KEY, store);
   return payload;
+}
+
+export function getLocalCompletedDays(userId) {
+  if (!userId) return [];
+  const list = readJSON(userCompletedDaysKey(userId), []);
+  return Array.isArray(list) ? list.map(Number).filter((n) => n >= 1 && n <= 182) : [];
+}
+
+export function saveLocalCompletedDays(userId, days = []) {
+  if (!userId) return [];
+  const unique = Array.from(
+    new Set((days || []).map(Number).filter((n) => n >= 1 && n <= 182))
+  ).sort((a, b) => a - b);
+  writeJSON(userCompletedDaysKey(userId), unique);
+  return unique;
+}
+
+/**
+ * Safely resets ONLY the 6-Month Handstand progression data for this userId back to Day 1.
+ * NEVER touches Strength Cycle, Daily Routine, Bulk Progress, or Admin settings.
+ */
+export function resetLocalHandstandProgression(userId) {
+  if (!userId) return null;
+  const resetPayload = saveLocalProgression(userId, {
+    current_unlocked_day: 1,
+    current_phase: 1,
+    current_streak: 0,
+    last_completed_on: null,
+  });
+  saveLocalCompletedDays(userId, []);
+
+  // Remove only this user's Handstand logs, sessions, and phase tests
+  const logs = readJSON(WORKOUT_LOGS_KEY, []);
+  writeJSON(WORKOUT_LOGS_KEY, logs.filter((l) => l.user_id !== userId));
+
+  const sessions = readJSON(WORKOUT_SESSIONS_KEY, []);
+  writeJSON(WORKOUT_SESSIONS_KEY, sessions.filter((s) => s.user_id !== userId));
+
+  const tests = readJSON(PHASE_TESTS_KEY, []);
+  writeJSON(PHASE_TESTS_KEY, tests.filter((t) => t.user_id !== userId));
+
+  // Clear per-user Handstand set drafts if present
+  try {
+    const storage = getStorage();
+    const prefix = `handstand_day_draft_v1_${userId}_`;
+    if (typeof storage.length === 'number' && typeof storage.key === 'function') {
+      const toRemove = [];
+      for (let i = 0; i < storage.length; i += 1) {
+        const k = storage.key(i);
+        if (k && k.startsWith(prefix)) toRemove.push(k);
+      }
+      toRemove.forEach((k) => storage.removeItem(k));
+    }
+  } catch {
+    // Ignore storage iteration errors
+  }
+
+  return resetPayload;
 }
 
 // --- Workout Logs ---

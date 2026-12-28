@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getDayInfo, getDayStatus } from '../progression/progression';
 import { useProgression } from '../progression/useProgression';
@@ -42,12 +42,21 @@ export function ActiveWorkoutScreen() {
     );
   }
 
+  const dayStatus = getDayStatus(dayNum, progression, new Date(), { phaseTestResults });
+  const initialReplayRef = useRef(null);
+  if (initialReplayRef.current === null) {
+    initialReplayRef.current = dayStatus === 'completed';
+  }
+  const isReplayMode = Boolean(initialReplayRef.current);
+
   if (ctrl.isSessionDone) {
     return (
       <SessionCompleteCard
         dayInfo={dayInfo}
         exerciseCount={dayInfo.blocks?.length || 0}
         streak={ctrl.finalStreak}
+        isReplay={isReplayMode}
+        unlockedDay={progression?.current_unlocked_day || dayNum + 1}
         saving={ctrl.saving}
         saveError={ctrl.saveError}
         onSaveCheckin={async (checkin) => {
@@ -59,7 +68,7 @@ export function ActiveWorkoutScreen() {
     );
   }
 
-  if (getDayStatus(dayNum, progression, new Date(), { phaseTestResults }) === 'locked') {
+  if (dayStatus === 'locked') {
     return (
       <div className="flex-1 flex flex-col items-center justify-center text-center py-12 space-y-4">
         <p className="text-sm text-rose-300">Day {dayNum} is currently locked.</p>

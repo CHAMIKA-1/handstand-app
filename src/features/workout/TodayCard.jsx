@@ -6,12 +6,12 @@ import {
   Dumbbell,
   Coffee,
   Award,
-  CheckCircle2,
   Loader2,
   Timer,
+  Trophy,
 } from 'lucide-react';
+import phases from '../../data/phases.json';
 import exercisesData from '../../data/exercises.json';
-import { toLocalDateString } from '../progression/progression';
 
 function getExerciseName(id) {
   return exercisesData.find((e) => e.id === id)?.name || id;
@@ -20,65 +20,100 @@ function getExerciseName(id) {
 export function TodayCard({
   dayInfo,
   progression,
+  completedCount = 0,
   onCompleteRestDay,
   onOpenFreestanding,
   isRestCompleting = false,
 }) {
   if (!dayInfo) return null;
 
-  const todayStr = toLocalDateString(new Date());
-  const isCompletedToday = progression?.last_completed_on === todayStr;
+  const phaseDef = phases.find((p) => p.phase === Number(dayInfo.phase)) || phases[0];
   const isRest = dayInfo.type === 'rest';
   const isTest = dayInfo.type === 'test';
   const streak = progression?.current_streak || 0;
   const blocks = dayInfo.blocks || [];
   const exerciseCount = blocks.length;
+  const overallPct = Math.min(100, Math.round((completedCount / 182) * 100));
+  const phaseTarget =
+    phaseDef?.tests?.map((t) => t.label).join(' & ') || 'Master inverted control & alignment';
 
   return (
-    <div className="pro-card rounded-2xl p-5 relative overflow-hidden">
-      <div className="absolute -top-12 -right-12 w-36 h-36 rounded-full bg-[#22C55E]/15 blur-2xl pointer-events-none" />
+    <div className="pro-card rounded-3xl p-5 relative overflow-hidden border-emerald-400/35 shadow-[0_0_32px_rgba(57,255,20,0.08)]">
+      {/* Vibrant ambient aura */}
+      <div className="pointer-events-none absolute -top-14 -right-14 w-44 h-44 rounded-full bg-gradient-to-br from-[#39FF14]/20 to-[#06B6D4]/20 blur-3xl" />
 
-      {/* Top meta row */}
-      <div className="flex items-center justify-between gap-2 text-xs text-zinc-400 mb-2">
-        <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-[#22C55E]">
-          {`Phase ${dayInfo.phase} • Wk ${dayInfo.week} • Day ${dayInfo.day}`}
+      {/* Top Row: TODAY'S WORKOUT badge + Streak */}
+      <div className="relative flex items-center justify-between gap-2 mb-3">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/50 text-[10px] font-mono font-black uppercase tracking-wider text-neon">
+          <span className="w-2 h-2 rounded-full bg-neon animate-pulse shadow-[0_0_8px_#39FF14]" />
+          <span>Today&apos;s Workout</span>
         </span>
-        <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#0A0F14]/80 border border-white/10 font-mono text-zinc-200 shrink-0">
-          <Flame size={13} className="text-orange-500 fill-orange-500" />
+
+        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#070C14]/90 border border-white/10 font-mono text-[11px] font-bold text-orange-300 shrink-0">
+          <Flame size={13} className="text-orange-400 fill-orange-400" />
           <span>{`${streak}d streak`}</span>
         </div>
       </div>
 
-      {/* Title */}
-      <h2 className="text-xl font-bold text-zinc-100 leading-snug">{dayInfo.title}</h2>
+      {/* Phase / Week / Day Headline */}
+      <div className="relative space-y-1">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="font-mono font-bold text-cyan-300">
+            {`Phase ${dayInfo.phase}: ${phaseDef?.name || 'Foundation'}`}
+          </span>
+          <span className="font-mono font-black text-zinc-200 shrink-0">
+            {`Day ${dayInfo.day} / 182`}
+          </span>
+        </div>
+        <h2 className="text-xl font-black text-zinc-50 leading-snug">
+          {`Week ${dayInfo.week} • ${dayInfo.title}`}
+        </h2>
+      </div>
 
-      {/* Stats */}
-      <div className="flex items-center flex-wrap gap-2.5 mt-3 text-xs text-zinc-400">
-        <span className="flex items-center gap-1">
-          <Clock size={13} className="text-cyan-400" />
+      {/* Progress Track */}
+      <div className="relative mt-3 space-y-1">
+        <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400">
+          <span>6-Month Progress</span>
+          <span className="text-emerald-300 font-bold">
+            {`${completedCount}/182 days (${overallPct}%)`}
+          </span>
+        </div>
+        <div className="h-2 rounded-full bg-zinc-900/90 overflow-hidden border border-white/5">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-[#06B6D4] via-[#22C55E] to-[#39FF14] transition-all duration-500"
+            style={{ width: `${Math.max(overallPct, 2)}%` }}
+          />
+        </div>
+      </div>
+
+      {/* Key Meta Pills + Phase Focus */}
+      <div className="relative mt-3.5 flex items-center flex-wrap gap-2 text-xs">
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#070C14]/85 border border-white/10 text-zinc-200 font-mono text-[11px]">
+          <Clock size={12} className="text-cyan-400" />
           <span>{`${dayInfo.estimatedMinutes} min`}</span>
         </span>
-        <span className="flex items-center gap-1">
-          <Dumbbell size={13} className="text-[#22C55E]" />
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#070C14]/85 border border-white/10 text-zinc-200 font-mono text-[11px]">
+          <Dumbbell size={12} className="text-neon" />
           <span>{`${exerciseCount} ${isRest ? 'mobility blocks' : 'exercises'}`}</span>
         </span>
-        <span className="capitalize px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-semibold text-zinc-300">
-          {dayInfo.type}
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-400/35 text-amber-200 text-[11px] font-medium truncate max-w-full">
+          <Trophy size={12} className="text-amber-400 shrink-0" />
+          <span className="truncate">{phaseTarget}</span>
         </span>
       </div>
 
-      {/* Inline Exercise Preview Cards */}
+      {/* Clean Exercise Preview */}
       {blocks.length > 0 && (
-        <div className="mt-4 grid grid-cols-1 gap-1.5">
-          {blocks.slice(0, 4).map((b, i) => (
+        <div className="relative mt-3.5 grid grid-cols-1 gap-1.5">
+          {blocks.slice(0, 3).map((b, i) => (
             <div
               key={`${b.exerciseId}-${i}`}
-              className="flex items-center justify-between gap-2 bg-[#0A0F14]/70 border border-white/[0.07] rounded-xl px-3 py-2 text-xs"
+              className="flex items-center justify-between gap-2 bg-[#070C14]/80 border border-white/[0.08] rounded-xl px-3 py-2 text-xs"
             >
-              <span className="text-zinc-200 font-medium truncate">
+              <span className="text-zinc-200 font-semibold truncate">
                 {`${i + 1}. ${getExerciseName(b.exerciseId)}`}
               </span>
-              <span className="font-mono text-[11px] text-cyan-300 shrink-0">
+              <span className="font-mono text-[11px] font-bold text-cyan-300 shrink-0">
                 {b.holdSeconds
                   ? `${b.sets || 1}×${b.holdSeconds}s`
                   : b.reps
@@ -87,72 +122,56 @@ export function TodayCard({
               </span>
             </div>
           ))}
-          {blocks.length > 4 && (
-            <p className="text-[11px] font-mono text-zinc-500 pl-1">
-              {`+ ${blocks.length - 4} more exercises in full session`}
+          {blocks.length > 3 && (
+            <p className="text-[11px] font-mono text-zinc-400 pl-1">
+              {`+ ${blocks.length - 3} more exercises inside Day ${dayInfo.day}`}
             </p>
           )}
         </div>
       )}
 
       {/* Primary Action Buttons */}
-      <div className="mt-5 pt-4 border-t border-white/10 space-y-2.5">
+      <div className="relative mt-4 pt-3.5 border-t border-white/10 space-y-2">
         {isRest ? (
           <button
             type="button"
-            onClick={() => onCompleteRestDay(dayInfo.day)}
-            disabled={isRestCompleting || isCompletedToday}
-            className={`w-full min-h-[48px] px-5 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
-              isCompletedToday
-                ? 'bg-zinc-800 text-zinc-400 cursor-default'
-                : 'bg-cyan-500 text-zinc-950 hover:bg-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.3)]'
-            }`}
+            onClick={() => onCompleteRestDay?.(dayInfo.day)}
+            disabled={isRestCompleting}
+            className="w-full min-h-[50px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#06B6D4] via-[#14B8A6] to-[#22C55E] text-zinc-950 font-black text-sm flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] transition-all shadow-[0_0_24px_rgba(6,182,212,0.34)] disabled:opacity-60"
           >
             {isRestCompleting ? (
               <>
                 <Loader2 size={16} className="animate-spin" />
-                <span>Logging Rest Day...</span>
-              </>
-            ) : isCompletedToday ? (
-              <>
-                <CheckCircle2 size={16} className="text-[#22C55E]" />
-                <span>Rest Day Completed</span>
+                <span>Completing Rest Day...</span>
               </>
             ) : (
               <>
                 <Coffee size={16} />
-                <span>Rest day done</span>
+                <span>
+                  {dayInfo.day < 182
+                    ? `Complete Rest Day ${dayInfo.day} & Unlock Day ${dayInfo.day + 1}`
+                    : `Complete Final Day ${dayInfo.day}`}
+                </span>
               </>
             )}
           </button>
         ) : isTest ? (
-          <Link
-            to={`/phase-test/${dayInfo.phase}`}
-            className="w-full min-h-[48px] px-5 py-2.5 rounded-xl bg-amber-400 text-zinc-950 font-bold text-sm flex items-center justify-center gap-2 hover:bg-amber-300 active:scale-[0.98] transition-all shadow-[0_0_15px_rgba(251,191,36,0.3)]"
-          >
-            <Award size={16} />
-            <span>Start Phase Test</span>
-          </Link>
+          <div className="grid grid-cols-1 gap-2">
+            <Link
+              to={`/day/${dayInfo.day}`}
+              className="w-full min-h-[50px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#F97316] via-[#F59E0B] to-[#FACC15] text-zinc-950 font-black text-sm flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] transition-all shadow-[0_0_24px_rgba(245,158,11,0.35)]"
+            >
+              <Award size={17} />
+              <span>{`Start Day ${dayInfo.day} Workout / Test`}</span>
+            </Link>
+          </div>
         ) : (
           <Link
             to={`/day/${dayInfo.day}`}
-            className={`w-full min-h-[48px] px-5 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
-              isCompletedToday
-                ? 'bg-zinc-800 text-zinc-200 hover:bg-zinc-700 border border-white/10'
-                : 'bg-[#22C55E] text-zinc-950 hover:bg-[#22C55E]/90 shadow-[0_0_18px_rgba(34,197,94,0.32)]'
-            }`}
+            className="w-full min-h-[50px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#22C55E] via-[#39FF14] to-[#06B6D4] text-zinc-950 font-black text-sm flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] transition-all shadow-[0_0_24px_rgba(57,255,20,0.32)]"
           >
-            {isCompletedToday ? (
-              <>
-                <CheckCircle2 size={16} className="text-[#22C55E]" />
-                <span>Completed Today • View Session</span>
-              </>
-            ) : (
-              <>
-                <Play size={16} fill="currentColor" />
-                <span>{`Start Session (Day ${dayInfo.day})`}</span>
-              </>
-            )}
+            <Play size={16} fill="currentColor" />
+            <span>{`Start Day ${dayInfo.day} Workout`}</span>
           </Link>
         )}
 
@@ -160,10 +179,10 @@ export function TodayCard({
           <button
             type="button"
             onClick={onOpenFreestanding}
-            className="w-full min-h-[40px] rounded-xl bg-[#0A0F14]/70 border border-cyan-500/30 text-cyan-300 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-cyan-950/40 active:scale-[0.98] transition-all"
+            className="w-full min-h-[38px] rounded-xl bg-[#070C14]/80 border border-cyan-500/30 text-cyan-300 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-cyan-950/40 active:scale-[0.98] transition-all"
           >
-            <Timer size={14} />
-            <span>Quick Launch Freestanding Hold Stopwatch</span>
+            <Timer size={13} />
+            <span>Launch Freestanding Hold Stopwatch</span>
           </button>
         )}
       </div>

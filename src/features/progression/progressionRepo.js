@@ -7,6 +7,9 @@ import {
   setLocalModeEnabled,
   getLocalProgression,
   saveLocalProgression,
+  getLocalCompletedDays,
+  saveLocalCompletedDays,
+  resetLocalHandstandProgression,
   recordLocalWorkoutLog,
   getLocalWorkoutLogs,
   recordLocalPhaseTestResult,
@@ -299,5 +302,58 @@ export async function getWorkoutSessions(userId) {
       setLocalModeEnabled(true);
     }
     return getLocalWorkoutSessions(userId);
+  }
+}
+
+export function getStoredCompletedDays(userId) {
+  return getLocalCompletedDays(userId);
+}
+
+export function saveStoredCompletedDays(userId, days) {
+  return saveLocalCompletedDays(userId, days);
+}
+
+/**
+ * Safely resets ONLY the 6-Month Handstand program back to Phase 1, Week 1, Day 1
+ * for the authenticated user in both Supabase and LocalStorage.
+ * NEVER touches Strength Cycle, Daily Routine, Bulk Progress, or Admin tables.
+ */
+export async function resetHandstandProgression(userId) {
+  if (!userId) throw new Error('userId is required');
+  const resetPayload = resetLocalHandstandProgression(userId);
+
+  if (!shouldUseRemote()) {
+    return resetPayload;
+  }
+
+  try {
+    const { error: progErr } = await supabase
+      .from('user_progression')
+      .upsert(
+        {
+          user_id: userId,
+          current_unlocked_day: 1,
+          current_phase: 1,
+          current_streak: 0,
+          last_completed_on: null,
+        },
+        { onConflict: 'user_id' }
+      );
+    if (progErr) throw progErr;
+
+    // Clear ONLY Handstand logs/sessions/phase tests for this user (never Strength/Routine/Weight tables)
+    await Promise.all([
+      supabase.from('workout_logs').delete().eq('user_id', userId),
+      supabase.from('workout_sessions').delete().eq('user_id', userId),
+      supabase.from('phase_test_results').delete().eq('user_id', userId),
+    ]);
+
+    return resetPayload;
+  } catch (err) {
+    if (isNetworkError(err)) {
+      setLocalModeEnabled(true);
+      return resetPayload;
+    }
+    return resetPayload;
   }
 }

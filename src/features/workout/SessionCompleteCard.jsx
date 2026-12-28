@@ -5,6 +5,8 @@ export function SessionCompleteCard({
   dayInfo,
   exerciseCount,
   streak,
+  isReplay = false,
+  unlockedDay = 1,
   saving,
   saveError,
   onSaveCheckin,
@@ -18,13 +20,19 @@ export function SessionCompleteCard({
 
       <div className="space-y-1.5">
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/70 border border-emerald-800/50 text-xs font-bold text-neon">
-          <CheckCircle2 size={14} /> Workout Complete
+          <CheckCircle2 size={14} /> {isReplay ? 'Practice Complete!' : 'Workout Complete'}
         </span>
         <h1 className="text-2xl font-bold text-zinc-100">
-          Day {dayInfo.day} Finished!
+          {isReplay
+            ? `Practice Complete! (Day ${dayInfo.day})`
+            : dayInfo.day < 182
+              ? `Day ${dayInfo.day} Complete! Day ${dayInfo.day + 1} Unlocked`
+              : `Day ${dayInfo.day} Finished!`}
         </h1>
         <p className="text-xs text-zinc-400 max-w-xs mx-auto">
-          {dayInfo.title}. Log how your body &amp; wrists felt before wrapping up.
+          {isReplay
+            ? `Redoing ${dayInfo.title}. Your active progression remains safely on Day ${unlockedDay}.`
+            : `${dayInfo.title}. Log how your body & wrists felt before wrapping up.`}
         </p>
       </div>
 

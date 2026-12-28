@@ -1,26 +1,130 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Clock, Dumbbell, ShieldAlert, Award, Coffee, CheckCircle2, Play, Loader2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  Award,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Coffee,
+  Dumbbell,
+  Loader2,
+  Lock,
+  Play,
+  RotateCcw,
+  ShieldAlert,
+  Sparkles,
+  Timer,
+} from 'lucide-react';
+import exercisesData from '../../data/exercises.json';
 import { getDayInfo, getDayStatus } from '../progression/progression';
 import { useProgression } from '../progression/useProgression';
-import { DayBlockItem } from './DayBlockItem';
-import { playStartCue } from './audioCues';
+import { useAuth } from '../auth/useAuth';
+import { ProAthleteAnimation } from './ProAthleteAnimation';
+import { HandstandHoldTimer, HandstandRestTimer } from './HandstandHoldTimer';
+import { HandstandUnlockModal } from './HandstandUnlockModal';
+import { playStartCue, playCompletionTone, unlockAudio, getSoundEnabled } from './audioCues';
+
+const SECTION_BADGES = {
+  warmup: 'text-amber-300 bg-amber-500/15 border-amber-400/40',
+  skill: 'text-cyan-300 bg-cyan-500/15 border-cyan-400/40',
+  strength: 'text-neon bg-emerald-500/15 border-emerald-400/40',
+  cooldown: 'text-violet-300 bg-violet-500/15 border-violet-400/40',
+};
+
+function getDraftKey(userId, dayNum) {
+  return `handstand_day_draft_v1_${String(userId || 'anon')}_day_${dayNum}`;
+}
+
+function loadDraftSets(userId, dayNum, blocks) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage && userId) {
+      const raw = window.localStorage.getItem(getDraftKey(userId, dayNum));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  const init = {};
+  (blocks || []).forEach((b, idx) => {
+    const count = Math.max(1, Number(b.sets) || 1);
+    init[idx] = Array.from({ length: count }, () => false);
+  });
+  return init;
+}
 
 export function DayDetailScreen() {
   const { dayNumber } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const dayNum = Number(dayNumber);
   const dayInfo = getDayInfo(dayNum);
 
-  const { progression, phaseTestResults, completeRestDay } = useProgression();
-  const [submittingRest, setSubmittingRest] = useState(false);
-  const [actionNotice, setActionNotice] = useState('');
+  const {
+    progression,
+    unlockedDay,
+    phaseTestResults,
+    completeRestDay,
+    completeTrainingDay,
+  } = useProgression();
+
+  const blocks = useMemo(() => dayInfo?.blocks || [], [dayInfo]);
+  const [checkedSets, setCheckedSets] = useState(() =>
+    loadDraftSets(user?.id, dayNum, blocks)
+  );
+  const [openAnimIdx, setOpenAnimIdx] = useState({ 0: true });
+  const [restState, setRestState] = useState({
+    open: false,
+    triggerKey: 0,
+    seconds: 60,
+    label: 'Rest Between Sets',
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [unlockModal, setUnlockModal] = useState(null);
+
+  useEffect(() => {
+    setCheckedSets(loadDraftSets(user?.id, dayNum, blocks));
+    setOpenAnimIdx({ 0: true });
+    setRestState((prev) => ({ ...prev, open: false }));
+  }, [user?.id, dayNum, blocks]);
+
+  useEffect(() => {
+    if (!user?.id || typeof window === 'undefined' || !window.localStorage) return;
+    try {
+      window.localStorage.setItem(getDraftKey(user.id, dayNum), JSON.stringify(checkedSets));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [user?.id, dayNum, checkedSets]);
+
+  const { totalSets, doneSets } = useMemo(() => {
+    let total = 0;
+    let done = 0;
+    blocks.forEach((b, idx) => {
+      const count = Math.max(1, Number(b.sets) || 1);
+      const arr = checkedSets[idx] || [];
+      total += count;
+      for (let i = 0; i < count; i += 1) {
+        if (arr[i]) done += 1;
+      }
+    });
+    return { totalSets: total, doneSets: done };
+  }, [blocks, checkedSets]);
 
   if (!dayInfo) {
     return (
       <div className="text-center py-12 space-y-4">
         <p className="text-sm text-zinc-400">Day {dayNumber} not found in training curriculum.</p>
-        <button type="button" onClick={() => navigate('/')} className="px-4 py-2 bg-zinc-800 text-zinc-200 rounded-xl text-xs font-semibold">
+        <button
+          type="button"
+          onClick={() => navigate('/')}
+          className="px-4 py-2 bg-zinc-800 text-zinc-200 rounded-xl text-xs font-semibold"
+        >
           Return to Workout Tab
         </button>
       </div>
@@ -30,171 +134,472 @@ export function DayDetailScreen() {
   const status = getDayStatus(dayNum, progression, new Date(), { phaseTestResults });
   const isLocked = status === 'locked';
   const isCompleted = status === 'completed';
+  const isReplayMode = isCompleted;
   const isRest = dayInfo.type === 'rest';
   const isTest = dayInfo.type === 'test';
+  const prevDay = Math.max(1, dayNum - 1);
 
-  const handleRestDone = async () => {
+  const toggleSet = (blockIdx, setIdx, block, exerciseName) => {
+    if (isLocked) return;
+    const count = Math.max(1, Number(block.sets) || 1);
+    const currentArr = Array.from({ length: count }, (_, i) => Boolean(checkedSets[blockIdx]?.[i]));
+    const nextVal = !currentArr[setIdx];
+    currentArr[setIdx] = nextVal;
+
+    setCheckedSets((prev) => ({ ...prev, [blockIdx]: currentArr }));
+
+    if (nextVal) {
+      const restSec = Number(block.restSeconds) > 0 ? Number(block.restSeconds) : 60;
+      setRestState((prev) => ({
+        open: true,
+        triggerKey: prev.triggerKey + 1,
+        seconds: restSec,
+        label: `${exerciseName} • Set ${setIdx + 1} done`,
+      }));
+    }
+  };
+
+  const handleHoldComplete = (blockIdx, block, exerciseName) => {
+    const count = Math.max(1, Number(block.sets) || 1);
+    const currentArr = Array.from({ length: count }, (_, i) => Boolean(checkedSets[blockIdx]?.[i]));
+    const nextUnchecked = currentArr.findIndex((v) => !v);
+    if (nextUnchecked >= 0) {
+      currentArr[nextUnchecked] = true;
+      setCheckedSets((prev) => ({ ...prev, [blockIdx]: currentArr }));
+    }
+    const restSec = Number(block.restSeconds) > 0 ? Number(block.restSeconds) : 60;
+    setRestState((prev) => ({
+      open: true,
+      triggerKey: prev.triggerKey + 1,
+      seconds: restSec,
+      label: `${exerciseName} hold done`,
+    }));
+  };
+
+  const clearDraft = () => {
+    if (!user?.id || typeof window === 'undefined' || !window.localStorage) return;
     try {
-      setSubmittingRest(true);
-      setActionNotice('');
-      await completeRestDay(dayNum);
-      setActionNotice('Rest day marked as completed!');
-    } catch (err) {
-      setActionNotice(`Failed to complete rest day: ${err.message}`);
+      window.localStorage.removeItem(getDraftKey(user.id, dayNum));
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleCompleteSession = async () => {
+    if (isLocked || submitting) return;
+    unlockAudio();
+    setSubmitting(true);
+    try {
+      let res;
+      if (isRest) {
+        res = await completeRestDay(dayNum);
+      } else {
+        const exerciseIds = blocks.map((b) => b.exerciseId);
+        res = await completeTrainingDay(dayNum, exerciseIds);
+      }
+      if (getSoundEnabled()) playCompletionTone();
+      clearDraft();
+      setRestState((prev) => ({ ...prev, open: false }));
+      setUnlockModal({
+        completedDay: dayNum,
+        unlockedNextDay: res?.unlockedNextDay || unlockedDay,
+        streak: res?.current_streak || progression?.current_streak || 1,
+        isReplay: Boolean(res?.wasReplay || isReplayMode),
+      });
     } finally {
-      setSubmittingRest(false);
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="space-y-4 pb-8">
-      {/* Top Header / Navigation */}
-      <div className="flex items-center justify-between">
+    <div className="space-y-4 pb-10">
+      {/* Top Bar */}
+      <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => navigate('/')}
-          className="min-h-[44px] min-w-[44px] flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 active:scale-95 transition-all"
+          className="min-h-[42px] px-2 flex items-center gap-1.5 text-xs font-semibold text-zinc-300 hover:text-white active:scale-95 transition-all"
         >
           <ArrowLeft size={16} />
           <span>Back to Workouts</span>
         </button>
 
-        <span className="text-xs font-mono font-bold text-zinc-400">
-          Day {dayInfo.day} of 182
+        <span className="px-2.5 py-1 rounded-full bg-[#090F1A] border border-white/10 text-[11px] font-mono font-bold text-zinc-200">
+          Day {dayInfo.day} / 182
         </span>
       </div>
 
-      {/* Day Overview Card */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 shadow-lg relative overflow-hidden">
-        <div className="flex items-center justify-between text-xs text-zinc-400 mb-1">
-          <span className="font-semibold text-cyan-400">
-            Phase {dayInfo.phase} • Week {dayInfo.week}, Day {dayInfo.dayInWeek}
-          </span>
-          <span
-            className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded border ${
-              isTest
-                ? 'bg-amber-950/80 text-amber-400 border-amber-800/50'
-                : isRest
-                  ? 'bg-cyan-950/80 text-cyan-400 border-cyan-800/50'
-                  : 'bg-zinc-800 text-zinc-300 border-zinc-700/60'
-            }`}
+      {/* Replay / Practice Mode Banner (NEVER downgrades progression) */}
+      {isReplayMode && (
+        <div className="rounded-2xl p-3.5 bg-gradient-to-r from-cyan-950/75 via-[#0B1624] to-sky-950/60 border border-cyan-400/55 shadow-[0_0_20px_rgba(6,182,212,0.16)] flex items-start gap-2.5">
+          <RotateCcw size={16} className="text-cyan-300 shrink-0 mt-0.5" />
+          <div className="text-xs leading-snug">
+            <p className="font-extrabold text-cyan-200">
+              Practice Mode — Redoing Day {dayInfo.day}
+            </p>
+            <p className="text-zinc-300/90 mt-0.5">
+              Enjoy extra practice! Finishing this replay will NOT reset or overwrite your active progress (Day {unlockedDay}).
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Locked Banner */}
+      {isLocked && (
+        <div className="rounded-2xl p-4 bg-rose-950/40 border border-rose-500/45 space-y-2.5 text-center">
+          <div className="w-11 h-11 mx-auto rounded-xl bg-rose-950/80 border border-rose-500/40 flex items-center justify-center text-rose-300">
+            <Lock size={20} />
+          </div>
+          <div>
+            <h2 className="text-sm font-extrabold text-rose-200">
+              Day {dayInfo.day} is Locked
+            </h2>
+            <p className="text-xs text-zinc-300 mt-0.5">
+              Complete Day {prevDay} to unlock Day {dayInfo.day}.
+            </p>
+          </div>
+          <Link
+            to={`/day/${unlockedDay}`}
+            className="inline-flex items-center justify-center min-h-[40px] px-4 rounded-xl bg-neon text-zinc-950 font-bold text-xs"
           >
-            {dayInfo.type}
+            Go to Active Day {unlockedDay} →
+          </Link>
+        </div>
+      )}
+
+      {/* Day Overview Hero Card */}
+      <div className="pro-card rounded-2xl p-4 space-y-3 border-emerald-400/25">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-[11px] font-mono font-bold text-cyan-300">
+            {`Phase ${dayInfo.phase} • Week ${dayInfo.week} • Day ${dayInfo.day}`}
           </span>
+
+          <div className="flex items-center gap-1.5">
+            {!isLocked && !isReplayMode && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-neon/15 border border-neon/50 text-[10px] font-mono font-black uppercase text-neon">
+                <span className="w-1.5 h-1.5 rounded-full bg-neon animate-pulse" />
+                <span>Today&apos;s Workout</span>
+              </span>
+            )}
+            {isReplayMode && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/45 text-[10px] font-mono font-bold text-emerald-300">
+                <CheckCircle2 size={11} /> Completed
+              </span>
+            )}
+          </div>
         </div>
 
-        <h1 className="text-xl font-bold text-zinc-100 mt-1">{dayInfo.title}</h1>
+        <h1 className="text-xl font-black text-zinc-50 leading-tight">{dayInfo.title}</h1>
 
-        <div className="flex items-center gap-4 mt-3 text-xs text-zinc-400">
-          <span className="flex items-center gap-1">
-            <Clock size={13} className="text-cyan-400" />
-            <span>{dayInfo.estimatedMinutes} min</span>
-          </span>
-          <span className="flex items-center gap-1">
-            <Dumbbell size={13} className="text-neon" />
-            <span>{dayInfo.blocks?.length || 0} exercises/blocks</span>
-          </span>
-          {isCompleted && (
-            <span className="flex items-center gap-1 text-neon font-semibold">
-              <CheckCircle2 size={13} /> Completed
+        <div className="flex items-center justify-between gap-2 flex-wrap text-xs text-zinc-300">
+          <div className="flex items-center gap-3">
+            <span className="flex items-center gap-1 font-mono text-[11px]">
+              <Clock size={13} className="text-cyan-400" />
+              <span>{dayInfo.estimatedMinutes} min</span>
+            </span>
+            <span className="flex items-center gap-1 font-mono text-[11px]">
+              <Dumbbell size={13} className="text-neon" />
+              <span>{blocks.length} exercises</span>
+            </span>
+          </div>
+
+          {!isLocked && totalSets > 0 && (
+            <span className="font-mono text-xs font-bold text-neon">
+              {doneSets}/{totalSets} sets done
             </span>
           )}
         </div>
 
-        {!isRest && !isTest && !isLocked && (
+        {/* Optional Auto-Guided Fullscreen Player shortcut */}
+        {!isLocked && !isRest && !isTest && (
           <Link
             to={`/day/${dayInfo.day}/active`}
             onClick={playStartCue}
-            className="mt-4 w-full min-h-[48px] rounded-xl bg-neon text-zinc-950 font-bold text-sm flex items-center justify-center gap-2 hover:bg-neon/90 active:scale-[0.98] transition-all shadow-[0_0_15px_rgba(57,255,20,0.3)]"
+            className="w-full min-h-[40px] rounded-xl bg-[#070C14]/90 border border-cyan-500/35 text-cyan-300 hover:bg-cyan-950/40 font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
           >
-            <Play size={16} fill="currentColor" />
-            <span>{isCompleted ? 'Replay Workout' : 'Start Workout'}</span>
+            <Play size={13} fill="currentColor" />
+            <span>Launch Hands-Free Auto Timer Mode</span>
+          </Link>
+        )}
+
+        {!isLocked && isTest && (
+          <Link
+            to={`/phase-test/${dayInfo.phase}`}
+            className="w-full min-h-[42px] rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 hover:bg-amber-500/30 font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+          >
+            <Award size={14} />
+            <span>Open Phase {dayInfo.phase} Benchmark Test Form</span>
           </Link>
         )}
       </div>
 
-      {/* Safety Notice (SRS Domain Rule 24) */}
-      <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-xl p-3 flex items-start gap-2.5">
-        <ShieldAlert size={16} className="text-amber-400 shrink-0 mt-0.5" />
-        <p className="text-xs text-zinc-400 leading-relaxed">
-          <strong className="text-zinc-200">Safety First:</strong> Warm up wrists thoroughly.
-          Stop immediately if you feel sharp joint or tendon pain.
+      {/* Compact Safety Notice */}
+      <div className="bg-[#090F1A]/75 border border-white/[0.08] rounded-xl px-3.5 py-2.5 flex items-start gap-2.5">
+        <ShieldAlert size={15} className="text-amber-400 shrink-0 mt-0.5" />
+        <p className="text-[11px] text-zinc-400 leading-relaxed">
+          <strong className="text-zinc-200">Safety First:</strong> Warm up wrists thoroughly. Stop immediately if you feel sharp joint or tendon pain.
         </p>
       </div>
 
-      {/* Locked Warning */}
-      {isLocked && (
-        <div className="bg-red-950/30 border border-red-900/50 rounded-xl p-3 text-xs text-red-300">
-          This day is currently locked. Complete earlier training days and phase tests to unlock it.
-        </div>
-      )}
+      {/* Guided Interactive Exercise Cards */}
+      <div className="space-y-3.5">
+        {blocks.map((block, bIdx) => {
+          const exercise = exercisesData.find((e) => e.id === block.exerciseId);
+          const exerciseName = exercise?.name || block.exerciseId;
+          const setCount = Math.max(1, Number(block.sets) || 1);
+          const setStates = Array.from({ length: setCount }, (_, i) =>
+            Boolean(checkedSets[bIdx]?.[i])
+          );
+          const blockDoneCount = setStates.filter(Boolean).length;
+          const blockAllDone = blockDoneCount === setCount;
+          const sectionStyle =
+            SECTION_BADGES[block.section] || 'text-zinc-300 bg-zinc-800 border-zinc-700';
+          const isAnimOpen = Boolean(openAnimIdx[bIdx]);
+          const targetLabel = block.holdSeconds
+            ? `${setCount} × ${block.holdSeconds}s hold`
+            : block.reps
+              ? `${setCount} × ${block.reps} reps`
+              : `${setCount} ${setCount === 1 ? 'set' : 'sets'}`;
 
-      {/* Action feedback */}
-      {actionNotice && (
-        <div className="bg-emerald-950/40 border border-emerald-800/60 rounded-xl p-3 text-xs text-emerald-300">
-          {actionNotice}
-        </div>
-      )}
+          return (
+            <div
+              key={`${block.exerciseId}-${bIdx}`}
+              className={`pro-card rounded-2xl p-4 space-y-3 transition-all ${
+                blockAllDone
+                  ? 'border-emerald-400/55 shadow-[0_0_20px_rgba(34,197,94,0.12)]'
+                  : 'border-white/12'
+              }`}
+            >
+              {/* Card Header */}
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="px-2 py-0.5 rounded-md bg-gradient-to-br from-[#22C55E] to-[#06B6D4] text-zinc-950 text-[10px] font-mono font-black">
+                      #{bIdx + 1}
+                    </span>
+                    <span
+                      className={`text-[10px] uppercase font-mono font-bold px-2 py-0.5 rounded-full border ${sectionStyle}`}
+                    >
+                      {block.section}
+                    </span>
+                    <span className="text-[10px] font-mono font-bold text-zinc-200 bg-zinc-900 border border-white/10 px-2 py-0.5 rounded-full">
+                      {targetLabel}
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-extrabold text-zinc-50 mt-1.5 leading-snug">
+                    {exerciseName}
+                  </h3>
+                  {block.note && (
+                    <p className="text-[11px] text-zinc-400 mt-0.5">{block.note}</p>
+                  )}
+                </div>
 
-      {/* Routine Blocks List */}
-      <div className="space-y-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 px-1">
-          Session Structure ({dayInfo.blocks?.length || 0} Blocks)
-        </h3>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
+                      blockAllDone
+                        ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
+                        : 'bg-zinc-900 border-white/10 text-zinc-300'
+                    }`}
+                  >
+                    {blockDoneCount}/{setCount}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenAnimIdx((prev) => ({ ...prev, [bIdx]: !prev[bIdx] }))
+                    }
+                    aria-label={isAnimOpen ? 'Hide form guide' : 'Show form guide'}
+                    className="w-7 h-7 rounded-lg bg-zinc-900 border border-white/10 text-zinc-400 hover:text-cyan-300 flex items-center justify-center"
+                  >
+                    {isAnimOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  </button>
+                </div>
+              </div>
 
-        {dayInfo.blocks?.map((block, idx) => (
-          <DayBlockItem key={idx} block={block} index={idx} />
-        ))}
+              {/* Expandable Live SVG Form Guide + Form Cues */}
+              {isAnimOpen && (
+                <div className="space-y-2.5">
+                  <div className="rounded-xl overflow-hidden border border-white/10 h-44 bg-zinc-950">
+                    <ProAthleteAnimation
+                      exerciseId={block.exerciseId}
+                      exerciseName={exerciseName}
+                      isPlaying={true}
+                    />
+                  </div>
+
+                  {Array.isArray(exercise?.cues) && exercise.cues.length > 0 && (
+                    <ul className="space-y-1 px-0.5">
+                      {exercise.cues.slice(0, 3).map((cue, cIdx) => (
+                        <li
+                          key={cIdx}
+                          className="flex items-start gap-2 text-[11px] text-zinc-300 leading-snug"
+                        >
+                          <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0" />
+                          <span>{cue}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {exercise?.safety && (
+                    <div className="flex items-start gap-1.5 text-[11px] text-amber-300/90 bg-amber-950/25 rounded-lg p-2 border border-amber-500/30">
+                      <ShieldAlert size={12} className="shrink-0 mt-0.5" />
+                      <span>{exercise.safety}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Built-in Hold Timer for Timed Exercises */}
+              {!isLocked && Number(block.holdSeconds) > 0 && (
+                <HandstandHoldTimer
+                  durationSeconds={block.holdSeconds}
+                  label={`${block.holdSeconds}s Hold Timer`}
+                  onComplete={() => handleHoldComplete(bIdx, block, exerciseName)}
+                />
+              )}
+
+              {/* Interactive Set-by-Set Checkboxes */}
+              {!isLocked && (
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex items-center justify-between text-[10px] font-mono text-zinc-500 px-0.5">
+                    <span>TAP EACH SET WHEN DONE</span>
+                    {Number(block.restSeconds) > 0 && (
+                      <span className="flex items-center gap-1 text-cyan-400">
+                        <Timer size={10} /> Rest {block.restSeconds}s
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {setStates.map((checked, sIdx) => (
+                      <button
+                        key={sIdx}
+                        type="button"
+                        onClick={() => toggleSet(bIdx, sIdx, block, exerciseName)}
+                        className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-mono font-bold flex items-center justify-between gap-2 transition-all active:scale-95 ${
+                          checked
+                            ? 'bg-gradient-to-r from-emerald-500/20 to-cyan-500/15 border-neon/65 text-neon set-check-pop shadow-[0_0_12px_rgba(57,255,20,0.2)]'
+                            : 'bg-[#070C15] border-white/10 text-zinc-300 hover:border-white/30'
+                        }`}
+                      >
+                        <span>
+                          S{sIdx + 1}
+                          {block.holdSeconds
+                            ? ` • ${block.holdSeconds}s`
+                            : block.reps
+                              ? ` • ${block.reps}`
+                              : ''}
+                        </span>
+                        <span
+                          className={`w-5 h-5 rounded-md flex items-center justify-center ${
+                            checked
+                              ? 'bg-neon text-zinc-950'
+                              : 'bg-zinc-900 border border-white/15 text-transparent'
+                          }`}
+                        >
+                          <Check size={12} strokeWidth={3} />
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
 
-      {/* Primary Action Section */}
-      <div className="pt-2">
-        {isRest ? (
+      {/* Bottom Complete Day CTA */}
+      <div className="pro-card rounded-2xl p-4 border-emerald-400/35 space-y-2">
+        {isLocked ? (
           <button
             type="button"
-            onClick={handleRestDone}
-            disabled={submittingRest || isCompleted}
-            className={`w-full min-h-[48px] rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
-              isCompleted
-                ? 'bg-zinc-800 text-zinc-400 cursor-default'
-                : 'bg-cyan-500 text-zinc-950 hover:bg-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.3)] active:scale-[0.98]'
+            disabled
+            className="w-full min-h-[48px] rounded-xl bg-zinc-900 border border-white/10 text-zinc-500 font-bold text-sm flex items-center justify-center gap-2 cursor-not-allowed"
+          >
+            <Lock size={15} />
+            <span>Complete Day {prevDay} to unlock</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleCompleteSession}
+            disabled={submitting}
+            className={`w-full min-h-[50px] rounded-xl font-black text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-60 ${
+              isReplayMode
+                ? 'bg-gradient-to-r from-[#06B6D4] via-[#38BDF8] to-[#3B82F6] text-zinc-950 shadow-[0_0_22px_rgba(6,182,212,0.34)]'
+                : 'bg-gradient-to-r from-[#22C55E] via-[#39FF14] to-[#06B6D4] text-zinc-950 shadow-[0_0_24px_rgba(57,255,20,0.34)]'
             }`}
           >
-            {submittingRest ? (
+            {submitting ? (
               <>
                 <Loader2 size={16} className="animate-spin" />
-                <span>Logging Rest Day...</span>
+                <span>Saving Session...</span>
               </>
-            ) : isCompleted ? (
+            ) : isReplayMode ? (
               <>
-                <CheckCircle2 size={16} className="text-neon" />
-                <span>Rest Day Completed</span>
+                <Sparkles size={16} />
+                <span>Finish Practice Session (Day {dayInfo.day})</span>
+              </>
+            ) : isRest ? (
+              <>
+                <Coffee size={16} />
+                <span>
+                  {dayInfo.day < 182
+                    ? `Complete Rest Day ${dayInfo.day} & Unlock Day ${dayInfo.day + 1}`
+                    : `Complete Final Day ${dayInfo.day}`}
+                </span>
               </>
             ) : (
               <>
-                <Coffee size={16} />
-                <span>Rest day done</span>
+                <Sparkles size={16} />
+                <span>
+                  {dayInfo.day < 182
+                    ? `Complete Day ${dayInfo.day} & Unlock Day ${dayInfo.day + 1}`
+                    : `Complete Day 182 & Finish Program!`}
+                </span>
               </>
             )}
           </button>
-        ) : isTest ? (
-          <Link
-            to={`/phase-test/${dayInfo.phase}`}
-            className="w-full min-h-[48px] rounded-xl bg-amber-400 text-zinc-950 font-bold text-sm flex items-center justify-center gap-2 hover:bg-amber-300 shadow-[0_0_15px_rgba(251,191,36,0.3)] active:scale-[0.98] transition-all"
-          >
-            <Award size={16} />
-            <span>Take Phase {dayInfo.phase} Benchmark Test</span>
-          </Link>
-        ) : isLocked ? (
-          <button type="button" disabled className="w-full min-h-[48px] rounded-xl bg-zinc-800 text-zinc-500 font-bold text-sm flex items-center justify-center gap-2 cursor-not-allowed">
-            <Play size={16} /> <span>Day Locked</span>
-          </button>
-        ) : (
-          <Link to={`/day/${dayInfo.day}/active`} onClick={playStartCue} className="w-full min-h-[48px] rounded-xl bg-neon text-zinc-950 font-bold text-sm flex items-center justify-center gap-2 hover:bg-neon/90 active:scale-[0.98] transition-all shadow-[0_0_15px_rgba(57,255,20,0.3)]">
-            <Play size={16} fill="currentColor" /> <span>{isCompleted ? 'Replay Workout' : 'Start Workout'}</span>
-          </Link>
+        )}
+
+        {!isLocked && (
+          <p className="text-[11px] text-zinc-500 text-center">
+            {isReplayMode
+              ? `Replay mode keeps your active Day ${unlockedDay} progression untouched.`
+              : `Unlocks Day ${Math.min(182, dayInfo.day + 1)} immediately and updates your streak.`}
+          </p>
         )}
       </div>
+
+      {/* Floating Rest Timer */}
+      <HandstandRestTimer
+        open={restState.open}
+        triggerKey={restState.triggerKey}
+        initialSeconds={restState.seconds}
+        contextLabel={restState.label}
+        onClose={() => setRestState((prev) => ({ ...prev, open: false }))}
+      />
+
+      {/* Celebratory Unlock / Practice Complete Modal */}
+      <HandstandUnlockModal
+        open={Boolean(unlockModal)}
+        completedDay={unlockModal?.completedDay}
+        unlockedNextDay={unlockModal?.unlockedNextDay}
+        streak={unlockModal?.streak}
+        isReplay={Boolean(unlockModal?.isReplay)}
+        onGoToNextDay={() => {
+          const next = unlockModal?.unlockedNextDay;
+          setUnlockModal(null);
+          if (next) navigate(`/day/${next}`);
+        }}
+        onClose={() => {
+          setUnlockModal(null);
+          navigate('/');
+        }}
+      />
     </div>
   );
 }
