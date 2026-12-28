@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { Dumbbell, MapPin, Activity, User } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
-import { isStrengthAdminUser } from '../strength/strengthAuth';
+import { canAccessStrength } from '../strength/strengthAuth';
 
 const baseNavItems = [
   {
@@ -38,8 +38,8 @@ const strengthTabItem = {
 };
 
 export function BottomTabBar() {
-  const { user, profile, session } = useAuth();
-  const showStrengthTab = isStrengthAdminUser(user, profile, session);
+  const { user, session } = useAuth();
+  const showStrengthTab = canAccessStrength(user, session);
   const navItems = showStrengthTab ? [...baseNavItems, strengthTabItem] : baseNavItems;
 
   return (

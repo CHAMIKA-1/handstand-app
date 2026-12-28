@@ -1,19 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { CalendarCheck2, Dumbbell, Scale, Sparkles } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import { toLocalDateString } from '../progression/progression';
-import { isStrengthAdminUser } from './strengthAuth';
+import { canAccessStrength } from './strengthAuth';
 import { getDayTheme } from './dayThemes';
 import {
   addBodyWeightLog,
   computeRoutineStreak,
   createEmptyRoutineLog,
+  defaultRoutinePreferences,
   deleteBodyWeightLog,
   fetchBodyWeightLogs,
   fetchDailyRoutineHistory,
+  fetchRoutinePreferences,
   fetchStrengthCycleState,
   fetchStrengthWorkoutLogs,
+  saveRoutinePreferences,
+  saveTodayRoutineLog,
   syncPendingStrengthData,
   toggleRoutineItem,
   updateStrengthCycleState,
@@ -29,43 +33,61 @@ const SUB_TABS = [
 ];
 
 export function StrengthScreen() {
-  const { user, profile, session } = useAuth();
-  const isAllowed = isStrengthAdminUser(user, profile, session);
+  const { user, session } = useAuth();
+  const location = useLocation();
+  const isAllowed = canAccessStrength(user, session);
+  const userId = user?.id || session?.user?.id || '';
 
   const [activeTab, setActiveTab] = useState('strength');
   const [viewedCycleDay, setViewedCycleDay] = useState(1);
   const [cycleState, setCycleState] = useState(null);
   const [workoutLogs, setWorkoutLogs] = useState([]);
   const [todayRoutineLog, setTodayRoutineLog] = useState(() =>
-    createEmptyRoutineLog(user?.id || '')
+    createEmptyRoutineLog(userId)
   );
+  const [routinePrefs, setRoutinePrefs] = useState(() => defaultRoutinePreferences());
   const [routineStreak, setRoutineStreak] = useState(0);
   const [weightLogs, setWeightLogs] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // Immediately reset in-memory state when switching accounts on the same device
+  useEffect(() => {
+    setCycleState(null);
+    setWorkoutLogs([]);
+    setTodayRoutineLog(createEmptyRoutineLog(userId));
+    setRoutinePrefs(defaultRoutinePreferences());
+    setRoutineStreak(0);
+    setWeightLogs([]);
+    setViewedCycleDay(1);
+    setLoading(Boolean(userId && isAllowed));
+  }, [userId, isAllowed]);
+
   const loadAll = useCallback(async () => {
-    if (!user?.id || !isAllowed) {
+    if (!userId || !isAllowed) {
       setLoading(false);
       return;
     }
     try {
-      await syncPendingStrengthData(user.id);
-      const [cycle, wLogs, routineRes, weights] = await Promise.all([
-        fetchStrengthCycleState(user.id),
-        fetchStrengthWorkoutLogs(user.id),
-        fetchDailyRoutineHistory(user.id),
-        fetchBodyWeightLogs(user.id),
+      await syncPendingStrengthData(userId);
+      const [cycle, wLogs, routineRes, prefs, weights] = await Promise.all([
+        fetchStrengthCycleState(userId),
+        fetchStrengthWorkoutLogs(userId),
+        fetchDailyRoutineHistory(userId),
+        fetchRoutinePreferences(userId, user || session?.user),
+        fetchBodyWeightLogs(userId),
       ]);
 
       setCycleState(cycle);
+      setViewedCycleDay(cycle?.current_day || 1);
       setWorkoutLogs(wLogs);
       setTodayRoutineLog(routineRes.todayLog);
+      setRoutinePrefs(prefs);
       setRoutineStreak(computeRoutineStreak(routineRes.history));
       setWeightLogs(weights);
     } finally {
       setLoading(false);
     }
-  }, [user?.id, isAllowed]);
+  }, [userId, isAllowed, user, session?.user]);
 
   useEffect(() => {
     loadAll();
@@ -73,17 +95,17 @@ export function StrengthScreen() {
 
   // Automatically sync offline changes when browser reconnects
   useEffect(() => {
-    if (!user?.id || !isAllowed || typeof window === 'undefined') return undefined;
+    if (!userId || !isAllowed || typeof window === 'undefined') return undefined;
     const handleOnline = () => {
-      syncPendingStrengthData(user.id).then(() => loadAll());
+      syncPendingStrengthData(userId).then(() => loadAll());
     };
     window.addEventListener('online', handleOnline);
     return () => window.removeEventListener('online', handleOnline);
-  }, [user?.id, isAllowed, loadAll]);
+  }, [userId, isAllowed, loadAll]);
 
   // Reset daily routine checklist cleanly when a new local calendar date begins
   useEffect(() => {
-    if (!user?.id || !isAllowed || typeof window === 'undefined') return undefined;
+    if (!userId || !isAllowed || typeof window === 'undefined') return undefined;
     const id = window.setInterval(() => {
       const currentDate = toLocalDateString();
       if (todayRoutineLog?.log_date && todayRoutineLog.log_date !== currentDate) {
@@ -91,11 +113,11 @@ export function StrengthScreen() {
       }
     }, 60000);
     return () => window.clearInterval(id);
-  }, [user?.id, isAllowed, todayRoutineLog?.log_date, loadAll]);
+  }, [userId, isAllowed, todayRoutineLog?.log_date, loadAll]);
 
-  // Private Admin-only route guard: redirect regular users silently
+  // Redirect unauthenticated visitors to /login
   if (!isAllowed) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   const activeTheme = getDayTheme(viewedCycleDay || cycleState?.current_day || 1);
@@ -106,39 +128,55 @@ export function StrengthScreen() {
     if (result.routineLog) {
       setTodayRoutineLog(result.routineLog);
     }
-    const routineRes = await fetchDailyRoutineHistory(user.id);
+    const routineRes = await fetchDailyRoutineHistory(userId);
     setRoutineStreak(computeRoutineStreak(routineRes.history));
   };
 
   const handleSwitchCycleDay = async (dayNumber) => {
-    if (!user?.id) return;
-    const updated = await updateStrengthCycleState(user.id, { current_day: dayNumber });
+    if (!userId) return;
+    const updated = await updateStrengthCycleState(userId, { current_day: dayNumber });
     setCycleState(updated);
   };
 
   const handleToggleRoutine = async (itemId) => {
-    if (!user?.id) return;
-    const updated = await toggleRoutineItem(user.id, itemId);
+    if (!userId) return;
+    const updated = await toggleRoutineItem(userId, itemId, undefined, routinePrefs);
     setTodayRoutineLog(updated);
-    const routineRes = await fetchDailyRoutineHistory(user.id);
+    const routineRes = await fetchDailyRoutineHistory(userId);
+    setRoutineStreak(computeRoutineStreak(routineRes.history));
+  };
+
+  const handleSaveRoutinePrefs = async (nextPrefs) => {
+    if (!userId) return;
+    const savedPrefs = await saveRoutinePreferences(userId, nextPrefs);
+    setRoutinePrefs(savedPrefs);
+    // Recalculate today's completion percent against the newly customized routine
+    const updatedLog = await saveTodayRoutineLog(
+      userId,
+      todayRoutineLog?.completed_items || {},
+      new Date(),
+      savedPrefs
+    );
+    setTodayRoutineLog(updatedLog);
+    const routineRes = await fetchDailyRoutineHistory(userId);
     setRoutineStreak(computeRoutineStreak(routineRes.history));
   };
 
   const handleAddWeight = async (payload) => {
-    if (!user?.id) return;
-    const { logs } = await addBodyWeightLog(user.id, payload);
+    if (!userId) return;
+    const { logs } = await addBodyWeightLog(userId, payload);
     setWeightLogs(logs);
   };
 
   const handleDeleteWeight = async (logId) => {
-    if (!user?.id) return;
-    const updated = await deleteBodyWeightLog(user.id, logId);
+    if (!userId) return;
+    const updated = await deleteBodyWeightLog(userId, logId);
     setWeightLogs(updated);
   };
 
   return (
     <div className="space-y-4">
-      {/* Private Pro Aesthetic Top Header */}
+      {/* Top Header */}
       <div className="flex items-center justify-between gap-2 px-0.5">
         <div>
           <div
@@ -146,7 +184,7 @@ export function StrengthScreen() {
             style={{ color: activeTheme.primaryHex }}
           >
             <Sparkles size={11} />
-            <span>Private Pro Module</span>
+            <span>4-Day Cycle &amp; Daily Habits</span>
           </div>
           <h1 className="text-lg font-black tracking-tight text-zinc-50 leading-tight">
             Strength &amp; Daily Routine
@@ -201,7 +239,7 @@ export function StrengthScreen() {
         </div>
       ) : activeTab === 'strength' ? (
         <StrengthWorkoutTab
-          userId={user?.id}
+          userId={userId}
           cycleState={cycleState}
           onWorkoutCompleted={handleWorkoutCompleted}
           onSwitchCycleDay={handleSwitchCycleDay}
@@ -211,7 +249,9 @@ export function StrengthScreen() {
         <DailyRoutineTab
           todayLog={todayRoutineLog}
           streak={routineStreak}
+          routinePrefs={routinePrefs}
           onToggleItem={handleToggleRoutine}
+          onSaveRoutinePrefs={handleSaveRoutinePrefs}
           onJumpToStrength={() => setActiveTab('strength')}
         />
       ) : (

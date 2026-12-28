@@ -11,8 +11,8 @@ import { AdminUsersTable } from './AdminUsersTable';
 import { AdminUserDrawer } from './AdminUserDrawer';
 
 export function AdminDashboardScreen() {
-  const { user, profile, isLocalMode } = useAuth();
-  const allowed = isAdminUser(user, profile);
+  const { user, profile, session, isLocalMode } = useAuth();
+  const allowed = isAdminUser(user, profile, session);
 
   const [data, setData] = useState({ kpis: null, athletes: [] });
   const [loading, setLoading] = useState(true);

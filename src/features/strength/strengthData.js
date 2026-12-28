@@ -540,3 +540,54 @@ export function getRoutineScheduleForDate(date = new Date()) {
     items: weekend ? WEEKEND_ROUTINE_ITEMS : WEEKDAY_ROUTINE_ITEMS,
   };
 }
+
+/**
+ * Formats 24h "HH:MM" into "hh:mm AM/PM" and minutes since midnight.
+ */
+export function parseTime24(time24 = '09:00') {
+  const [hRaw, mRaw] = String(time24 || '09:00').split(':').map(Number);
+  const hours = Number.isFinite(hRaw) ? Math.max(0, Math.min(23, hRaw)) : 9;
+  const minutes = Number.isFinite(mRaw) ? Math.max(0, Math.min(59, mRaw)) : 0;
+  const period = hours >= 12 ? 'PM' : 'AM';
+  const h12 = hours % 12 === 0 ? 12 : hours % 12;
+  const timeLabel = `${String(h12).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${period}`;
+  const startMin = hours * 60 + minutes;
+  const endMin = Math.min(24 * 60, startMin + 30);
+  return { timeLabel, startMin, endMin };
+}
+
+/**
+ * Applies per-user routine customizations (hidden default items + custom habits)
+ * on top of the starter Weekday/Weekend schedule without mutating defaults.
+ */
+export function getCustomizedRoutineForDate(date = new Date(), prefs = null) {
+  const base = getRoutineScheduleForDate(date);
+  const hiddenSet = new Set(Array.isArray(prefs?.hiddenIds) ? prefs.hiddenIds : []);
+  const customList = Array.isArray(prefs?.customItems) ? prefs.customItems : [];
+
+  const visibleDefaults = base.items.filter((item) => !hiddenSet.has(item.id));
+  const normalizedCustom = customList.map((c) => {
+    const parsed = parseTime24(c.time24);
+    return {
+      id: c.id,
+      time24: c.time24 || '09:00',
+      timeLabel: c.timeLabel || parsed.timeLabel,
+      startMin: Number.isFinite(c.startMin) ? c.startMin : parsed.startMin,
+      endMin: Number.isFinite(c.endMin) ? c.endMin : parsed.endMin,
+      title: c.title || 'Custom Habit',
+      subtitle: c.subtitle || 'Personal daily habit',
+      category: c.category || 'habit',
+      isCustom: true,
+    };
+  });
+
+  const merged = [...visibleDefaults, ...normalizedCustom].sort(
+    (a, b) => a.startMin - b.startMin
+  );
+
+  return {
+    isWeekend: base.isWeekend,
+    defaultItems: base.items,
+    items: merged,
+  };
+}

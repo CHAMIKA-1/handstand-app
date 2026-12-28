@@ -5,7 +5,7 @@ import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { BrandLogo } from '../navigation/BrandLogo';
 import { IOSInstallModal } from '../navigation/PWAInstallBanner';
 import { isAdminUser } from '../admin/adminAuth';
-import { isStrengthAdminUser } from '../strength/strengthAuth';
+import { canAccessStrength } from '../strength/strengthAuth';
 import {
   Download,
   CheckCircle,
@@ -40,11 +40,11 @@ export function ProfileScreen() {
   const currentPhase = progression?.current_phase || 1;
   const currentDay = progression?.current_unlocked_day || 1;
   const isAdmin = isAdminUser(user, profile, session);
-  const canOpenStrength = isStrengthAdminUser(user, profile, session);
+  const canOpenStrength = canAccessStrength(user, session);
 
   return (
     <div className="space-y-4">
-      {/* Private Admin Backup Shortcut to Strength & Daily Routine */}
+      {/* Quick Shortcut to Strength & Daily Routine for all logged-in users */}
       {canOpenStrength && (
         <Link
           to="/strength"
@@ -57,13 +57,13 @@ export function ProfileScreen() {
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-[#F59E0B]">
                 <Sparkles size={10} />
-                <span>Private Admin Module</span>
+                <span>4-Day Cycle &amp; Habits</span>
               </div>
               <h3 className="text-sm font-extrabold text-zinc-50 truncate">
                 Open Strength &amp; Routine →
               </h3>
               <p className="text-[11px] text-zinc-300/85 truncate">
-                4-Day Cycle • Live Diet Timeline • Bulk Weight
+                Strength Workouts • Daily Timeline • Bulk Progress
               </p>
             </div>
           </div>

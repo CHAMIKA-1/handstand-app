@@ -1,21 +1,22 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
 import { AppSplash } from '../navigation/AppSplash';
-import { isStrengthAdminUser } from './strengthAuth';
+import { canAccessStrength } from './strengthAuth';
 
 /**
- * Private route guard ensuring non-admin users never mount or view the Strength module.
- * Waits for auth hydration on direct /strength refresh before redirecting.
+ * Route guard for /strength.
+ * Allows ANY authenticated user; redirects unauthenticated visitors to /login.
  */
 export function StrengthRouteGuard({ children }) {
-  const { user, profile, session, loading } = useAuth();
+  const { user, session, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) {
-    return <AppSplash message="Verifying private module access..." />;
+    return <AppSplash message="Loading Strength & Routine..." />;
   }
 
-  if (!isStrengthAdminUser(user, profile, session)) {
-    return <Navigate to="/" replace />;
+  if (!canAccessStrength(user, session)) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   return children;

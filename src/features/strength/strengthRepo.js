@@ -1,17 +1,33 @@
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
 import { isLocalModeEnabled } from '../../lib/localStore';
-import { isNetworkError } from '../../lib/localAuth';
 import { toLocalDateString, calendarDaysBetween } from '../progression/progression';
-import { getNextCycleDay, getRoutineScheduleForDate } from './strengthData';
+import {
+  getNextCycleDay,
+  getCustomizedRoutineForDate,
+  getRoutineScheduleForDate,
+} from './strengthData';
 
-const STORAGE_KEYS = {
+/**
+ * Legacy v1 global keys (read-only migration fallback per userId).
+ * All active writes use strictly userId-scoped v2 keys so switching accounts
+ * on the same device never mixes two users' data.
+ */
+const LEGACY_KEYS = {
   cycleState: 'strength_cycle_state_v1',
   workoutLogs: 'strength_workout_logs_v1',
   routineLogs: 'strength_daily_routine_logs_v1',
   weightLogs: 'strength_body_weight_logs_v1',
-  workoutDraft: 'strength_workout_draft_v1',
-  pendingSync: 'strength_pending_sync_v1',
 };
+
+function userKey(namespace, userId) {
+  const safeId = String(userId || 'anonymous').trim();
+  return `strength_${namespace}_v2_${safeId}`;
+}
+
+function draftKey(userId, cycleDay) {
+  const safeId = String(userId || 'anonymous').trim();
+  return `strength_workout_draft_v2_${safeId}_day_${cycleDay}`;
+}
 
 const memFallback = new Map();
 
@@ -43,6 +59,14 @@ function writeJson(key, value) {
   }
 }
 
+function removeKey(key) {
+  try {
+    getStorage().removeItem(key);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 function makeUuid() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -62,21 +86,21 @@ function canUseSupabase(userId) {
 }
 
 function queuePendingSync(userId, item) {
-  const map = readJson(STORAGE_KEYS.pendingSync, {});
-  const list = Array.isArray(map[userId]) ? map[userId] : [];
-  list.push({ ...item, queuedAt: new Date().toISOString() });
-  map[userId] = list.slice(-50);
-  writeJson(STORAGE_KEYS.pendingSync, map);
+  if (!userId) return;
+  const key = userKey('pending_sync', userId);
+  const list = readJson(key, []);
+  const next = Array.isArray(list) ? [...list, { ...item, queuedAt: new Date().toISOString() }] : [];
+  writeJson(key, next.slice(-50));
 }
 
 /**
- * Attempt to flush any queued offline writes to Supabase when online.
+ * Attempt to flush any queued offline writes for this specific user to Supabase.
  */
 export async function syncPendingStrengthData(userId) {
   if (!canUseSupabase(userId)) return { synced: 0 };
-  const map = readJson(STORAGE_KEYS.pendingSync, {});
-  const queue = Array.isArray(map[userId]) ? map[userId] : [];
-  if (queue.length === 0) return { synced: 0 };
+  const key = userKey('pending_sync', userId);
+  const queue = readJson(key, []);
+  if (!Array.isArray(queue) || queue.length === 0) return { synced: 0 };
 
   const remaining = [];
   let synced = 0;
@@ -86,25 +110,25 @@ export async function syncPendingStrengthData(userId) {
       if (job.type === 'cycle_state') {
         const { error } = await supabase
           .from('strength_cycle_state')
-          .upsert(job.payload, { onConflict: 'user_id' });
+          .upsert({ ...job.payload, user_id: userId }, { onConflict: 'user_id' });
         if (error) throw error;
         synced += 1;
       } else if (job.type === 'workout_log') {
         const { error } = await supabase
           .from('strength_workout_logs')
-          .upsert(job.payload, { onConflict: 'id' });
+          .upsert({ ...job.payload, user_id: userId }, { onConflict: 'id' });
         if (error) throw error;
         synced += 1;
       } else if (job.type === 'routine_log') {
         const { error } = await supabase
           .from('daily_routine_logs')
-          .upsert(job.payload, { onConflict: 'user_id,log_date' });
+          .upsert({ ...job.payload, user_id: userId }, { onConflict: 'user_id,log_date' });
         if (error) throw error;
         synced += 1;
       } else if (job.type === 'weight_log_upsert') {
         const { error } = await supabase
           .from('body_weight_logs')
-          .upsert(job.payload, { onConflict: 'id' });
+          .upsert({ ...job.payload, user_id: userId }, { onConflict: 'id' });
         if (error) throw error;
         synced += 1;
       } else if (job.type === 'weight_log_delete') {
@@ -115,24 +139,24 @@ export async function syncPendingStrengthData(userId) {
           .eq('user_id', userId);
         if (error) throw error;
         synced += 1;
+      } else if (job.type === 'routine_prefs') {
+        const { error } = await supabase.auth.updateUser({
+          data: { strength_routine_prefs: job.payload },
+        });
+        if (error) throw error;
+        synced += 1;
       }
-    } catch (err) {
-      if (isNetworkError(err)) {
-        remaining.push(job);
-      } else {
-        // Keep job if table not migrated yet so once SQL is run it can sync
-        remaining.push(job);
-      }
+    } catch {
+      remaining.push(job);
     }
   }
 
-  map[userId] = remaining;
-  writeJson(STORAGE_KEYS.pendingSync, map);
+  writeJson(key, remaining);
   return { synced, remaining: remaining.length };
 }
 
 /* ============================================================================
- * 1. STRENGTH CYCLE STATE
+ * 1. STRENGTH CYCLE STATE (Per-User Scoped)
  * ========================================================================== */
 
 function defaultCycleState(userId) {
@@ -146,14 +170,22 @@ function defaultCycleState(userId) {
 }
 
 export function getLocalCycleState(userId) {
-  const all = readJson(STORAGE_KEYS.cycleState, {});
-  return all[userId] || defaultCycleState(userId);
+  if (!userId) return defaultCycleState('');
+  const scoped = readJson(userKey('cycle_state', userId), null);
+  if (scoped) return scoped;
+
+  // Seamless one-time fallback from legacy v1 map for this specific userId only
+  const legacyMap = readJson(LEGACY_KEYS.cycleState, {});
+  if (legacyMap && legacyMap[userId]) {
+    writeJson(userKey('cycle_state', userId), legacyMap[userId]);
+    return legacyMap[userId];
+  }
+  return defaultCycleState(userId);
 }
 
 function saveLocalCycleState(userId, state) {
-  const all = readJson(STORAGE_KEYS.cycleState, {});
-  all[userId] = state;
-  writeJson(STORAGE_KEYS.cycleState, all);
+  if (!userId) return;
+  writeJson(userKey('cycle_state', userId), { ...state, user_id: userId });
 }
 
 export async function fetchStrengthCycleState(userId) {
@@ -171,7 +203,6 @@ export async function fetchStrengthCycleState(userId) {
 
     if (error) throw error;
     if (data) {
-      // Keep whichever record is newer
       const remoteTime = new Date(data.updated_at || 0).getTime();
       const localTime = new Date(local.updated_at || 0).getTime();
       if (remoteTime >= localTime || local.total_completed_sessions === 0) {
@@ -186,6 +217,7 @@ export async function fetchStrengthCycleState(userId) {
 }
 
 export async function updateStrengthCycleState(userId, patch) {
+  if (!userId) return defaultCycleState('');
   const prev = getLocalCycleState(userId);
   const next = {
     ...prev,
@@ -219,18 +251,25 @@ export async function updateStrengthCycleState(userId, patch) {
 }
 
 /* ============================================================================
- * 2. STRENGTH WORKOUT LOGS & IN-PROGRESS DRAFTS
+ * 2. STRENGTH WORKOUT LOGS & IN-PROGRESS DRAFTS (Per-User Scoped)
  * ========================================================================== */
 
 export function getLocalWorkoutLogs(userId) {
-  const all = readJson(STORAGE_KEYS.workoutLogs, {});
-  return Array.isArray(all[userId]) ? all[userId] : [];
+  if (!userId) return [];
+  const scoped = readJson(userKey('workout_logs', userId), null);
+  if (Array.isArray(scoped)) return scoped;
+
+  const legacyMap = readJson(LEGACY_KEYS.workoutLogs, {});
+  if (legacyMap && Array.isArray(legacyMap[userId])) {
+    writeJson(userKey('workout_logs', userId), legacyMap[userId]);
+    return legacyMap[userId];
+  }
+  return [];
 }
 
 function saveLocalWorkoutLogs(userId, logs) {
-  const all = readJson(STORAGE_KEYS.workoutLogs, {});
-  all[userId] = logs;
-  writeJson(STORAGE_KEYS.workoutLogs, all);
+  if (!userId) return;
+  writeJson(userKey('workout_logs', userId), logs);
 }
 
 export async function fetchStrengthWorkoutLogs(userId, limit = 60) {
@@ -249,7 +288,6 @@ export async function fetchStrengthWorkoutLogs(userId, limit = 60) {
 
     if (error) throw error;
     if (Array.isArray(data)) {
-      // Merge remote with any unsynced local entries by id
       const byId = new Map();
       for (const item of local) byId.set(item.id, item);
       for (const item of data) byId.set(item.id, item);
@@ -269,6 +307,7 @@ export async function completeStrengthWorkout(
   userId,
   { cycleDay, dayTitle, exercisesJson, durationMinutes = 45, advanceCycle = true }
 ) {
+  if (!userId) throw new Error('User must be signed in to save a workout.');
   const nowIso = new Date().toISOString();
   const workoutDate = toLocalDateString(nowIso);
   const logEntry = {
@@ -282,12 +321,10 @@ export async function completeStrengthWorkout(
     completed_at: nowIso,
   };
 
-  // Save log locally first
   const existingLogs = getLocalWorkoutLogs(userId);
   const nextLogs = [logEntry, ...existingLogs];
   saveLocalWorkoutLogs(userId, nextLogs);
 
-  // Sync workout log to Supabase
   if (canUseSupabase(userId)) {
     try {
       const { error } = await supabase.from('strength_workout_logs').insert(logEntry);
@@ -299,7 +336,6 @@ export async function completeStrengthWorkout(
     queuePendingSync(userId, { type: 'workout_log', payload: logEntry });
   }
 
-  // Advance completion-based cycle state
   const prevState = getLocalCycleState(userId);
   const nextDay = advanceCycle ? getNextCycleDay(cycleDay) : prevState.current_day;
   const nextCycleState = await updateStrengthCycleState(userId, {
@@ -309,9 +345,9 @@ export async function completeStrengthWorkout(
   });
 
   // Auto-check today's 5:00 PM – 6:30 PM Main Strength Workout item in Daily Routine
-  const routineLog = await toggleRoutineItem(userId, 'main-strength-workout', true);
+  const prefs = getLocalRoutinePreferences(userId);
+  const routineLog = await toggleRoutineItem(userId, 'main-strength-workout', true, prefs);
 
-  // Clear in-progress draft for this day
   clearWorkoutDraft(userId, cycleDay);
 
   return {
@@ -323,47 +359,117 @@ export async function completeStrengthWorkout(
 
 export function getWorkoutDraft(userId, cycleDay) {
   if (!userId) return null;
-  const all = readJson(STORAGE_KEYS.workoutDraft, {});
-  const key = `${userId}::day_${cycleDay}`;
-  const draft = all[key];
+  const draft = readJson(draftKey(userId, cycleDay), null);
   if (!draft) return null;
-  // Keep drafts for today only so a fresh day starts clean
   if (draft.date !== toLocalDateString()) return null;
   return draft.setsByExercise || null;
 }
 
 export function saveWorkoutDraft(userId, cycleDay, setsByExercise) {
   if (!userId) return;
-  const all = readJson(STORAGE_KEYS.workoutDraft, {});
-  const key = `${userId}::day_${cycleDay}`;
-  all[key] = {
+  writeJson(draftKey(userId, cycleDay), {
     date: toLocalDateString(),
     setsByExercise,
     updatedAt: new Date().toISOString(),
-  };
-  writeJson(STORAGE_KEYS.workoutDraft, all);
+  });
 }
 
 export function clearWorkoutDraft(userId, cycleDay) {
   if (!userId) return;
-  const all = readJson(STORAGE_KEYS.workoutDraft, {});
-  delete all[`${userId}::day_${cycleDay}`];
-  writeJson(STORAGE_KEYS.workoutDraft, all);
+  removeKey(draftKey(userId, cycleDay));
 }
 
 /* ============================================================================
- * 3. DAILY ROUTINE & DIET LOGS
+ * 3. PER-USER ROUTINE CUSTOMIZATION PREFERENCES (Hide Defaults + Custom Habits)
+ * ========================================================================== */
+
+export function defaultRoutinePreferences() {
+  return {
+    hiddenIds: [],
+    customItems: [],
+    updatedAt: null,
+  };
+}
+
+export function getLocalRoutinePreferences(userId) {
+  if (!userId) return defaultRoutinePreferences();
+  const saved = readJson(userKey('routine_prefs', userId), null);
+  if (!saved || typeof saved !== 'object') return defaultRoutinePreferences();
+  return {
+    hiddenIds: Array.isArray(saved.hiddenIds) ? saved.hiddenIds : [],
+    customItems: Array.isArray(saved.customItems) ? saved.customItems : [],
+    updatedAt: saved.updatedAt || null,
+  };
+}
+
+export async function fetchRoutinePreferences(userId, authUser = null) {
+  if (!userId) return defaultRoutinePreferences();
+  const local = getLocalRoutinePreferences(userId);
+
+  const remoteMeta = authUser?.user_metadata?.strength_routine_prefs;
+  if (remoteMeta && typeof remoteMeta === 'object') {
+    const remoteTs = new Date(remoteMeta.updatedAt || 0).getTime();
+    const localTs = new Date(local.updatedAt || 0).getTime();
+    if (remoteTs >= localTs || !local.updatedAt) {
+      const normalized = {
+        hiddenIds: Array.isArray(remoteMeta.hiddenIds) ? remoteMeta.hiddenIds : [],
+        customItems: Array.isArray(remoteMeta.customItems) ? remoteMeta.customItems : [],
+        updatedAt: remoteMeta.updatedAt || new Date().toISOString(),
+      };
+      writeJson(userKey('routine_prefs', userId), normalized);
+      return normalized;
+    }
+  }
+
+  return local;
+}
+
+export async function saveRoutinePreferences(userId, nextPrefs) {
+  if (!userId) return defaultRoutinePreferences();
+  const normalized = {
+    hiddenIds: Array.isArray(nextPrefs?.hiddenIds) ? nextPrefs.hiddenIds : [],
+    customItems: Array.isArray(nextPrefs?.customItems) ? nextPrefs.customItems : [],
+    updatedAt: new Date().toISOString(),
+  };
+
+  writeJson(userKey('routine_prefs', userId), normalized);
+
+  if (canUseSupabase(userId)) {
+    try {
+      const { error } = await supabase.auth.updateUser({
+        data: { strength_routine_prefs: normalized },
+      });
+      if (error) throw error;
+    } catch {
+      queuePendingSync(userId, { type: 'routine_prefs', payload: normalized });
+    }
+  } else {
+    queuePendingSync(userId, { type: 'routine_prefs', payload: normalized });
+  }
+
+  return normalized;
+}
+
+/* ============================================================================
+ * 4. DAILY ROUTINE & DIET LOGS (Per-User Scoped)
  * ========================================================================== */
 
 function getLocalRoutineLogsMap(userId) {
-  const all = readJson(STORAGE_KEYS.routineLogs, {});
-  return all[userId] || {};
+  if (!userId) return {};
+  const scoped = readJson(userKey('daily_routine_logs', userId), null);
+  if (scoped && typeof scoped === 'object') return scoped;
+
+  const legacyMap = readJson(LEGACY_KEYS.routineLogs, {});
+  if (legacyMap && legacyMap[userId] && typeof legacyMap[userId] === 'object') {
+    writeJson(userKey('daily_routine_logs', userId), legacyMap[userId]);
+    return legacyMap[userId];
+  }
+  return {};
 }
 
 function saveLocalRoutineLogsMap(userId, dateMap) {
-  const all = readJson(STORAGE_KEYS.routineLogs, {});
-  all[userId] = dateMap;
-  writeJson(STORAGE_KEYS.routineLogs, all);
+  if (!userId) return;
+  writeJson(userKey('daily_routine_logs', userId), dateMap);
 }
 
 export function createEmptyRoutineLog(userId, dateObj = new Date()) {
@@ -408,7 +514,7 @@ export async function fetchDailyRoutineHistory(userId, limit = 45) {
         saveLocalRoutineLogsMap(userId, merged);
       }
     } catch {
-      // Fallback gracefully to local storage
+      // Fallback gracefully to per-user local storage
     }
   }
 
@@ -420,10 +526,17 @@ export async function fetchDailyRoutineHistory(userId, limit = 45) {
   return { todayLog, history };
 }
 
-export async function saveTodayRoutineLog(userId, completedItems, dateObj = new Date()) {
+export async function saveTodayRoutineLog(
+  userId,
+  completedItems,
+  dateObj = new Date(),
+  prefs = null
+) {
+  if (!userId) return createEmptyRoutineLog('', dateObj);
   const logDate = toLocalDateString(dateObj);
-  const { isWeekend, items } = getRoutineScheduleForDate(dateObj);
-  const totalCount = items.length || 1;
+  const activePrefs = prefs || getLocalRoutinePreferences(userId);
+  const { isWeekend, items } = getCustomizedRoutineForDate(dateObj, activePrefs);
+  const totalCount = Math.max(1, items.length);
   const doneCount = items.filter((item) => Boolean(completedItems[item.id])).length;
   const completionPercent = Math.round((doneCount / totalCount) * 100);
 
@@ -466,19 +579,22 @@ export async function saveTodayRoutineLog(userId, completedItems, dateObj = new 
   }
 }
 
-export async function toggleRoutineItem(userId, itemId, forceValue = undefined) {
+export async function toggleRoutineItem(
+  userId,
+  itemId,
+  forceValue = undefined,
+  prefs = null
+) {
+  if (!userId) return createEmptyRoutineLog('');
   const todayDate = toLocalDateString();
   const localMap = getLocalRoutineLogsMap(userId);
   const existing = localMap[todayDate] || createEmptyRoutineLog(userId, new Date());
   const currentMap = { ...(existing.completed_items || {}) };
   const nextVal = forceValue !== undefined ? Boolean(forceValue) : !currentMap[itemId];
   currentMap[itemId] = nextVal;
-  return saveTodayRoutineLog(userId, currentMap, new Date());
+  return saveTodayRoutineLog(userId, currentMap, new Date(), prefs);
 }
 
-/**
- * Computes consecutive days where user hit >= 60% routine completion (or completed today).
- */
 export function computeRoutineStreak(history = []) {
   if (!Array.isArray(history) || history.length === 0) return 0;
   const qualifyingDates = history
@@ -505,18 +621,25 @@ export function computeRoutineStreak(history = []) {
 }
 
 /* ============================================================================
- * 4. BODY WEIGHT (BULK) LOGS
+ * 5. BODY WEIGHT (BULK) LOGS (Per-User Scoped)
  * ========================================================================== */
 
 export function getLocalBodyWeightLogs(userId) {
-  const all = readJson(STORAGE_KEYS.weightLogs, {});
-  return Array.isArray(all[userId]) ? all[userId] : [];
+  if (!userId) return [];
+  const scoped = readJson(userKey('body_weight_logs', userId), null);
+  if (Array.isArray(scoped)) return scoped;
+
+  const legacyMap = readJson(LEGACY_KEYS.weightLogs, {});
+  if (legacyMap && Array.isArray(legacyMap[userId])) {
+    writeJson(userKey('body_weight_logs', userId), legacyMap[userId]);
+    return legacyMap[userId];
+  }
+  return [];
 }
 
 function saveLocalBodyWeightLogs(userId, rows) {
-  const all = readJson(STORAGE_KEYS.weightLogs, {});
-  all[userId] = rows;
-  writeJson(STORAGE_KEYS.weightLogs, all);
+  if (!userId) return;
+  writeJson(userKey('body_weight_logs', userId), rows);
 }
 
 function sortWeightLogsAsc(rows) {
@@ -553,6 +676,7 @@ export async function fetchBodyWeightLogs(userId) {
 }
 
 export async function addBodyWeightLog(userId, { weightKg, logDate, note = '' }) {
+  if (!userId) throw new Error('User must be signed in to log body weight.');
   const numericWeight = Number(Number(weightKg).toFixed(2));
   if (!Number.isFinite(numericWeight) || numericWeight <= 0 || numericWeight >= 500) {
     throw new Error('Please enter a valid body weight in kg.');
@@ -597,6 +721,7 @@ export async function addBodyWeightLog(userId, { weightKg, logDate, note = '' })
 }
 
 export async function deleteBodyWeightLog(userId, logId) {
+  if (!userId) return [];
   const nextLocal = getLocalBodyWeightLogs(userId).filter((r) => r.id !== logId);
   saveLocalBodyWeightLogs(userId, nextLocal);
 
@@ -620,7 +745,7 @@ export async function deleteBodyWeightLog(userId, logId) {
 }
 
 /* ============================================================================
- * 5. STRENGTH PERSONAL BESTS EXTRACTOR
+ * 6. STRENGTH PERSONAL BESTS EXTRACTOR
  * ========================================================================== */
 
 export function computeStrengthPersonalBests(workoutLogs = []) {
