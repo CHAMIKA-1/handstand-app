@@ -13,6 +13,8 @@ import {
 import { computeHoldStats, isNewPersonalBest } from './freestandingEngine';
 import { FreestandingStopwatchCard } from './FreestandingStopwatchCard';
 import { FreestandingProgressChart } from './FreestandingProgressChart';
+import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
+import { triggerCelebrateHaptic } from '../../lib/haptics';
 
 const PREP_SECONDS = 5;
 
@@ -34,14 +36,27 @@ export function FreestandingHoldView() {
 
   useEffect(() => {
     let mounted = true;
-    if (!user?.id) return undefined;
-    getFreestandingHolds(user.id)
-      .then((rows) => {
-        if (mounted) setHolds(Array.isArray(rows) ? rows : []);
-      })
-      .catch(() => {});
+    const loadHolds = () => {
+      if (!user?.id) {
+        setHolds([]);
+        return;
+      }
+      getFreestandingHolds(user.id)
+        .then((rows) => {
+          if (mounted) setHolds(Array.isArray(rows) ? rows : []);
+        })
+        .catch(() => {});
+    };
+
+    loadHolds();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('handstand-progression-updated', loadHolds);
+    }
     return () => {
       mounted = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('handstand-progression-updated', loadHolds);
+      }
     };
   }, [user?.id]);
 
@@ -96,7 +111,10 @@ export function FreestandingHoldView() {
     const pbBeat = isNewPersonalBest(candidateSec, holds);
     setCapturedMs(finalMs);
     setIsNewPb(pbBeat);
-    if (pbBeat && soundOn) playCompletionTone();
+    if (pbBeat) {
+      if (soundOn) playCompletionTone();
+      triggerCelebrateHaptic();
+    }
     setMode('review');
   }, [holds, soundOn]);
 
@@ -147,6 +165,20 @@ export function FreestandingHoldView() {
         onDiscard={() => setMode('idle')}
         onSaveHold={handleSaveHold}
       />
+
+      {stats.allTimePbSec > 0 && (
+        <ShareWorkoutButton
+          eyebrow="FREESTANDING HANDSTAND PR"
+          title={`${stats.allTimePbSec.toFixed(1)}s Personal Best`}
+          subtitle="Freestanding Balance Hold"
+          statLabel="ALL-TIME RECORD"
+          statValue={`${stats.allTimePbSec.toFixed(1)}s`}
+          secondaryStat={`${stats.totalLogged} holds logged • Avg ${stats.recentAvgSec.toFixed(1)}s`}
+          accentPrimary="#06B6D4"
+          accentSecondary="#39FF14"
+          label={`Share ${stats.allTimePbSec.toFixed(1)}s PR Story Card`}
+        />
+      )}
 
       <FreestandingProgressChart holds={holds} />
     </div>

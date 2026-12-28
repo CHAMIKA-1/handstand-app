@@ -61,9 +61,14 @@ export function BottomTabBar() {
                   isActive
                     ? isAmber
                       ? 'text-[#F59E0B] font-bold'
-                      : 'text-neon font-semibold'
+                      : 'font-semibold'
                     : 'text-zinc-400 hover:text-zinc-100 focus:text-zinc-100'
                 }`
+              }
+              style={({ isActive }) =>
+                isActive && !isAmber
+                  ? { color: 'var(--accent-primary, #39FF14)' }
+                  : undefined
               }
             >
               {({ isActive }) => (
@@ -75,26 +80,42 @@ export function BottomTabBar() {
                         className={`absolute top-0.5 w-9 h-1 rounded-full ${
                           isAmber
                             ? 'bg-gradient-to-r from-[#F97316] via-[#F59E0B] to-[#EC4899] shadow-[0_0_14px_#F59E0B]'
-                            : 'bg-gradient-to-r from-[#06B6D4] via-[#39FF14] to-[#10B981] shadow-[0_0_14px_#39FF14]'
+                            : ''
                         }`}
+                        style={
+                          !isAmber
+                            ? {
+                                background:
+                                  'linear-gradient(90deg, var(--accent-secondary, #06B6D4), var(--accent-primary, #39FF14))',
+                                boxShadow: '0 0 14px var(--accent-primary, #39FF14)',
+                              }
+                            : undefined
+                        }
                       />
                       <span
                         className={`pointer-events-none absolute inset-x-2 inset-y-1 rounded-xl opacity-15 ${
-                          isAmber
-                            ? 'bg-gradient-to-b from-[#F59E0B] to-transparent'
-                            : 'bg-gradient-to-b from-[#39FF14] to-transparent'
+                          isAmber ? 'bg-gradient-to-b from-[#F59E0B] to-transparent' : ''
                         }`}
+                        style={
+                          !isAmber
+                            ? {
+                                background:
+                                  'linear-gradient(180deg, var(--accent-primary, #39FF14), transparent)',
+                              }
+                            : undefined
+                        }
                       />
                     </>
                   )}
                   <Icon
                     size={showStrengthTab ? 20 : 22}
+                    strokeWidth={isActive ? 2.15 : 1.75}
                     className={`relative transition-transform duration-200 ${
                       isActive
                         ? isAmber
-                          ? 'scale-110 stroke-[2.3] drop-shadow-[0_0_8px_rgba(245,158,11,0.7)]'
-                          : 'scale-110 stroke-[2.3] drop-shadow-[0_0_8px_rgba(57,255,20,0.65)]'
-                        : 'group-hover:scale-105 stroke-[1.75]'
+                          ? 'scale-110 drop-shadow-[0_0_8px_rgba(245,158,11,0.7)]'
+                          : 'scale-110'
+                        : 'group-hover:scale-105'
                     }`}
                   />
                   <span

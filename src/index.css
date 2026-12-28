@@ -4,6 +4,12 @@
 
 :root {
   color-scheme: dark;
+  --accent-primary: #39FF14;
+  --accent-secondary: #06B6D4;
+  --accent-solid: #22C55E;
+  --accent-glow: rgba(57, 255, 20, 0.30);
+  --accent-soft: rgba(57, 255, 20, 0.14);
+  --accent-border: rgba(57, 255, 20, 0.45);
 }
 
 body {
@@ -208,4 +214,25 @@ body {
 
 .timer-flash-amber {
   animation: timerAlertFlashAmber 0.92s ease-out forwards;
+}
+
+/* Dark Shimmer Skeleton Loader */
+@keyframes shimmerSlide {
+  0% {
+    background-position: -220% 0;
+  }
+  100% {
+    background-position: 220% 0;
+  }
+}
+
+.shimmer-bar {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 20%,
+    rgba(255, 255, 255, 0.11) 50%,
+    rgba(255, 255, 255, 0.04) 80%
+  );
+  background-size: 220% 100%;
+  animation: shimmerSlide 1.4s ease-in-out infinite;
 }

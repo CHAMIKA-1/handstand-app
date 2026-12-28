@@ -3,6 +3,9 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { registerSW } from 'virtual:pwa-register';
 import { AuthProvider } from './features/auth/AuthContext';
+import { UserAppProfileProvider } from './features/profile/UserAppProfileContext';
+import { ToastProvider } from './components/common/ToastContext';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import App from './App';
 import './index.css';
 
@@ -31,10 +34,16 @@ if (import.meta.env.PROD) {
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <AuthProvider>
+          <UserAppProfileProvider>
+            <ToastProvider>
+              <App />
+            </ToastProvider>
+          </UserAppProfileProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
   </React.StrictMode>
 );

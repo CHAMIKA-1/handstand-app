@@ -20,6 +20,7 @@ import {
   playRestChime,
   playCompletionTone,
 } from './audioCues';
+import { triggerCelebrateHaptic } from '../../lib/haptics';
 
 function formatSec(totalSeconds) {
   const safe = Math.max(0, Math.floor(totalSeconds));
@@ -56,6 +57,7 @@ export function HandstandHoldTimer({ durationSeconds = 30, label = 'Hold Timer',
           setIsRunning(false);
           setFinished(true);
           if (getSoundEnabled()) playCompletionTone();
+          triggerCelebrateHaptic();
           onComplete?.();
           return 0;
         }
@@ -228,6 +230,7 @@ export function HandstandRestTimer({
           window.clearInterval(id);
           setIsRunning(false);
           if (getSoundEnabled()) playGoChime();
+          triggerCelebrateHaptic();
           return 0;
         }
         return prev - 1;

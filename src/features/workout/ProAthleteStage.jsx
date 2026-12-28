@@ -1,4 +1,5 @@
 export function ProAthleteStage({
+  uid = 'stage',
   wall,
   alignment,
   motionArc,
@@ -6,62 +7,49 @@ export function ProAthleteStage({
   playState,
 }) {
   const animStyle = { animationPlayState: playState };
+  const matId = `matSurface_${uid}`;
+  const floorId = `floorGlow_${uid}`;
+  const wallLeftId = `wallLeftGrad_${uid}`;
+  const wallRightId = `wallRightGrad_${uid}`;
+  const arrowId = `motionArrowHead_${uid}`;
 
   return (
     <g>
       <defs>
-        <linearGradient id="matSurface" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#18181b" />
-          <stop offset="100%" stopColor="#09090b" />
+        <linearGradient id={matId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#1e293b" />
+          <stop offset="100%" stopColor="#090d16" />
         </linearGradient>
-        <radialGradient id="floorGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor={isRest ? '#22d3ee' : '#39FF14'} stopOpacity="0.18" />
-          <stop offset="100%" stopColor="#09090b" stopOpacity="0" />
+        <radialGradient id={floorId} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor={isRest ? '#22d3ee' : '#39FF14'} stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#060A10" stopOpacity="0" />
         </radialGradient>
-        <linearGradient id="wallLeftGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#09090b" />
-          <stop offset="100%" stopColor="#18181b" />
+        <linearGradient id={wallLeftId} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#090d16" />
+          <stop offset="100%" stopColor="#1e293b" />
         </linearGradient>
-        <linearGradient id="wallRightGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#18181b" />
-          <stop offset="100%" stopColor="#09090b" />
+        <linearGradient id={wallRightId} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#1e293b" />
+          <stop offset="100%" stopColor="#090d16" />
         </linearGradient>
-        <linearGradient id="torsoFrontGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#a1a1aa" />
-          <stop offset="100%" stopColor="#52525b" />
-        </linearGradient>
-        <linearGradient id="limbFrontGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#d4d4d8" />
-          <stop offset="100%" stopColor="#71717a" />
-        </linearGradient>
-        <radialGradient id="neonMuscleGrad" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#39FF14" stopOpacity="0.62" />
-          <stop offset="65%" stopColor="#39FF14" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="#39FF14" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="cyanMuscleGrad" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.62" />
-          <stop offset="65%" stopColor="#22d3ee" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
-        </radialGradient>
-        <marker id="motionArrowHead" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse">
+        <marker id={arrowId} viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse">
           <path d="M 1 2 L 8 5 L 1 8 z" fill="#39FF14" />
         </marker>
       </defs>
 
       {/* Perspective dark training mat */}
       <polygon
-        points="20,126 240,126 254,142 6,142"
-        fill="url(#matSurface)"
-        opacity="0.9"
+        points="20,126 240,126 254,144 6,144"
+        fill={`url(#${matId})`}
+        opacity="0.92"
       />
-      <ellipse cx="130" cy="126" rx="96" ry="9" fill="url(#floorGlow)" />
+      <ellipse cx="130" cy="126" rx="96" ry="9" fill={`url(#${floorId})`} />
       <line
         x1="20"
         y1="126"
         x2="240"
         y2="126"
-        stroke="#52525b"
+        stroke="#475569"
         strokeWidth="1.6"
         strokeLinecap="round"
       />
@@ -69,22 +57,22 @@ export function ProAthleteStage({
       {/* Crisp vertical wall plane with architectural grid markings */}
       {wall === 'left' && (
         <g>
-          <rect x="0" y="0" width="32" height="126" fill="url(#wallLeftGrad)" />
-          {[24, 48, 72, 96].map((yPos) => (
-            <line key={yPos} x1="4" y1={yPos} x2="31" y2={yPos} stroke="#27272a" strokeWidth="0.75" />
+          <rect x="0" y="-10" width="32" height="136" fill={`url(#${wallLeftId})`} />
+          {[16, 42, 68, 96].map((yPos) => (
+            <line key={yPos} x1="4" y1={yPos} x2="31" y2={yPos} stroke="#334155" strokeWidth="0.75" />
           ))}
-          <line x1="16" y1="6" x2="16" y2="124" stroke="#27272a" strokeWidth="0.75" />
-          <line x1="32" y1="4" x2="32" y2="126" stroke="#22d3ee" strokeOpacity="0.6" strokeWidth="2.2" />
+          <line x1="16" y1="-6" x2="16" y2="124" stroke="#334155" strokeWidth="0.75" />
+          <line x1="32" y1="-8" x2="32" y2="126" stroke="#22d3ee" strokeOpacity="0.7" strokeWidth="2.2" />
         </g>
       )}
       {wall === 'right' && (
         <g>
-          <rect x="228" y="0" width="32" height="126" fill="url(#wallRightGrad)" />
-          {[24, 48, 72, 96].map((yPos) => (
-            <line key={yPos} x1="229" y1={yPos} x2="256" y2={yPos} stroke="#27272a" strokeWidth="0.75" />
+          <rect x="228" y="-10" width="32" height="136" fill={`url(#${wallRightId})`} />
+          {[16, 42, 68, 96].map((yPos) => (
+            <line key={yPos} x1="229" y1={yPos} x2="256" y2={yPos} stroke="#334155" strokeWidth="0.75" />
           ))}
-          <line x1="244" y1="6" x2="244" y2="124" stroke="#27272a" strokeWidth="0.75" />
-          <line x1="228" y1="4" x2="228" y2="126" stroke="#22d3ee" strokeOpacity="0.6" strokeWidth="2.2" />
+          <line x1="244" y1="-6" x2="244" y2="124" stroke="#334155" strokeWidth="0.75" />
+          <line x1="228" y1="-8" x2="228" y2="126" stroke="#22d3ee" strokeOpacity="0.7" strokeWidth="2.2" />
         </g>
       )}
 
@@ -155,7 +143,7 @@ export function ProAthleteStage({
           stroke="#39FF14"
           strokeWidth="1.6"
           strokeLinecap="round"
-          markerEnd="url(#motionArrowHead)"
+          markerEnd={`url(#${arrowId})`}
           className="athlete-motion-arrow"
           style={animStyle}
         />

@@ -31,7 +31,9 @@ import {
   PlankHoldTimer,
   FloatingRestTimer,
 } from './StrengthTimerControls';
+import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
 import { playCompletionTone, unlockAudio, getSoundEnabled } from '../workout/audioCues';
+import { triggerSetHaptic, triggerCelebrateHaptic } from '../../lib/haptics';
 
 const BURST_PARTICLES = [
   { tx: '-88px', ty: '-72px', color: '#F97316', size: 9 },
@@ -159,22 +161,62 @@ function WorkoutCelebrationModal({ summary, onClose }) {
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className={`w-full min-h-[44px] rounded-xl font-extrabold text-sm transition-all active:scale-[0.98] ${theme.gradientBtn}`}
-          >
-            Continue to Day {summary.nextDay} →
-          </button>
+          <div className="space-y-2 pt-1">
+            <ShareWorkoutButton
+              eyebrow="4-DAY STRENGTH CYCLE"
+              title={summary.dayTitle}
+              subtitle="Bulk & Strength Session Crushed"
+              statLabel="SETS LOGGED"
+              statValue={`${summary.setsCompleted}/${summary.totalSets}`}
+              secondaryStat={
+                summary.totalVolumeKg > 0
+                  ? `${Math.round(summary.totalVolumeKg)} kg lifted • ${summary.durationMinutes} min`
+                  : `${summary.totalReps} reps • ${summary.durationMinutes} min`
+              }
+              accentPrimary={theme.primaryHex}
+              accentSecondary={theme.secondaryHex}
+            />
+
+            <button
+              type="button"
+              onClick={onClose}
+              className={`w-full min-h-[44px] rounded-xl font-extrabold text-sm transition-all active:scale-[0.98] ${theme.gradientBtn}`}
+            >
+              Continue to Day {summary.nextDay} →
+            </button>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
+function buildLastSessionMap(workoutLogs = []) {
+  const map = {};
+  for (const session of workoutLogs || []) {
+    const exercises = Array.isArray(session.exercises_json) ? session.exercises_json : [];
+    for (const ex of exercises) {
+      if (map[ex.id]) continue;
+      const doneSets = (Array.isArray(ex.sets) ? ex.sets : []).filter((s) => s.completed);
+      if (doneSets.length === 0) continue;
+      const avgReps = Math.round(
+        doneSets.reduce((sum, s) => sum + (Number(s.reps) || 0), 0) / doneSets.length
+      );
+      const maxWeight = Math.max(...doneSets.map((s) => Number(s.weightKg) || 0));
+      map[ex.id] = ex.isTimed
+        ? `Last: ${doneSets.length}×${avgReps}s`
+        : maxWeight > 0
+          ? `Last: ${doneSets.length}×${avgReps} @ ${maxWeight}kg`
+          : `Last: ${doneSets.length}×${avgReps} BW`;
+    }
+  }
+  return map;
+}
+
 export function StrengthWorkoutTab({
   userId,
   cycleState,
+  workoutLogs = [],
   onWorkoutCompleted,
   onSwitchCycleDay,
   onSelectedDayChange,
@@ -183,6 +225,7 @@ export function StrengthWorkoutTab({
   const [selectedDay, setSelectedDay] = useState(activeCycleDay);
   const dayConfig = useMemo(() => getCycleDayConfig(selectedDay), [selectedDay]);
   const dayTheme = useMemo(() => getDayTheme(selectedDay), [selectedDay]);
+  const lastSessionHints = useMemo(() => buildLastSessionMap(workoutLogs), [workoutLogs]);
 
   const [setsByExercise, setSetsByExercise] = useState(() =>
     buildInitialSets(dayConfig, getWorkoutDraft(userId, selectedDay))
@@ -257,6 +300,9 @@ export function StrengthWorkoutTab({
     updateSetField(exercise.id, setIndex, 'completed', nextCompleted);
 
     // Automatically launch Floating Smart Rest Timer on set check-off (non-rest day)
+    if (nextCompleted) {
+      triggerSetHaptic();
+    }
     if (nextCompleted && !dayConfig.isRestDay) {
       setRestContext(`${exercise.name} • Set ${setIndex + 1} done`);
       setRestOpen(true);
@@ -331,6 +377,7 @@ export function StrengthWorkoutTab({
       });
 
       if (getSoundEnabled()) playCompletionTone();
+      triggerCelebrateHaptic();
       setRestOpen(false);
       setCelebrationSummary({
         completedDay: dayConfig.day,
@@ -548,10 +595,22 @@ export function StrengthWorkoutTab({
                         <span className="text-[10px] font-mono text-zinc-400">
                           {exercise.equipment}
                         </span>
+                        {lastSessionHints[exercise.id] && (
+                          <span className="text-[10px] font-mono font-bold text-cyan-200 bg-cyan-500/12 border border-cyan-400/35 px-2 py-0.5 rounded-full tabular-nums">
+                            {lastSessionHints[exercise.id]}
+                          </span>
+                        )}
                       </div>
                       <h3 className="text-sm font-extrabold text-zinc-50 mt-1.5 leading-snug">
                         {exercise.name}
                       </h3>
+                      {/* Beginner 1-line exercise cue tooltip */}
+                      <p className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-zinc-300/90 bg-white/[0.04] border border-white/[0.09] rounded-lg px-2 py-0.5 max-w-full">
+                        <span className="truncate">
+                          Targets: {exercise.muscles}
+                          {exercise.cues?.[0] ? ` • ${exercise.cues[0]}` : ''}
+                        </span>
+                      </p>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">

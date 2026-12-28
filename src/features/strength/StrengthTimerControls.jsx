@@ -21,6 +21,7 @@ import {
   playRestChime,
   playCompletionTone,
 } from '../workout/audioCues';
+import { triggerCelebrateHaptic } from '../../lib/haptics';
 
 function formatClock(totalSeconds) {
   const safe = Math.max(0, Math.floor(totalSeconds));
@@ -71,6 +72,7 @@ export function InlineBlockTimer({
               playCompletionTone();
             }
           }
+          triggerCelebrateHaptic();
           onComplete?.();
           return 0;
         }
@@ -240,6 +242,7 @@ export function PlankHoldTimer({ onHoldCompleted }) {
           setIsRunning(false);
           setJustFinished(true);
           if (getSoundEnabled()) playCompletionTone();
+          triggerCelebrateHaptic();
           onHoldCompleted?.(preset);
           return 0;
         }
@@ -404,6 +407,7 @@ export function FloatingRestTimer({
           window.clearInterval(id);
           setIsRunning(false);
           if (getSoundEnabled()) playGoChime();
+          triggerCelebrateHaptic();
           return 0;
         }
         return prev - 1;

@@ -1,0 +1,263 @@
+import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
+import { isLocalModeEnabled } from '../../lib/localStore';
+import { getSoundEnabled, setSoundEnabled } from '../workout/audioCues';
+import { getHapticsEnabled, setHapticsEnabled } from '../../lib/haptics';
+
+function profileKey(userId) {
+  return `user_app_profile_v1_${String(userId || 'anonymous')}`;
+}
+
+function getStorage() {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    return window.localStorage;
+  }
+  return null;
+}
+
+function readLocal(userId) {
+  const storage = getStorage();
+  if (!storage || !userId) return null;
+  try {
+    const raw = storage.getItem(profileKey(userId));
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocal(userId, data) {
+  const storage = getStorage();
+  if (!storage || !userId) return;
+  try {
+    storage.setItem(profileKey(userId), JSON.stringify(data));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function canUseSupabase(userId) {
+  if (!userId || String(userId).startsWith('local_user_')) return false;
+  if (!isSupabaseConfigured || isLocalModeEnabled()) return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  return true;
+}
+
+export function buildDefaultAppProfile(user, legacyProfile = null) {
+  const fallbackName =
+    legacyProfile?.full_name ||
+    user?.user_metadata?.display_name ||
+    user?.user_metadata?.full_name ||
+    user?.email?.split('@')[0] ||
+    'Athlete';
+
+  return {
+    user_id: user?.id || '',
+    display_name: fallbackName,
+    fitness_goal: 'Freestanding Handstand & Lean Strength',
+    avatar_url: user?.user_metadata?.avatar_url || null,
+    avatar_preset: 'handstander',
+    accent_theme: 'emerald',
+    sound_enabled: getSoundEnabled(),
+    haptics_enabled: getHapticsEnabled(),
+    onboarding_seen: false,
+    updated_at: null,
+  };
+}
+
+export async function fetchUserAppProfile(user, legacyProfile = null) {
+  const userId = user?.id;
+  const fallback = buildDefaultAppProfile(user, legacyProfile);
+  if (!userId) return fallback;
+
+  const local = readLocal(userId);
+  const mergedLocal = local ? { ...fallback, ...local, user_id: userId } : fallback;
+
+  if (!canUseSupabase(userId)) {
+    return mergedLocal;
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('user_app_profiles')
+      .select('*')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (error) throw error;
+    if (data) {
+      const remoteTs = new Date(data.updated_at || 0).getTime();
+      const localTs = new Date(mergedLocal.updated_at || 0).getTime();
+      const winning =
+        remoteTs >= localTs || !mergedLocal.updated_at
+          ? { ...fallback, ...data, user_id: userId }
+          : mergedLocal;
+      writeLocal(userId, winning);
+      return winning;
+    }
+    return mergedLocal;
+  } catch {
+    return mergedLocal;
+  }
+}
+
+export async function saveUserAppProfile(userId, patch, currentProfile = {}) {
+  if (!userId) return { ...currentProfile, ...patch };
+  const next = {
+    ...currentProfile,
+    ...patch,
+    user_id: userId,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (typeof next.sound_enabled === 'boolean') {
+    setSoundEnabled(next.sound_enabled);
+  }
+  if (typeof next.haptics_enabled === 'boolean') {
+    setHapticsEnabled(next.haptics_enabled);
+  }
+
+  writeLocal(userId, next);
+
+  if (!canUseSupabase(userId)) {
+    return next;
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('user_app_profiles')
+      .upsert(next, { onConflict: 'user_id' })
+      .select()
+      .maybeSingle();
+
+    if (error) throw error;
+
+    // Also mirror display_name & avatar_url into Supabase Auth user_metadata
+    if (patch.display_name !== undefined || patch.avatar_url !== undefined) {
+      supabase.auth
+        .updateUser({
+          data: {
+            display_name: next.display_name,
+            avatar_url: next.avatar_url,
+          },
+        })
+        .catch(() => {});
+    }
+
+    const finalObj = data ? { ...next, ...data } : next;
+    writeLocal(userId, finalObj);
+    return finalObj;
+  } catch {
+    return next;
+  }
+}
+
+/**
+ * Client-side HTML5 Canvas image center-crop, resize to 256x256, and compress (~25-45 KB JPEG).
+ */
+export function compressAvatarFile(file, targetSize = 256) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type?.startsWith('image/')) {
+      reject(new Error('Please select a valid image file.'));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read the selected image file.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Unsupported image format.'));
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = targetSize;
+        canvas.height = targetSize;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas compression unavailable in this browser.'));
+          return;
+        }
+
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+
+        ctx.fillStyle = '#080C14';
+        ctx.fillRect(0, 0, targetSize, targetSize);
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetSize, targetSize);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) {
+              reject(new Error('Failed to compress profile photo.'));
+              return;
+            }
+            resolve({ blob, dataUrl, sizeKb: Math.round(blob.size / 1024) });
+          },
+          'image/jpeg',
+          0.82
+        );
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * Compresses and uploads user photo to Supabase Storage bucket `avatars/{userId}/avatar.jpg`
+ * with seamless offline fallback to compressed local data URL.
+ */
+export async function uploadUserAvatarPhoto(userId, file, currentProfile = {}) {
+  const { blob, dataUrl, sizeKb } = await compressAvatarFile(file, 256);
+
+  if (!canUseSupabase(userId)) {
+    const saved = await saveUserAppProfile(
+      userId,
+      { avatar_url: dataUrl },
+      currentProfile
+    );
+    return { profile: saved, uploadedRemote: false, sizeKb };
+  }
+
+  try {
+    const path = `${userId}/avatar.jpg`;
+    const { error: uploadErr } = await supabase.storage
+      .from('avatars')
+      .upload(path, blob, {
+        contentType: 'image/jpeg',
+        upsert: true,
+        cacheControl: '3600',
+      });
+
+    if (uploadErr) throw uploadErr;
+
+    const { data: pubData } = supabase.storage.from('avatars').getPublicUrl(path);
+    const cacheBustedUrl = `${pubData.publicUrl}?t=${Date.now()}`;
+
+    const saved = await saveUserAppProfile(
+      userId,
+      { avatar_url: cacheBustedUrl },
+      currentProfile
+    );
+    return { profile: saved, uploadedRemote: true, sizeKb };
+  } catch {
+    // Graceful fallback so photo still appears immediately offline or if bucket isn't ready
+    const saved = await saveUserAppProfile(
+      userId,
+      { avatar_url: dataUrl },
+      currentProfile
+    );
+    return { profile: saved, uploadedRemote: false, sizeKb };
+  }
+}
+
+export async function removeUserAvatarPhoto(userId, currentProfile = {}) {
+  if (canUseSupabase(userId)) {
+    try {
+      await supabase.storage.from('avatars').remove([`${userId}/avatar.jpg`]);
+    } catch {
+      // Non-fatal
+    }
+  }
+  return saveUserAppProfile(userId, { avatar_url: null }, currentProfile);
+}

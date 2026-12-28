@@ -10,6 +10,7 @@ import {
   getLocalCompletedDays,
   saveLocalCompletedDays,
   resetLocalHandstandProgression,
+  resetLocalAllUserData,
   recordLocalWorkoutLog,
   getLocalWorkoutLogs,
   recordLocalPhaseTestResult,
@@ -17,6 +18,7 @@ import {
   recordLocalWorkoutSession,
   getLocalWorkoutSessions,
 } from '../../lib/localStore';
+import { resetAllStrengthDataForUser } from '../strength/strengthRepo';
 
 /**
  * Progression Repository
@@ -353,6 +355,51 @@ export async function resetHandstandProgression(userId) {
     if (isNetworkError(err)) {
       setLocalModeEnabled(true);
       return resetPayload;
+    }
+    return resetPayload;
+  }
+}
+
+/**
+ * Full Fresh Start reset for the current user:
+ * Wipes BOTH all Handstand progress (progression, logs, sessions, holds, check-ins, phase tests, body metrics)
+ * AND all Strength Cycle, Daily Routine, and Bulk Progress / weight logs in Supabase + LocalStorage.
+ * Keeps the user signed in and their profile account intact.
+ */
+export async function resetAllUserProgress(userId) {
+  if (!userId) throw new Error('userId is required');
+  const resetPayload = resetLocalAllUserData(userId);
+  await resetAllStrengthDataForUser(userId);
+
+  if (!shouldUseRemote()) {
+    return resetPayload;
+  }
+
+  try {
+    await Promise.all([
+      supabase
+        .from('user_progression')
+        .upsert(
+          {
+            user_id: userId,
+            current_unlocked_day: 1,
+            current_phase: 1,
+            current_streak: 0,
+            last_completed_on: null,
+          },
+          { onConflict: 'user_id' }
+        ),
+      supabase.from('workout_logs').delete().eq('user_id', userId),
+      supabase.from('workout_sessions').delete().eq('user_id', userId),
+      supabase.from('phase_test_results').delete().eq('user_id', userId),
+      supabase.from('post_workout_checkins').delete().eq('user_id', userId),
+      supabase.from('freestanding_holds').delete().eq('user_id', userId),
+      supabase.from('body_metrics').delete().eq('user_id', userId),
+    ]);
+    return resetPayload;
+  } catch (err) {
+    if (isNetworkError(err)) {
+      setLocalModeEnabled(true);
     }
     return resetPayload;
   }

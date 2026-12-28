@@ -2,21 +2,29 @@ import { useState, useMemo, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ShieldAlert, Compass, Dumbbell, Timer } from 'lucide-react';
 import workoutPlan from '../../data/workoutPlan.json';
+import { useAuth } from '../auth/useAuth';
 import { useProgression } from '../progression/useProgression';
+import { useUserAppProfile } from '../profile/UserAppProfileContext';
 import { getDayInfo } from '../progression/progression';
-import { AppSplash } from '../navigation/AppSplash';
+import { getLocalWorkoutLogs } from '../strength/strengthRepo';
+import { WorkoutSkeleton } from '../../components/common/SkeletonCard';
+import { HomeGreetingHeader } from './HomeGreetingHeader';
 import { TodayCard } from './TodayCard';
 import { WeekAccordion } from './WeekAccordion';
 import { FreestandingHoldView } from './FreestandingHoldView';
 import { HandstandUnlockModal } from './HandstandUnlockModal';
 import { playCompletionTone, unlockAudio, getSoundEnabled } from './audioCues';
+import { triggerCelebrateHaptic } from '../../lib/haptics';
 
 export function WorkoutScreen() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { appProfile } = useUserAppProfile();
   const {
     progression,
     unlockedDay,
     completedDays,
+    workoutLogs,
     phaseTestResults,
     loading,
     completeRestDay,
@@ -66,6 +74,7 @@ export function WorkoutScreen() {
       setIsRestCompleting(true);
       const res = await completeRestDay(dayNumber);
       if (getSoundEnabled()) playCompletionTone();
+      triggerCelebrateHaptic();
       setUnlockModal({
         completedDay: dayNumber,
         unlockedNextDay: res?.unlockedNextDay || Math.min(182, dayNumber + 1),
@@ -79,14 +88,27 @@ export function WorkoutScreen() {
     }
   };
 
+  const strengthLogs = useMemo(
+    () => (user?.id ? getLocalWorkoutLogs(user.id) : []),
+    [user?.id, completedDays.length]
+  );
+
   if (loading) {
-    return <AppSplash message="Loading training progression..." />;
+    return <WorkoutSkeleton />;
   }
 
   const showOptionalPlacementLink = unlockedDay === 1 && completedDays.length === 0;
 
   return (
     <div className="space-y-4 pb-6">
+      {/* Personal Greeting Header + Mon-Sun Weekly Activity Strip */}
+      <HomeGreetingHeader
+        appProfile={appProfile}
+        streak={progression?.current_streak || 0}
+        workoutLogs={workoutLogs}
+        strengthLogs={strengthLogs}
+      />
+
       {/* Clean Top Pill Switcher */}
       <div
         role="tablist"

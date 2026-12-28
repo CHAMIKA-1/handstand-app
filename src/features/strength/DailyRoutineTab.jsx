@@ -24,6 +24,7 @@ import {
   parseTime24,
 } from './strengthData';
 import { InlineBlockTimer } from './StrengthTimerControls';
+import { triggerSetHaptic } from '../../lib/haptics';
 
 function getLiveMinutes(date = new Date()) {
   return date.getHours() * 60 + date.getMinutes();
@@ -532,7 +533,10 @@ export function DailyRoutineTab({
                   {/* 1-Tap Check Button */}
                   <button
                     type="button"
-                    onClick={() => onToggleItem?.(item.id)}
+                    onClick={() => {
+                      triggerSetHaptic();
+                      onToggleItem?.(item.id);
+                    }}
                     aria-label={`Toggle ${item.title}`}
                     className={`mt-0.5 w-7 h-7 rounded-xl border flex items-center justify-center shrink-0 transition-all active:scale-90 ${
                       isChecked

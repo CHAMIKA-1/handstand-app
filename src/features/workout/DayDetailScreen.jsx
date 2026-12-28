@@ -22,10 +22,12 @@ import exercisesData from '../../data/exercises.json';
 import { getDayInfo, getDayStatus } from '../progression/progression';
 import { useProgression } from '../progression/useProgression';
 import { useAuth } from '../auth/useAuth';
+import { getFreestandingHolds } from '../health/trackingRepo';
 import { ProAthleteAnimation } from './ProAthleteAnimation';
 import { HandstandHoldTimer, HandstandRestTimer } from './HandstandHoldTimer';
 import { HandstandUnlockModal } from './HandstandUnlockModal';
 import { playStartCue, playCompletionTone, unlockAudio, getSoundEnabled } from './audioCues';
+import { triggerSetHaptic, triggerCelebrateHaptic } from '../../lib/haptics';
 
 const SECTION_BADGES = {
   warmup: 'text-amber-300 bg-amber-500/15 border-amber-400/40',
@@ -77,7 +79,13 @@ export function DayDetailScreen() {
   const [checkedSets, setCheckedSets] = useState(() =>
     loadDraftSets(user?.id, dayNum, blocks)
   );
-  const [openAnimIdx, setOpenAnimIdx] = useState({ 0: true });
+  const [openAnimIdx, setOpenAnimIdx] = useState(() => {
+    const initial = {};
+    blocks.forEach((_, idx) => {
+      initial[idx] = true;
+    });
+    return initial;
+  });
   const [restState, setRestState] = useState({
     open: false,
     triggerKey: 0,
@@ -86,10 +94,30 @@ export function DayDetailScreen() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [unlockModal, setUnlockModal] = useState(null);
+  const [bestHoldSec, setBestHoldSec] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    if (!user?.id) return undefined;
+    getFreestandingHolds(user.id)
+      .then((rows) => {
+        if (!active || !Array.isArray(rows) || rows.length === 0) return;
+        const maxSec = Math.max(...rows.map((r) => Number(r.duration_sec) || 0));
+        setBestHoldSec(maxSec);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     setCheckedSets(loadDraftSets(user?.id, dayNum, blocks));
-    setOpenAnimIdx({ 0: true });
+    const allOpen = {};
+    blocks.forEach((_, idx) => {
+      allOpen[idx] = true;
+    });
+    setOpenAnimIdx(allOpen);
     setRestState((prev) => ({ ...prev, open: false }));
   }, [user?.id, dayNum, blocks]);
 
@@ -149,6 +177,7 @@ export function DayDetailScreen() {
     setCheckedSets((prev) => ({ ...prev, [blockIdx]: currentArr }));
 
     if (nextVal) {
+      triggerSetHaptic();
       const restSec = Number(block.restSeconds) > 0 ? Number(block.restSeconds) : 60;
       setRestState((prev) => ({
         open: true,
@@ -198,6 +227,7 @@ export function DayDetailScreen() {
         res = await completeTrainingDay(dayNum, exerciseIds);
       }
       if (getSoundEnabled()) playCompletionTone();
+      triggerCelebrateHaptic();
       clearDraft();
       setRestState((prev) => ({ ...prev, open: false }));
       setUnlockModal({
@@ -382,15 +412,27 @@ export function DayDetailScreen() {
                     >
                       {block.section}
                     </span>
-                    <span className="text-[10px] font-mono font-bold text-zinc-200 bg-zinc-900 border border-white/10 px-2 py-0.5 rounded-full">
+                    <span className="text-[10px] font-mono font-bold text-zinc-200 bg-zinc-900 border border-white/10 px-2 py-0.5 rounded-full tabular-nums">
                       {targetLabel}
                     </span>
+                    {Number(block.holdSeconds) > 0 && bestHoldSec > 0 && (
+                      <span className="text-[10px] font-mono font-bold text-cyan-300 bg-cyan-500/12 border border-cyan-400/35 px-2 py-0.5 rounded-full tabular-nums">
+                        Best Hold: {bestHoldSec.toFixed(1)}s
+                      </span>
+                    )}
                   </div>
                   <h3 className="text-sm font-extrabold text-zinc-50 mt-1.5 leading-snug">
                     {exerciseName}
                   </h3>
+                  {/* Beginner 1-line scannable exercise tooltip */}
+                  <p className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-cyan-200/90 bg-cyan-500/10 border border-cyan-500/25 rounded-lg px-2 py-0.5 max-w-full">
+                    <span className="truncate">
+                      Focus: <span className="capitalize">{block.section}</span>
+                      {exercise?.cues?.[0] ? ` • ${exercise.cues[0]}` : ''}
+                    </span>
+                  </p>
                   {block.note && (
-                    <p className="text-[11px] text-zinc-400 mt-0.5">{block.note}</p>
+                    <p className="text-[11px] text-zinc-400 mt-1">{block.note}</p>
                   )}
                 </div>
 

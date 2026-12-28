@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Activity, Heart } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Activity, Heart, Play } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import { useProgression } from '../progression/useProgression';
 import { getWorkoutCheckins, getFreestandingHolds } from './trackingRepo';
@@ -10,29 +11,38 @@ import { CheckinHistoryCard } from './CheckinHistoryCard';
 
 export function HealthScreen() {
   const { user, profile, updateProfile, recordBodyMetric } = useAuth();
-  const { progression, phaseTestResults, workoutLogs } = useProgression();
+  const { progression, completedDays, phaseTestResults, workoutLogs } = useProgression();
   const [checkins, setCheckins] = useState([]);
   const [holds, setHolds] = useState([]);
 
   useEffect(() => {
     let active = true;
-    if (!user?.id) {
-      setCheckins([]);
-      setHolds([]);
-      return undefined;
-    }
+    const fetchHealthData = () => {
+      if (!user?.id) {
+        setCheckins([]);
+        setHolds([]);
+        return;
+      }
+      Promise.all([
+        getWorkoutCheckins(user.id).catch(() => []),
+        getFreestandingHolds(user.id).catch(() => []),
+      ]).then(([cRows, hRows]) => {
+        if (!active) return;
+        setCheckins(Array.isArray(cRows) ? cRows : []);
+        setHolds(Array.isArray(hRows) ? hRows : []);
+      });
+    };
 
-    Promise.all([
-      getWorkoutCheckins(user.id).catch(() => []),
-      getFreestandingHolds(user.id).catch(() => []),
-    ]).then(([cRows, hRows]) => {
-      if (!active) return;
-      setCheckins(Array.isArray(cRows) ? cRows : []);
-      setHolds(Array.isArray(hRows) ? hRows : []);
-    });
+    fetchHealthData();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('handstand-progression-updated', fetchHealthData);
+    }
 
     return () => {
       active = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('handstand-progression-updated', fetchHealthData);
+      }
     };
   }, [user?.id]);
 
@@ -53,6 +63,25 @@ export function HealthScreen() {
           Interactive BMI/BMR metrics, 6-month training heatmap, freestanding hold PB chart, and wrist logs.
         </p>
       </div>
+
+      {/* Zero-state fresh start prompt */}
+      {completedDays.length === 0 && holds.length === 0 && checkins.length === 0 && (
+        <div className="pro-card rounded-2xl p-4 border-emerald-400/35 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-extrabold text-zinc-100">Ready to start from Day 1?</p>
+            <p className="text-[11px] text-zinc-400 mt-0.5">
+              Complete your first Handstand session to light up your consistency heatmap and wrist logs.
+            </p>
+          </div>
+          <Link
+            to="/day/1"
+            className="shrink-0 min-h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#22C55E] to-[#39FF14] text-zinc-950 font-black text-xs flex items-center gap-1"
+          >
+            <Play size={12} fill="currentColor" />
+            <span>Start Day 1</span>
+          </Link>
+        </div>
+      )}
 
       <HealthMetricsCard profile={profile} onSaveMetrics={handleSaveMetrics} />
 

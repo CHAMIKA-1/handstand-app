@@ -513,7 +513,7 @@ export function StrengthFormAnimation({
       {/* Dark Slate Vector Stage */}
       <div className="relative rounded-xl overflow-hidden bg-[#060A10] border border-white/10 shadow-inner">
         <svg
-          viewBox="0 0 280 165"
+          viewBox="0 -10 280 176"
           className={`w-full block ${compact ? 'h-40' : 'h-44 sm:h-48'}`}
           role="img"
           aria-label={`${exerciseName} animated exercise form guide`}

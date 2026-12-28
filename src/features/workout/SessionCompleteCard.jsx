@@ -1,5 +1,6 @@
 import { CheckCircle2, Flame, Trophy, Loader2 } from 'lucide-react';
 import { PostWorkoutCheckinForm } from './PostWorkoutCheckinForm';
+import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
 
 export function SessionCompleteCard({
   dayInfo,
@@ -62,6 +63,17 @@ export function SessionCompleteCard({
           {saveError}
         </div>
       )}
+
+      <ShareWorkoutButton
+        eyebrow={isReplay ? 'HANDSTAND PRACTICE' : '6-MONTH HANDSTAND'}
+        title={isReplay ? `Practice Complete (Day ${dayInfo.day})` : `Day ${dayInfo.day} Complete!`}
+        subtitle={dayInfo.title}
+        statLabel="ACTIVE STREAK"
+        statValue={`${streak} DAYS`}
+        secondaryStat={`${exerciseCount} blocks logged`}
+        accentPrimary="#39FF14"
+        accentSecondary="#06B6D4"
+      />
 
       <PostWorkoutCheckinForm
         dayNumber={dayInfo.day}

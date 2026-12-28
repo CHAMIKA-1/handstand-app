@@ -12,6 +12,7 @@ import {
   getStoredCompletedDays,
   saveStoredCompletedDays,
   resetHandstandProgression,
+  resetAllUserProgress,
 } from './progressionRepo';
 import { buildCompletedDaysList, completeDay, getPhaseForDay } from './progression';
 import { evaluatePhaseTest } from './placement';
@@ -292,6 +293,23 @@ export function useProgression() {
     return DEFAULT_PROGRESSION;
   };
 
+  /**
+   * Full Fresh Start: resets BOTH Handstand AND Strength/Routine/Bulk data to Day 1.
+   */
+  const resetEverythingToDayOne = async () => {
+    if (!user?.id) throw new Error('User not authenticated');
+    await resetAllUserProgress(user.id);
+    setProgression(DEFAULT_PROGRESSION);
+    setStoredCompletedDays([]);
+    setPhaseTestResults([]);
+    setWorkoutLogs([]);
+    notifyProgressionChanged();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('strength-data-reset'));
+    }
+    return DEFAULT_PROGRESSION;
+  };
+
   const progressionWithCompleted = useMemo(
     () => ({
       ...progression,
@@ -315,5 +333,6 @@ export function useProgression() {
     recordPhaseTest,
     applyPlacementResult,
     resetHandstandToDayOne,
+    resetEverythingToDayOne,
   };
 }

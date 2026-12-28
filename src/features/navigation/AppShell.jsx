@@ -1,17 +1,46 @@
+import { useEffect, useState } from 'react';
 import { Outlet, useLocation, Link } from 'react-router-dom';
-import { Shield } from 'lucide-react';
+import { HelpCircle, Shield, WifiOff } from 'lucide-react';
 import { BottomTabBar } from './BottomTabBar';
 import { BrandLogo } from './BrandLogo';
 import { PWAInstallBanner } from './PWAInstallBanner';
 import { SWUpdateToast } from './SWUpdateToast';
+import { QuickTourModal } from '../../components/onboarding/QuickTourModal';
+import { HelpSafetyModal } from '../../components/onboarding/HelpSafetyModal';
 import { useAuth } from '../auth/useAuth';
 import { useProgression } from '../progression/useProgression';
+import { useUserAppProfile } from '../profile/UserAppProfileContext';
 import { isAdminUser } from '../admin/adminAuth';
 
 export function AppShell() {
   const location = useLocation();
   const { user, profile, session } = useAuth();
   const { progression } = useProgression();
+  const {
+    appProfile,
+    loading: appProfileLoading,
+    tourOpen,
+    openQuickTour,
+    markOnboardingSeen,
+  } = useUserAppProfile();
+
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
   const showAdminEntry = Boolean((user || session?.user) && isAdminUser(user, profile, session));
 
   const isMinimalLayout =
@@ -29,14 +58,26 @@ export function AppShell() {
   const currentPhase = progression?.current_phase || 1;
   const currentDay = progression?.current_unlocked_day || 1;
 
+  // Auto-open the 3-step Quick Tour once for onboarded authenticated users
+  const hasCompletedScreening = Boolean(
+    profile?.disclaimer_accepted_at && profile?.screening_completed_at
+  );
+  const shouldAutoShowTour = Boolean(
+    user &&
+      hasCompletedScreening &&
+      !isMinimalLayout &&
+      !appProfileLoading &&
+      appProfile?.onboarding_seen === false
+  );
+
   return (
     <div className="min-h-screen bg-[#080C14] text-zinc-100 flex flex-col items-center relative">
-      {/* Ambient top glow */}
+      {/* Ambient top glow reflecting active accent theme */}
       <div
         className={`pointer-events-none fixed inset-x-0 top-0 h-64 transition-all duration-300 ${
           isStrengthRoute
             ? 'bg-[radial-gradient(ellipse_at_top,rgba(249,115,22,0.18),rgba(139,92,246,0.1)_48%,transparent_75%)]'
-            : 'bg-[radial-gradient(ellipse_at_top,rgba(6,182,212,0.16),rgba(57,255,20,0.06)_48%,transparent_72%)]'
+            : 'bg-[radial-gradient(ellipse_at_top,var(--accent-soft,rgba(6,182,212,0.16)),transparent_72%)]'
         }`}
       />
 
@@ -57,7 +98,7 @@ export function AppShell() {
                     Handstand
                   </span>
                 </h1>
-                <div className="flex items-center gap-1.5 mt-0.5">
+                <div className="flex items-center gap-1.5 mt-0.5 tabular-nums">
                   <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-gradient-to-r from-cyan-500/20 to-emerald-500/15 text-cyan-300 border border-cyan-500/35">
                     {`Phase ${currentPhase}`}
                   </span>
@@ -68,7 +109,17 @@ export function AppShell() {
               </div>
             </Link>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
+              {!isOnline && (
+                <span
+                  title="Offline Mode — progress saves locally and syncs when online"
+                  className="px-2 py-1 rounded-full bg-amber-950/80 border border-amber-500/40 text-amber-300 text-[10px] font-mono font-bold flex items-center gap-1"
+                >
+                  <WifiOff size={11} strokeWidth={2} />
+                  <span className="hidden sm:inline">Offline</span>
+                </span>
+              )}
+
               {showAdminEntry && (
                 <Link
                   to="/admin"
@@ -79,14 +130,26 @@ export function AppShell() {
                       : 'bg-zinc-900/90 border-cyan-500/40 text-cyan-300 hover:bg-cyan-950/60'
                   }`}
                 >
-                  <Shield size={12} />
+                  <Shield size={12} strokeWidth={2} />
                   <span>Admin</span>
                 </Link>
               )}
 
-              <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-zinc-900/90 border border-white/10">
-                <span className="inline-block w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
-                <span className="text-[11px] font-mono text-zinc-300">{`Day ${currentDay}`}</span>
+              <button
+                type="button"
+                onClick={() => setHelpOpen(true)}
+                aria-label="Open Help & Safety Center"
+                className="w-8 h-8 rounded-full bg-zinc-900/90 border border-white/12 text-zinc-300 hover:text-cyan-300 hover:border-cyan-400/50 flex items-center justify-center transition-colors"
+              >
+                <HelpCircle size={15} strokeWidth={1.9} />
+              </button>
+
+              <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-zinc-900/90 border border-white/10 tabular-nums">
+                <span
+                  className="inline-block w-2 h-2 rounded-full animate-pulse"
+                  style={{ backgroundColor: 'var(--accent-primary, #39FF14)' }}
+                />
+                <span className="text-[11px] font-mono text-zinc-300">{`D${currentDay}`}</span>
               </div>
             </div>
           </header>
@@ -99,6 +162,17 @@ export function AppShell() {
 
         {!isMinimalLayout && <BottomTabBar />}
         <SWUpdateToast />
+
+        <QuickTourModal
+          open={tourOpen || shouldAutoShowTour}
+          onComplete={markOnboardingSeen}
+        />
+
+        <HelpSafetyModal
+          open={helpOpen}
+          onClose={() => setHelpOpen(false)}
+          onReplayTour={openQuickTour}
+        />
       </div>
     </div>
   );

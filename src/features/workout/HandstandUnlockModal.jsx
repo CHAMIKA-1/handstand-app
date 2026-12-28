@@ -1,4 +1,5 @@
-import { Award, CheckCircle2, Flame, Sparkles, Unlock, X } from 'lucide-react';
+import { Award, CheckCircle2, Flame, LockOpen, Sparkles, X } from 'lucide-react';
+import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
 
 const BURST_DOTS = [
   { tx: '-84px', ty: '-72px', color: '#39FF14', size: 9 },
@@ -105,7 +106,7 @@ export function HandstandUnlockModal({
 
             {!isReplay && !isProgramComplete && (
               <p className="text-sm font-extrabold text-neon flex items-center justify-center gap-1.5 pt-0.5">
-                <Unlock size={15} />
+                <LockOpen size={15} strokeWidth={2} />
                 <span>Day {unlockedNextDay} Unlocked</span>
               </p>
             )}
@@ -127,6 +128,27 @@ export function HandstandUnlockModal({
           )}
 
           <div className="space-y-2 pt-1">
+            <ShareWorkoutButton
+              eyebrow={isReplay ? 'HANDSTAND PRACTICE' : '6-MONTH HANDSTAND'}
+              title={
+                isReplay
+                  ? `Day ${completedDay} Practice Complete`
+                  : isProgramComplete
+                    ? 'Day 182 Program Cleared!'
+                    : `Day ${completedDay} Complete!`
+              }
+              subtitle={
+                isReplay
+                  ? 'Extra reps & balance mastery'
+                  : `Day ${unlockedNextDay} Unlocked • Sequential Progression`
+              }
+              statLabel="ACTIVE STREAK"
+              statValue={`${streak} DAYS`}
+              secondaryStat={`Day ${completedDay} of 182`}
+              accentPrimary="#39FF14"
+              accentSecondary="#06B6D4"
+            />
+
             {!isReplay && !isProgramComplete && onGoToNextDay && (
               <button
                 type="button"

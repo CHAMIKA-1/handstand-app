@@ -25,6 +25,7 @@ import {
 import { StrengthWorkoutTab } from './StrengthWorkoutTab';
 import { DailyRoutineTab } from './DailyRoutineTab';
 import { BulkProgressTab } from './BulkProgressTab';
+import { StrengthSkeleton } from '../../components/common/SkeletonCard';
 
 const SUB_TABS = [
   { id: 'strength', label: 'Strength', icon: Dumbbell },
@@ -93,14 +94,21 @@ export function StrengthScreen() {
     loadAll();
   }, [loadAll]);
 
-  // Automatically sync offline changes when browser reconnects
+  // Automatically sync offline changes when browser reconnects & refresh on full reset
   useEffect(() => {
     if (!userId || !isAllowed || typeof window === 'undefined') return undefined;
     const handleOnline = () => {
       syncPendingStrengthData(userId).then(() => loadAll());
     };
+    const handleReset = () => {
+      loadAll();
+    };
     window.addEventListener('online', handleOnline);
-    return () => window.removeEventListener('online', handleOnline);
+    window.addEventListener('strength-data-reset', handleReset);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('strength-data-reset', handleReset);
+    };
   }, [userId, isAllowed, loadAll]);
 
   // Reset daily routine checklist cleanly when a new local calendar date begins
@@ -233,14 +241,12 @@ export function StrengthScreen() {
 
       {/* Sub-view Body */}
       {loading ? (
-        <div className="strength-card rounded-2xl p-8 text-center border border-white/10">
-          <div className="w-7 h-7 mx-auto rounded-full border-2 border-[#F59E0B]/30 border-t-[#F59E0B] animate-spin" />
-          <p className="text-xs font-mono text-zinc-400 mt-3">Loading Strength &amp; Routine...</p>
-        </div>
+        <StrengthSkeleton />
       ) : activeTab === 'strength' ? (
         <StrengthWorkoutTab
           userId={userId}
           cycleState={cycleState}
+          workoutLogs={workoutLogs}
           onWorkoutCompleted={handleWorkoutCompleted}
           onSwitchCycleDay={handleSwitchCycleDay}
           onSelectedDayChange={setViewedCycleDay}

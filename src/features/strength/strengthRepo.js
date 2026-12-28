@@ -803,3 +803,49 @@ export function computeStrengthPersonalBests(workoutLogs = []) {
 
   return bests;
 }
+
+/* ============================================================================
+ * 7. FULL FRESH-START RESET FOR STRENGTH, ROUTINE & BULK PROGRESS
+ * ========================================================================== */
+
+export async function resetAllStrengthDataForUser(userId) {
+  if (!userId) return;
+  const uid = String(userId);
+
+  // Clear all v2 per-user keys
+  [
+    userKey('cycle_state', uid),
+    userKey('workout_logs', uid),
+    userKey('daily_routine_logs', uid),
+    userKey('body_weight_logs', uid),
+    userKey('pending_sync', uid),
+    userKey('routine_prefs', uid),
+    draftKey(uid, 1),
+    draftKey(uid, 2),
+    draftKey(uid, 3),
+    draftKey(uid, 4),
+  ].forEach(removeKey);
+
+  // Clear any legacy v1 buckets for this user
+  Object.values(LEGACY_KEYS).forEach((legacyKey) => {
+    const obj = readJson(legacyKey, null);
+    if (obj && typeof obj === 'object' && Object.prototype.hasOwnProperty.call(obj, uid)) {
+      delete obj[uid];
+      writeJson(legacyKey, obj);
+    }
+  });
+
+  if (!canUseSupabase(uid)) return;
+
+  try {
+    await Promise.all([
+      supabase.from('strength_cycle_state').delete().eq('user_id', uid),
+      supabase.from('strength_workout_logs').delete().eq('user_id', uid),
+      supabase.from('daily_routine_logs').delete().eq('user_id', uid),
+      supabase.from('body_weight_logs').delete().eq('user_id', uid),
+      supabase.auth.updateUser({ data: { strength_routine_prefs: null } }).catch(() => {}),
+    ]);
+  } catch {
+    // Local wipe already completed; ignore if optional tables aren't created yet
+  }
+}

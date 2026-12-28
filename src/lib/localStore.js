@@ -180,6 +180,67 @@ export function resetLocalHandstandProgression(userId) {
   return resetPayload;
 }
 
+/**
+ * Full Fresh Start local wipe for a single userId:
+ * Clears BOTH Handstand (progression, logs, sessions, tests, check-ins, holds, body metrics)
+ * AND Strength / Daily Routine / Bulk Progress local keys while keeping auth session & profile intact.
+ */
+export function resetLocalAllUserData(userId) {
+  if (!userId) return null;
+  const resetProg = resetLocalHandstandProgression(userId);
+
+  const checkins = readJSON(WORKOUT_CHECKINS_KEY, []);
+  writeJSON(WORKOUT_CHECKINS_KEY, checkins.filter((c) => c.user_id !== userId));
+
+  const holds = readJSON(FREESTANDING_HOLDS_KEY, []);
+  writeJSON(FREESTANDING_HOLDS_KEY, holds.filter((h) => h.user_id !== userId));
+
+  const metrics = readJSON(BODY_METRICS_KEY, []);
+  writeJSON(BODY_METRICS_KEY, metrics.filter((m) => m.user_id !== userId));
+
+  // Clear all per-user Strength, Routine, and Bulk Progress LocalStorage keys
+  try {
+    const storage = getStorage();
+    const uid = String(userId);
+    if (typeof storage.length === 'number' && typeof storage.key === 'function') {
+      const toRemove = [];
+      for (let i = 0; i < storage.length; i += 1) {
+        const k = storage.key(i);
+        if (k && k.startsWith('strength_') && k.includes(uid)) {
+          toRemove.push(k);
+        }
+      }
+      toRemove.forEach((k) => storage.removeItem(k));
+    }
+
+    // Clean any legacy v1 map entries for this userId
+    [
+      'strength_cycle_state_v1',
+      'strength_workout_logs_v1',
+      'strength_daily_routine_logs_v1',
+      'strength_body_weight_logs_v1',
+      'strength_workout_draft_v1',
+      'strength_pending_sync_v1',
+    ].forEach((legacyKey) => {
+      const obj = readJSON(legacyKey, null);
+      if (obj && typeof obj === 'object') {
+        let changed = false;
+        Object.keys(obj).forEach((entryKey) => {
+          if (entryKey === uid || entryKey.startsWith(`${uid}::`)) {
+            delete obj[entryKey];
+            changed = true;
+          }
+        });
+        if (changed) writeJSON(legacyKey, obj);
+      }
+    });
+  } catch {
+    // Ignore storage iteration errors
+  }
+
+  return resetProg;
+}
+
 // --- Workout Logs ---
 export function recordLocalWorkoutLog(userId, { dayNumber, exerciseId, completedAt, completedOn }) {
   if (!userId) return null;
