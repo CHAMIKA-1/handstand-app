@@ -395,6 +395,19 @@ export async function resetAllUserProgress(userId) {
       supabase.from('post_workout_checkins').delete().eq('user_id', userId),
       supabase.from('freestanding_holds').delete().eq('user_id', userId),
       supabase.from('body_metrics').delete().eq('user_id', userId),
+      supabase
+        .from('leaderboard_entries')
+        .update({
+          current_streak: 0,
+          best_hold_seconds: 0,
+          total_workouts: 0,
+          xp_points: 0,
+          rank_title: 'Gravity Rookie',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('user_id', userId)
+        .then(() => {})
+        .catch(() => {}),
     ]);
     return resetPayload;
   } catch (err) {

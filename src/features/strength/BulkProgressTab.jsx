@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { toLocalDateString } from '../progression/progression';
 import { computeStrengthPersonalBests } from './strengthRepo';
+import { useLanguage } from '../i18n/LanguageContext';
 
 function buildWeightChart(logs, width = 320, height = 152) {
   const recent = (logs || []).slice(-24);
@@ -78,6 +79,7 @@ export function BulkProgressTab({
   onAddWeight,
   onDeleteWeight,
 }) {
+  const { t } = useLanguage();
   const [weightInput, setWeightInput] = useState('');
   const [dateInput, setDateInput] = useState(() => toLocalDateString());
   const [noteInput, setNoteInput] = useState('');
@@ -139,7 +141,7 @@ export function BulkProgressTab({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-[#F59E0B]">
             <Scale size={14} />
-            <span>Log Body Weight (kg)</span>
+            <span>{t('strength.logWeight')}</span>
           </div>
           <span className="text-[10px] font-mono text-zinc-500">0.1 kg precision</span>
         </div>

@@ -206,7 +206,13 @@ export function resetLocalAllUserData(userId) {
       const toRemove = [];
       for (let i = 0; i < storage.length; i += 1) {
         const k = storage.key(i);
-        if (k && k.startsWith('strength_') && k.includes(uid)) {
+        if (
+          k &&
+          ((k.startsWith('strength_') && k.includes(uid)) ||
+            k === `handstand_express_logs_v1_${uid}` ||
+            k === `handstand_streak_freeze_v1_${uid}` ||
+            k === `handstand_leaderboard_self_v1_${uid}`)
+        ) {
           toRemove.push(k);
         }
       }

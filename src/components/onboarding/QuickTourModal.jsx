@@ -10,53 +10,43 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
+import { useLanguage } from '../../features/i18n/LanguageContext';
 
 const TOUR_STEPS = [
   {
     id: 'handstand',
-    eyebrow: 'Step 1 of 3 • Workout Tab',
-    title: '6-Month Handstand Progression',
-    description:
-      'Follow a structured Day 1 → Day 182 sequential unlock path across 6 training phases. Complete today’s session to unlock tomorrow—and safely replay any completed day anytime without losing progress.',
+    eyebrowKey: 'tour.step1.eyebrow',
+    titleKey: 'tour.step1.title',
+    descKey: 'tour.step1.desc',
     icon: Trophy,
     accentClasses: 'from-[#22C55E] to-[#39FF14] text-zinc-950',
     badgeBorder: 'border-emerald-400/45 bg-emerald-500/12 text-emerald-300',
-    bullets: [
-      'Sequential unlock keeps form & wrist strength progressing safely',
-      'Built-in Freestanding Hold stopwatch tracks your Personal Best curve',
-    ],
+    bulletKeys: ['tour.step1.b1', 'tour.step1.b2'],
   },
   {
     id: 'strength',
-    eyebrow: 'Step 2 of 3 • Strength Tab',
-    title: '4-Day Strength & Daily Routine',
-    description:
-      'Pair your handstand skills with a 4-day Dumbbell & Bodyweight strength cycle (Push, Pull, Legs & Core, Rest Day), a customizable Daily Routine timeline, and a Bulk Weight progress tracker.',
+    eyebrowKey: 'tour.step2.eyebrow',
+    titleKey: 'tour.step2.title',
+    descKey: 'tour.step2.desc',
     icon: Dumbbell,
     accentClasses: 'from-[#F97316] to-[#F59E0B] text-zinc-950',
     badgeBorder: 'border-amber-400/45 bg-amber-500/12 text-amber-300',
-    bullets: [
-      'Completion-based cycle—missed days never skip a muscle group',
-      'Customize your Daily Routine by adding personal habits anytime',
-    ],
+    bulletKeys: ['tour.step2.b1', 'tour.step2.b2'],
   },
   {
     id: 'coaching',
-    eyebrow: 'Step 3 of 3 • Smart Coaching',
-    title: 'Live Animations, Timers & Cloud Sync',
-    description:
-      'Every single exercise includes a smooth 2D form animation with Play/Pause and 0.5x Slow-Mo, interactive Hold & Rest timers with audio cues and haptics, progressive overload hints, and automatic Cloud Sync.',
+    eyebrowKey: 'tour.step3.eyebrow',
+    titleKey: 'tour.step3.title',
+    descKey: 'tour.step3.desc',
     icon: Sparkles,
     accentClasses: 'from-[#06B6D4] to-[#8B5CF6] text-white',
     badgeBorder: 'border-cyan-400/45 bg-cyan-500/12 text-cyan-300',
-    bullets: [
-      'Tap any set checkbox to auto-start your glowing circular Rest Timer',
-      'Works offline and syncs automatically when back online',
-    ],
+    bulletKeys: ['tour.step3.b1', 'tour.step3.b2'],
   },
 ];
 
 export function QuickTourModal({ open, onComplete }) {
+  const { t } = useLanguage();
   const [stepIdx, setStepIdx] = useState(0);
 
   if (!open) return null;
@@ -85,7 +75,7 @@ export function QuickTourModal({ open, onComplete }) {
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-bold uppercase tracking-wider ${step.badgeBorder}`}
           >
             <CalendarCheck2 size={11} strokeWidth={2} />
-            <span>{step.eyebrow}</span>
+            <span>{t(step.eyebrowKey)}</span>
           </span>
 
           <button
@@ -93,7 +83,7 @@ export function QuickTourModal({ open, onComplete }) {
             onClick={handleFinish}
             className="text-[11px] font-semibold text-zinc-400 hover:text-zinc-100 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/5 transition-colors"
           >
-            <span>Skip</span>
+            <span>{t('tour.skip')}</span>
             <X size={13} />
           </button>
         </div>
@@ -107,12 +97,12 @@ export function QuickTourModal({ open, onComplete }) {
           </div>
 
           <div className="space-y-1.5">
-            <h2 className="text-xl font-black text-zinc-50 leading-tight">{step.title}</h2>
-            <p className="text-xs text-zinc-300 leading-relaxed">{step.description}</p>
+            <h2 className="text-xl font-black text-zinc-50 leading-tight">{t(step.titleKey)}</h2>
+            <p className="text-xs text-zinc-300 leading-relaxed">{t(step.descKey)}</p>
           </div>
 
           <ul className="space-y-1.5 text-left pt-1">
-            {step.bullets.map((b, i) => (
+            {step.bulletKeys.map((bKey, i) => (
               <li
                 key={i}
                 className="flex items-start gap-2 rounded-xl bg-[#070C14]/85 border border-white/[0.08] px-3 py-2 text-[11px] text-zinc-200 leading-snug"
@@ -122,7 +112,7 @@ export function QuickTourModal({ open, onComplete }) {
                   strokeWidth={2}
                   className="text-[var(--accent-primary,#39FF14)] shrink-0 mt-0.5"
                 />
-                <span>{b}</span>
+                <span>{t(bKey)}</span>
               </li>
             ))}
           </ul>
@@ -154,7 +144,7 @@ export function QuickTourModal({ open, onComplete }) {
               className="min-h-[44px] px-3.5 rounded-xl bg-zinc-900 border border-white/10 text-zinc-200 font-bold text-xs flex items-center gap-1 hover:bg-zinc-800 transition-colors"
             >
               <ArrowLeft size={14} />
-              <span>Back</span>
+              <span>{t('tour.back')}</span>
             </button>
           )}
 
@@ -169,11 +159,11 @@ export function QuickTourModal({ open, onComplete }) {
             {isLast ? (
               <>
                 <Play size={15} fill="currentColor" />
-                <span>Start Training</span>
+                <span>{t('tour.startTraining')}</span>
               </>
             ) : (
               <>
-                <span>Next</span>
+                <span>{t('tour.next')}</span>
                 <ArrowRight size={15} />
               </>
             )}

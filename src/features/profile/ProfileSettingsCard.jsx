@@ -1,5 +1,6 @@
 import {
   FileJson,
+  Globe,
   HelpCircle,
   Mic,
   MicOff,
@@ -10,6 +11,8 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { ACCENT_THEMES } from '../../lib/themeConfig';
+import { SUPPORTED_LANGUAGES } from '../../lib/i18n';
+import { useLanguage } from '../i18n/LanguageContext';
 import { triggerSetHaptic } from '../../lib/haptics';
 import { playGoChime, unlockAudio } from '../workout/audioCues';
 import {
@@ -26,6 +29,7 @@ export function ProfileSettingsCard({
   onExportJson,
 }) {
   const { showToast } = useToast();
+  const { lang, setLang, t } = useLanguage();
   const activeTheme = appProfile?.accent_theme || 'emerald';
   const soundEnabled = appProfile?.sound_enabled !== false;
   const hapticsEnabled = appProfile?.haptics_enabled !== false;
@@ -89,15 +93,66 @@ export function ProfileSettingsCard({
     }
   };
 
+  const handleSelectLanguage = async (nextLang) => {
+    triggerSetHaptic();
+    await setLang(nextLang);
+    showToast({
+      type: 'success',
+      title: nextLang === 'si' ? 'භාෂාව: සිංහල' : 'Language: English',
+      message:
+        nextLang === 'si'
+          ? 'සිංහල අතුරුමුහුණත සක්‍රීය කළා.'
+          : 'Switched app interface to English.',
+    });
+  };
+
   return (
     <div className="pro-card rounded-2xl p-4 space-y-4 border-white/12">
-      {/* Accent Theme Switcher */}
+      {/* 1-Tap EN / සිංහල Language Switcher */}
       <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-zinc-200">
+            <div className="w-7 h-7 rounded-lg bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 flex items-center justify-center">
+              <Globe size={14} strokeWidth={2} />
+            </div>
+            <span>{t('settings.language')}</span>
+          </div>
+          <span className="text-[10px] font-mono text-zinc-400">
+            {lang === 'si' ? 'සිංහල' : 'English'}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          {SUPPORTED_LANGUAGES.map((item) => {
+            const active = lang === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectLanguage(item.id)}
+                className={`min-h-[40px] px-3 rounded-xl border flex items-center justify-center gap-2 text-xs font-bold transition-all ${
+                  active
+                    ? 'bg-gradient-to-r from-[var(--accent-solid,#22C55E)]/20 to-[var(--accent-secondary,#06B6D4)]/20 border-[var(--accent-primary,#39FF14)] text-zinc-50 shadow-[0_0_14px_var(--accent-glow,rgba(57,255,20,0.2))]'
+                    : 'bg-[#070C14]/80 border-white/[0.08] text-zinc-400 hover:border-white/25 hover:text-zinc-200'
+                }`}
+              >
+                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-black/40 border border-white/10">
+                  {item.shortLabel}
+                </span>
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Accent Theme Switcher */}
+      <div className="pt-3 border-t border-white/10 space-y-2.5">
         <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-zinc-200">
           <div className="w-7 h-7 rounded-lg bg-violet-500/15 border border-violet-400/35 text-violet-300 flex items-center justify-center">
             <Palette size={14} strokeWidth={2} />
           </div>
-          <span>Neon Accent Theme</span>
+          <span>{t('settings.accentTheme')}</span>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
@@ -137,8 +192,8 @@ export function ProfileSettingsCard({
               {soundEnabled ? <Volume2 size={14} strokeWidth={2} /> : <VolumeX size={14} strokeWidth={2} />}
             </div>
             <div className="text-left">
-              <p className="text-xs font-bold text-zinc-100">Timer Sound Effects</p>
-              <p className="text-[10px] text-zinc-500">3-2-1 beeps &amp; finish chimes</p>
+              <p className="text-xs font-bold text-zinc-100">{t('settings.soundTitle')}</p>
+              <p className="text-[10px] text-zinc-500">{t('settings.soundDesc')}</p>
             </div>
           </div>
           <span
@@ -148,7 +203,7 @@ export function ProfileSettingsCard({
                 : 'bg-zinc-900 border-white/10 text-zinc-500'
             }`}
           >
-            {soundEnabled ? 'ON' : 'OFF'}
+            {soundEnabled ? t('settings.on') : t('settings.off')}
           </span>
         </button>
 
@@ -162,8 +217,8 @@ export function ProfileSettingsCard({
               <Vibrate size={14} strokeWidth={2} />
             </div>
             <div className="text-left">
-              <p className="text-xs font-bold text-zinc-100">Vibration / Haptics</p>
-              <p className="text-[10px] text-zinc-500">Tactile pulse on set checks &amp; unlocks</p>
+              <p className="text-xs font-bold text-zinc-100">{t('settings.hapticsTitle')}</p>
+              <p className="text-[10px] text-zinc-500">{t('settings.hapticsDesc')}</p>
             </div>
           </div>
           <span
@@ -173,7 +228,7 @@ export function ProfileSettingsCard({
                 : 'bg-zinc-900 border-white/10 text-zinc-500'
             }`}
           >
-            {hapticsEnabled ? 'ON' : 'OFF'}
+            {hapticsEnabled ? t('settings.on') : t('settings.off')}
           </span>
         </button>
 
@@ -188,11 +243,11 @@ export function ProfileSettingsCard({
               {voiceEnabled ? <Mic size={14} strokeWidth={2} /> : <MicOff size={14} strokeWidth={2} />}
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-bold text-zinc-100 truncate">Hands-Free Voice Coach</p>
+              <p className="text-xs font-bold text-zinc-100 truncate">{t('settings.voiceTitle')}</p>
               <p className="text-[10px] text-zinc-500 truncate">
                 {voiceSupported
-                  ? 'Spoken countdowns, halfway & rest cues'
-                  : 'Not supported on this browser'}
+                  ? t('settings.voiceDesc')
+                  : t('settings.voiceUnsupported')}
               </p>
             </div>
           </button>
@@ -205,7 +260,7 @@ export function ProfileSettingsCard({
                 className="min-h-[28px] px-2 rounded-lg bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-500/25 text-[10px] font-bold flex items-center gap-1"
               >
                 <Play size={10} fill="currentColor" />
-                <span>Test</span>
+                <span>{t('settings.test')}</span>
               </button>
             )}
             <button
@@ -217,7 +272,7 @@ export function ProfileSettingsCard({
                   : 'bg-zinc-900 border-white/10 text-zinc-500'
               }`}
             >
-              {voiceEnabled ? 'ON' : 'OFF'}
+              {voiceEnabled ? t('settings.on') : t('settings.off')}
             </button>
           </div>
         </div>
@@ -231,7 +286,7 @@ export function ProfileSettingsCard({
           className="min-h-[40px] px-3 rounded-xl bg-cyan-500/12 border border-cyan-400/35 text-cyan-200 hover:bg-cyan-500/20 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
         >
           <HelpCircle size={14} strokeWidth={2} />
-          <span>Help &amp; Quick Tour</span>
+          <span>{t('settings.helpTour')}</span>
         </button>
 
         <button
@@ -240,7 +295,7 @@ export function ProfileSettingsCard({
           className="min-h-[40px] px-3 rounded-xl bg-white/[0.05] border border-white/15 text-zinc-200 hover:bg-white/[0.1] text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
         >
           <FileJson size={14} strokeWidth={2} />
-          <span>Export Progress (JSON)</span>
+          <span>{t('settings.exportJson')}</span>
         </button>
       </div>
     </div>

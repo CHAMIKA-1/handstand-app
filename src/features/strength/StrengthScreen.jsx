@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { CalendarCheck2, ChevronRight, Dumbbell, HeartPulse, Scale, Sparkles } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
+import { useUserAppProfile } from '../profile/UserAppProfileContext';
+import { useLanguage } from '../i18n/LanguageContext';
+import { syncLeaderboardIfOptedIn } from '../leaderboard/leaderboardRepo';
 import { toLocalDateString } from '../progression/progression';
 import { canAccessStrength } from './strengthAuth';
 import { getDayTheme } from './dayThemes';
@@ -30,13 +33,15 @@ import { BulkProgressTab } from './BulkProgressTab';
 import { StrengthSkeleton } from '../../components/common/SkeletonCard';
 
 const SUB_TABS = [
-  { id: 'strength', label: 'Strength', icon: Dumbbell },
-  { id: 'routine', label: 'Daily Routine', icon: CalendarCheck2 },
-  { id: 'bulk', label: 'Bulk Progress', icon: Scale },
+  { id: 'strength', labelKey: 'strength.tabStrength', icon: Dumbbell },
+  { id: 'routine', labelKey: 'strength.tabRoutine', icon: CalendarCheck2 },
+  { id: 'bulk', labelKey: 'strength.tabBulk', icon: Scale },
 ];
 
 export function StrengthScreen() {
   const { user, session } = useAuth();
+  const { appProfile } = useUserAppProfile();
+  const { t } = useLanguage();
   const location = useLocation();
   const isAllowed = canAccessStrength(user, session);
   const userId = user?.id || session?.user?.id || '';
@@ -125,13 +130,6 @@ export function StrengthScreen() {
     return () => window.clearInterval(id);
   }, [userId, isAllowed, todayRoutineLog?.log_date, loadAll]);
 
-  // Redirect unauthenticated visitors to /login
-  if (!isAllowed) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
-  }
-
-  const activeTheme = getDayTheme(viewedCycleDay || cycleState?.current_day || 1);
-
   const recoverySummary = useMemo(() => {
     const hsLogs = userId ? getLocalHandstandLogs(userId) : [];
     return computeMuscleRecovery({
@@ -140,14 +138,26 @@ export function StrengthScreen() {
     });
   }, [userId, workoutLogs]);
 
+  // Redirect unauthenticated visitors to /login
+  if (!isAllowed) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  const activeTheme = getDayTheme(viewedCycleDay || cycleState?.current_day || 1);
+
   const handleWorkoutCompleted = async (result) => {
     setCycleState(result.cycleState);
-    setWorkoutLogs((prev) => [result.log, ...prev]);
+    const updatedLogs = [result.log, ...workoutLogs];
+    setWorkoutLogs(updatedLogs);
     if (result.routineLog) {
       setTodayRoutineLog(result.routineLog);
     }
     const routineRes = await fetchDailyRoutineHistory(userId);
     setRoutineStreak(computeRoutineStreak(routineRes.history));
+    syncLeaderboardIfOptedIn(userId, appProfile, {
+      strengthLogs: updatedLogs,
+      routineHistory: routineRes.history,
+    }).catch(() => {});
   };
 
   const handleSwitchCycleDay = async (dayNumber) => {
@@ -202,10 +212,10 @@ export function StrengthScreen() {
             style={{ color: activeTheme.primaryHex }}
           >
             <Sparkles size={11} />
-            <span>4-Day Cycle &amp; Daily Habits</span>
+            <span>{t('strength.eyebrow')}</span>
           </div>
           <h1 className="text-lg font-black tracking-tight text-zinc-50 leading-tight">
-            Strength &amp; Daily Routine
+            {t('strength.title')}
           </h1>
         </div>
 
@@ -243,7 +253,7 @@ export function StrengthScreen() {
                 style={isActive ? { color: activeTheme.primaryHex } : undefined}
                 className={isActive ? '' : 'text-zinc-500'}
               />
-              <span className="truncate">{tab.label}</span>
+              <span className="truncate">{t(tab.labelKey)}</span>
             </button>
           );
         })}
@@ -265,7 +275,7 @@ export function StrengthScreen() {
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-bold text-zinc-100 flex items-center gap-1.5">
-                  <span>Body Recovery</span>
+                  <span>{t('strength.bodyRecovery')}</span>
                   <span className="font-mono text-emerald-300 tabular-nums">
                     {recoverySummary.overallReadinessPct}%
                   </span>

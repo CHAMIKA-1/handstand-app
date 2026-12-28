@@ -25,6 +25,7 @@ import {
 } from './strengthData';
 import { InlineBlockTimer } from './StrengthTimerControls';
 import { triggerSetHaptic } from '../../lib/haptics';
+import { useLanguage } from '../i18n/LanguageContext';
 
 function getLiveMinutes(date = new Date()) {
   return date.getHours() * 60 + date.getMinutes();
@@ -323,6 +324,7 @@ export function DailyRoutineTab({
   onJumpToStrength,
 }) {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const [nowDate, setNowDate] = useState(() => new Date());
   const [customizeOpen, setCustomizeOpen] = useState(false);
 
@@ -492,7 +494,7 @@ export function DailyRoutineTab({
             className="min-h-[34px] px-3 rounded-xl bg-cyan-500/15 border border-cyan-400/45 text-cyan-200 hover:bg-cyan-500/25 text-[11px] font-bold flex items-center gap-1.5 shrink-0 transition-all"
           >
             <SlidersHorizontal size={12} />
-            <span>Customize Routine</span>
+            <span>{t('strength.customizeRoutine')}</span>
           </button>
         </div>
       </div>

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import phases from '../../data/phases.json';
 import exercisesData from '../../data/exercises.json';
+import { useLanguage } from '../i18n/LanguageContext';
 
 function getExerciseName(id) {
   return exercisesData.find((e) => e.id === id)?.name || id;
@@ -25,6 +26,7 @@ export function TodayCard({
   onOpenFreestanding,
   isRestCompleting = false,
 }) {
+  const { t } = useLanguage();
   if (!dayInfo) return null;
 
   const phaseDef = phases.find((p) => p.phase === Number(dayInfo.phase)) || phases[0];
@@ -46,7 +48,7 @@ export function TodayCard({
       <div className="relative flex items-center justify-between gap-2 mb-3">
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/50 text-[10px] font-mono font-black uppercase tracking-wider text-neon">
           <span className="w-2 h-2 rounded-full bg-neon animate-pulse shadow-[0_0_8px_#39FF14]" />
-          <span>Today&apos;s Workout</span>
+          <span>{t('workout.todaysWorkout')}</span>
         </span>
 
         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#070C14]/90 border border-white/10 font-mono text-[11px] font-bold text-orange-300 shrink-0">
@@ -73,7 +75,7 @@ export function TodayCard({
       {/* Progress Track */}
       <div className="relative mt-3 space-y-1">
         <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400">
-          <span>6-Month Progress</span>
+          <span>{t('workout.sixMonthProgress')}</span>
           <span className="text-emerald-300 font-bold">
             {`${completedCount}/182 days (${overallPct}%)`}
           </span>
@@ -142,15 +144,15 @@ export function TodayCard({
             {isRestCompleting ? (
               <>
                 <Loader2 size={16} className="animate-spin" />
-                <span>Completing Rest Day...</span>
+                <span>{t('workout.completingRest')}</span>
               </>
             ) : (
               <>
                 <Coffee size={16} />
                 <span>
                   {dayInfo.day < 182
-                    ? `Complete Rest Day ${dayInfo.day} & Unlock Day ${dayInfo.day + 1}`
-                    : `Complete Final Day ${dayInfo.day}`}
+                    ? t('workout.completeRestDay', { day: dayInfo.day, next: dayInfo.day + 1 })
+                    : t('workout.completeFinalDay', { day: dayInfo.day })}
                 </span>
               </>
             )}
@@ -162,7 +164,7 @@ export function TodayCard({
               className="w-full min-h-[50px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#F97316] via-[#F59E0B] to-[#FACC15] text-zinc-950 font-black text-sm flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] transition-all shadow-[0_0_24px_rgba(245,158,11,0.35)]"
             >
               <Award size={17} />
-              <span>{`Start Day ${dayInfo.day} Workout / Test`}</span>
+              <span>{t('workout.startDayTest', { day: dayInfo.day })}</span>
             </Link>
           </div>
         ) : (
@@ -171,7 +173,7 @@ export function TodayCard({
             className="w-full min-h-[50px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#22C55E] via-[#39FF14] to-[#06B6D4] text-zinc-950 font-black text-sm flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] transition-all shadow-[0_0_24px_rgba(57,255,20,0.32)]"
           >
             <Play size={16} fill="currentColor" />
-            <span>{`Start Day ${dayInfo.day} Workout`}</span>
+            <span>{t('workout.startDayWorkout', { day: dayInfo.day })}</span>
           </Link>
         )}
 
@@ -182,7 +184,7 @@ export function TodayCard({
             className="w-full min-h-[38px] rounded-xl bg-[#070C14]/80 border border-cyan-500/30 text-cyan-300 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-cyan-950/40 active:scale-[0.98] transition-all"
           >
             <Timer size={13} />
-            <span>Launch Freestanding Hold Stopwatch</span>
+            <span>{t('workout.launchStopwatch')}</span>
           </button>
         )}
       </div>

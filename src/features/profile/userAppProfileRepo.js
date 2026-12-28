@@ -3,6 +3,7 @@ import { isLocalModeEnabled } from '../../lib/localStore';
 import { getSoundEnabled, setSoundEnabled } from '../workout/audioCues';
 import { getHapticsEnabled, setHapticsEnabled } from '../../lib/haptics';
 import { getVoiceCoachEnabled, setVoiceCoachEnabled } from '../../lib/voiceCoach';
+import { getStoredLanguage, setStoredLanguage } from '../../lib/i18n';
 
 function profileKey(userId) {
   return `user_app_profile_v1_${String(userId || 'anonymous')}`;
@@ -61,6 +62,11 @@ export function buildDefaultAppProfile(user, legacyProfile = null) {
     sound_enabled: getSoundEnabled(),
     haptics_enabled: getHapticsEnabled(),
     voice_coach_enabled: getVoiceCoachEnabled(),
+    language: getStoredLanguage(),
+    leaderboard_opted_in: false,
+    streak_freezes_remaining: 1,
+    last_freeze_week: null,
+    frozen_dates: [],
     onboarding_seen: false,
     updated_at: null,
   };
@@ -120,6 +126,9 @@ export async function saveUserAppProfile(userId, patch, currentProfile = {}) {
   if (typeof next.voice_coach_enabled === 'boolean') {
     setVoiceCoachEnabled(next.voice_coach_enabled);
   }
+  if (next.language === 'en' || next.language === 'si') {
+    setStoredLanguage(next.language);
+  }
 
   writeLocal(userId, next);
 
@@ -128,13 +137,36 @@ export async function saveUserAppProfile(userId, patch, currentProfile = {}) {
   }
 
   try {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('user_app_profiles')
       .upsert(next, { onConflict: 'user_id' })
       .select()
       .maybeSingle();
 
-    if (error) throw error;
+    // Graceful fallback if optional V3 columns (language / streak_freezes_remaining / etc.)
+    // have not been migrated on the remote table yet — persist base columns cleanly.
+    if (error) {
+      const basePayload = {
+        user_id: userId,
+        display_name: next.display_name,
+        fitness_goal: next.fitness_goal,
+        avatar_url: next.avatar_url,
+        avatar_preset: next.avatar_preset,
+        accent_theme: next.accent_theme,
+        sound_enabled: next.sound_enabled,
+        haptics_enabled: next.haptics_enabled,
+        voice_coach_enabled: next.voice_coach_enabled,
+        onboarding_seen: next.onboarding_seen,
+        updated_at: next.updated_at,
+      };
+      const retry = await supabase
+        .from('user_app_profiles')
+        .upsert(basePayload, { onConflict: 'user_id' })
+        .select()
+        .maybeSingle();
+      if (retry.error) throw retry.error;
+      data = retry.data;
+    }
 
     // Also mirror display_name & avatar_url into Supabase Auth user_metadata
     if (patch.display_name !== undefined || patch.avatar_url !== undefined) {

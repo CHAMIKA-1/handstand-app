@@ -10,6 +10,7 @@ import { HelpSafetyModal } from '../../components/onboarding/HelpSafetyModal';
 import { useAuth } from '../auth/useAuth';
 import { useProgression } from '../progression/useProgression';
 import { useUserAppProfile } from '../profile/UserAppProfileContext';
+import { useLanguage } from '../i18n/LanguageContext';
 import { isAdminUser } from '../admin/adminAuth';
 
 export function AppShell() {
@@ -23,6 +24,7 @@ export function AppShell() {
     openQuickTour,
     markOnboardingSeen,
   } = useUserAppProfile();
+  const { lang, setLang } = useLanguage();
 
   const [helpOpen, setHelpOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(() =>
@@ -134,6 +136,38 @@ export function AppShell() {
                   <span>Admin</span>
                 </Link>
               )}
+
+              {/* Compact EN | සිං Language Toggle Pill */}
+              <div
+                role="group"
+                aria-label="Language switcher"
+                className="flex items-center p-0.5 rounded-full bg-zinc-900/95 border border-white/12 text-[10px] font-bold"
+              >
+                <button
+                  type="button"
+                  onClick={() => setLang('en')}
+                  aria-pressed={lang === 'en'}
+                  className={`px-2 py-0.5 rounded-full transition-all ${
+                    lang === 'en'
+                      ? 'bg-[var(--accent-primary,#39FF14)] text-zinc-950 font-black shadow-[0_0_10px_var(--accent-glow,rgba(57,255,20,0.35))]'
+                      : 'text-zinc-400 hover:text-zinc-100'
+                  }`}
+                >
+                  EN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLang('si')}
+                  aria-pressed={lang === 'si'}
+                  className={`px-2 py-0.5 rounded-full transition-all ${
+                    lang === 'si'
+                      ? 'bg-[var(--accent-primary,#39FF14)] text-zinc-950 font-black shadow-[0_0_10px_var(--accent-glow,rgba(57,255,20,0.35))]'
+                      : 'text-zinc-400 hover:text-zinc-100'
+                  }`}
+                >
+                  සිං
+                </button>
+              </div>
 
               <button
                 type="button"

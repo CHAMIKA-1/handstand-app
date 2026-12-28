@@ -34,6 +34,7 @@ import {
   FloatingRestTimer,
 } from './StrengthTimerControls';
 import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
+import { useLanguage } from '../i18n/LanguageContext';
 import { playCompletionTone, unlockAudio, getSoundEnabled } from '../workout/audioCues';
 import { triggerSetHaptic, triggerCelebrateHaptic } from '../../lib/haptics';
 
@@ -223,6 +224,7 @@ export function StrengthWorkoutTab({
   onSwitchCycleDay,
   onSelectedDayChange,
 }) {
+  const { t, getExerciseSubtitle } = useLanguage();
   const activeCycleDay = cycleState?.current_day || 1;
   const [selectedDay, setSelectedDay] = useState(activeCycleDay);
   const dayConfig = useMemo(() => getCycleDayConfig(selectedDay), [selectedDay]);
@@ -503,7 +505,7 @@ export function StrengthWorkoutTab({
                 className="min-h-[34px] px-2.5 rounded-xl bg-black/75 border border-white/20 text-zinc-100 hover:border-white/45 text-[11px] font-bold flex items-center gap-1.5 transition-all"
               >
                 <Maximize2 size={12} strokeWidth={2.2} />
-                <span>Focus Mode</span>
+                <span>{t('workout.focusMode')}</span>
               </button>
               <div className="text-right tabular-nums">
                 <p
@@ -638,6 +640,11 @@ export function StrengthWorkoutTab({
                       <h3 className="text-sm font-extrabold text-zinc-50 mt-1.5 leading-snug">
                         {exercise.name}
                       </h3>
+                      {getExerciseSubtitle(exercise.id) && (
+                        <p className="text-[11px] text-amber-200/90 mt-0.5 leading-snug">
+                          {getExerciseSubtitle(exercise.id)}
+                        </p>
+                      )}
                       {/* Beginner 1-line exercise cue tooltip */}
                       <p className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-zinc-300/90 bg-white/[0.04] border border-white/[0.09] rounded-lg px-2 py-0.5 max-w-full">
                         <span className="truncate">
@@ -803,7 +810,7 @@ export function StrengthWorkoutTab({
               ? 'Saving Session...'
               : dayConfig.isRestDay
                 ? 'Complete Rest Day & Advance to Day 1'
-                : "Complete Today's Workout"}
+                : t('strength.completeWorkout')}
           </span>
         </button>
 

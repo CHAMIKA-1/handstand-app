@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { registerSW } from 'virtual:pwa-register';
 import { AuthProvider } from './features/auth/AuthContext';
 import { UserAppProfileProvider } from './features/profile/UserAppProfileContext';
+import { LanguageProvider } from './features/i18n/LanguageContext';
 import { ToastProvider } from './components/common/ToastContext';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import App from './App';
@@ -38,9 +39,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <BrowserRouter>
         <AuthProvider>
           <UserAppProfileProvider>
-            <ToastProvider>
-              <App />
-            </ToastProvider>
+            <LanguageProvider>
+              <ToastProvider>
+                <App />
+              </ToastProvider>
+            </LanguageProvider>
           </UserAppProfileProvider>
         </AuthProvider>
       </BrowserRouter>

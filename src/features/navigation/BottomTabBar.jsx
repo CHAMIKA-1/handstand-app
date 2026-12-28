@@ -2,28 +2,33 @@ import { NavLink } from 'react-router-dom';
 import { Dumbbell, MapPin, Activity, User } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import { canAccessStrength } from '../strength/strengthAuth';
+import { useLanguage } from '../i18n/LanguageContext';
 
 const baseNavItems = [
   {
     name: 'Workout',
+    labelKey: 'nav.workout',
     to: '/',
     icon: Dumbbell,
     accent: 'neon',
   },
   {
     name: 'Roadmap',
+    labelKey: 'nav.roadmap',
     to: '/roadmap',
     icon: MapPin,
     accent: 'neon',
   },
   {
     name: 'Health',
+    labelKey: 'nav.health',
     to: '/health',
     icon: Activity,
     accent: 'neon',
   },
   {
     name: 'Profile',
+    labelKey: 'nav.profile',
     to: '/profile',
     icon: User,
     accent: 'neon',
@@ -32,6 +37,7 @@ const baseNavItems = [
 
 const strengthTabItem = {
   name: 'Strength',
+  labelKey: 'nav.strength',
   to: '/strength',
   icon: Dumbbell,
   accent: 'amber',
@@ -39,6 +45,7 @@ const strengthTabItem = {
 
 export function BottomTabBar() {
   const { user, session } = useAuth();
+  const { t } = useLanguage();
   const showStrengthTab = canAccessStrength(user, session);
   const navItems = showStrengthTab ? [...baseNavItems, strengthTabItem] : baseNavItems;
 
@@ -123,7 +130,7 @@ export function BottomTabBar() {
                       showStrengthTab ? 'text-[10px]' : 'text-[11px]'
                     }`}
                   >
-                    {item.name}
+                    {t(item.labelKey)}
                   </span>
                 </>
               )}

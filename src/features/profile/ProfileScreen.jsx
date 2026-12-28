@@ -12,10 +12,23 @@ import {
   fetchStrengthWorkoutLogs,
 } from '../strength/strengthRepo';
 import { computeUserAchievements } from '../achievements/achievementsEngine';
+import { computeAthleteXpAndRank } from '../gamification/xpRankEngine';
+import {
+  activateStreakFreezeForToday,
+  getExpressWorkoutLogs,
+  getStreakFreezeState,
+} from '../gamification/streakFreeze';
 import { AchievementBadgesGrid } from '../../components/profile/AchievementBadgesGrid';
+import { AthleteRankCard } from '../../components/profile/AthleteRankCard';
+import { LeaderboardModal } from '../../components/leaderboard/LeaderboardModal';
+import {
+  StreakFreezeModal,
+  StreakFreezePill,
+} from '../../components/gamification/StreakFreezeModal';
 import { ProfileIdentityCard } from './ProfileIdentityCard';
 import { ProfileSettingsCard } from './ProfileSettingsCard';
 import { HelpSafetyModal } from '../../components/onboarding/HelpSafetyModal';
+import { useLanguage } from '../i18n/LanguageContext';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { useToast } from '../../components/common/ToastContext';
 import { BrandLogo } from '../navigation/BrandLogo';
@@ -38,6 +51,7 @@ import {
   TriangleAlert,
   X,
   Trophy,
+  Users,
 } from 'lucide-react';
 
 function ResetProgressModal({ open, mode = 'handstand', resetting, onConfirm, onClose }) {
@@ -143,6 +157,7 @@ function ResetProgressModal({ open, mode = 'handstand', resetting, onConfirm, on
 export function ProfileScreen() {
   const { user, profile, session, signOut } = useAuth();
   const { showToast } = useToast();
+  const { t } = useLanguage();
   const {
     appProfile,
     updateAppProfile,
@@ -156,6 +171,7 @@ export function ProfileScreen() {
     completedDays,
     workoutLogs,
     phaseTestResults,
+    refreshProgression,
     resetHandstandToDayOne,
     resetEverythingToDayOne,
   } = useProgression();
@@ -171,19 +187,23 @@ export function ProfileScreen() {
   const [resetModalMode, setResetModalMode] = useState(null);
   const [resetting, setResetting] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [freezeOpen, setFreezeOpen] = useState(false);
+  const [activatingFreeze, setActivatingFreeze] = useState(false);
 
-  // Telemetry for dynamic 8 Achievement Badges
+  // Telemetry for dynamic 8 Achievement Badges + XP Rank + Leaderboard
   const [badgeData, setBadgeData] = useState({
     holds: [],
     strengthLogs: [],
     routineHistory: [],
+    expressLogs: [],
   });
 
   useEffect(() => {
     let active = true;
     const loadBadgeStats = () => {
       if (!user?.id) {
-        setBadgeData({ holds: [], strengthLogs: [], routineHistory: [] });
+        setBadgeData({ holds: [], strengthLogs: [], routineHistory: [], expressLogs: [] });
         return;
       }
       Promise.all([
@@ -196,6 +216,7 @@ export function ProfileScreen() {
           holds: Array.isArray(holds) ? holds : [],
           strengthLogs: Array.isArray(strengthLogs) ? strengthLogs : [],
           routineHistory: Array.isArray(routineRes?.history) ? routineRes.history : [],
+          expressLogs: getExpressWorkoutLogs(user.id),
         });
       });
     };
@@ -228,6 +249,65 @@ export function ProfileScreen() {
     [unlockedDay, progression?.current_phase, progression?.current_streak, completedDays.length, badgeData]
   );
 
+  const xpState = useMemo(
+    () =>
+      computeAthleteXpAndRank({
+        completedDaysCount: completedDays.length,
+        strengthLogs: badgeData.strengthLogs,
+        routineHistory: badgeData.routineHistory,
+        holds: badgeData.holds,
+        expressLogs: badgeData.expressLogs,
+      }),
+    [completedDays.length, badgeData]
+  );
+
+  const freezeState = useMemo(
+    () => getStreakFreezeState(appProfile, user?.id),
+    [appProfile, user?.id]
+  );
+
+  const todayStr = toLocalDateString();
+  const trainedToday = useMemo(() => {
+    const hsToday = (workoutLogs || []).some(
+      (l) => (l?.completed_on || (l?.completed_at ? toLocalDateString(l.completed_at) : null)) === todayStr
+    );
+    const strToday = (badgeData.strengthLogs || []).some(
+      (l) => (l?.workout_date || (l?.completed_at ? toLocalDateString(l.completed_at) : null)) === todayStr
+    );
+    const expToday = (badgeData.expressLogs || []).some(
+      (l) => (l?.completed_on || (l?.completed_at ? toLocalDateString(l.completed_at) : null)) === todayStr
+    );
+    return hsToday || strToday || expToday;
+  }, [workoutLogs, badgeData.strengthLogs, badgeData.expressLogs, todayStr]);
+
+  const handleActivateFreeze = async () => {
+    if (!user?.id || activatingFreeze) return;
+    setActivatingFreeze(true);
+    try {
+      await activateStreakFreezeForToday({
+        userId: user.id,
+        appProfile,
+        updateAppProfile,
+        progression,
+      });
+      await refreshProgression();
+      setFreezeOpen(false);
+      showToast({
+        type: 'success',
+        title: 'Streak Freeze Activated',
+        message: 'Your streak is protected for today. Refreshes next Monday.',
+      });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Could Not Activate Freeze',
+        message: err?.message || 'Unable to activate streak freeze.',
+      });
+    } finally {
+      setActivatingFreeze(false);
+    }
+  };
+
   const userEmail = user?.email || '';
   const currentPhase = progression?.current_phase || 1;
   const currentDay = unlockedDay || 1;
@@ -240,7 +320,7 @@ export function ProfileScreen() {
     try {
       if (resetModalMode === 'full') {
         await resetEverythingToDayOne();
-        setBadgeData({ holds: [], strengthLogs: [], routineHistory: [] });
+        setBadgeData({ holds: [], strengthLogs: [], routineHistory: [], expressLogs: [] });
         setResetModalMode(null);
         showToast({
           type: 'success',
@@ -349,6 +429,38 @@ export function ProfileScreen() {
         onRemoveAvatar={removeAvatar}
       />
 
+      {/* Athlete Rank & XP Progress Card */}
+      <AthleteRankCard xpState={xpState} />
+
+      {/* Opt-In Community Leaderboard Launcher */}
+      <button
+        type="button"
+        onClick={() => setLeaderboardOpen(true)}
+        className="w-full text-left relative overflow-hidden rounded-2xl p-4 bg-gradient-to-r from-amber-500/18 via-[#0E1624] to-violet-500/18 border border-amber-400/45 shadow-[0_0_24px_rgba(245,158,11,0.14)] flex items-center justify-between gap-3 hover:border-amber-300 transition-all group"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-yellow-300 via-amber-400 to-orange-500 text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(250,204,21,0.4)]">
+            <Trophy size={20} strokeWidth={2.2} />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">
+              <Users size={10} />
+              <span>{appProfile?.leaderboard_opted_in ? 'Opted In • Live' : 'Privacy Opt-In'}</span>
+            </div>
+            <h3 className="text-sm font-extrabold text-zinc-50 truncate">
+              {t('leaderboard.title')}
+            </h3>
+            <p className="text-[11px] text-zinc-300/85 truncate">
+              {t('leaderboard.subtitle')}
+            </p>
+          </div>
+        </div>
+        <ChevronRight
+          size={18}
+          className="text-amber-300 shrink-0 group-hover:translate-x-1 transition-transform"
+        />
+      </button>
+
       {/* Quick Shortcut to Strength & Daily Routine */}
       {canOpenStrength && (
         <Link
@@ -427,6 +539,18 @@ export function ProfileScreen() {
               {progression?.current_streak || 0}d
             </p>
           </div>
+        </div>
+
+        {/* Weekly Streak Freeze Row */}
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-[#070C14]/85 border border-sky-500/20 px-3 py-2">
+          <span className="text-[11px] font-semibold text-zinc-300">
+            {t('freeze.title')}
+          </span>
+          <StreakFreezePill
+            freezeState={freezeState}
+            onClick={() => setFreezeOpen(true)}
+            compact
+          />
         </div>
 
         <div className="flex flex-col sm:flex-row gap-2 pt-1">
@@ -543,7 +667,7 @@ export function ProfileScreen() {
           <span>About Application</span>
         </div>
         <div className="flex items-center justify-between gap-3">
-          <BrandLogo size={44} showWordmark={true} subtitle="Version 2.0 • Handstand & Strength" />
+          <BrandLogo size={44} showWordmark={true} subtitle="Version 3.0 • Handstand & Strength" />
         </div>
       </div>
 
@@ -583,6 +707,24 @@ export function ProfileScreen() {
         resetting={resetting}
         onConfirm={handleConfirmReset}
         onClose={() => setResetModalMode(null)}
+      />
+      <LeaderboardModal
+        open={leaderboardOpen}
+        onClose={() => setLeaderboardOpen(false)}
+        userId={user?.id}
+        appProfile={appProfile}
+        updateAppProfile={updateAppProfile}
+        xpState={xpState}
+        currentStreak={progression?.current_streak || 0}
+      />
+      <StreakFreezeModal
+        open={freezeOpen}
+        onClose={() => setFreezeOpen(false)}
+        freezeState={freezeState}
+        streak={progression?.current_streak || 0}
+        trainedToday={trainedToday}
+        activating={activatingFreeze}
+        onConfirmActivate={handleActivateFreeze}
       />
     </div>
   );

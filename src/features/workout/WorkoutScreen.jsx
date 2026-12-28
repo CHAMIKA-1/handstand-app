@@ -1,13 +1,31 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShieldAlert, Compass, Dumbbell, Timer } from 'lucide-react';
+import { ShieldAlert, Compass, Dumbbell, Timer, Zap, ChevronRight } from 'lucide-react';
 import workoutPlan from '../../data/workoutPlan.json';
 import { useAuth } from '../auth/useAuth';
 import { useProgression } from '../progression/useProgression';
 import { useUserAppProfile } from '../profile/UserAppProfileContext';
-import { getDayInfo } from '../progression/progression';
-import { getLocalWorkoutLogs } from '../strength/strengthRepo';
+import { useLanguage } from '../i18n/LanguageContext';
+import { getDayInfo, toLocalDateString } from '../progression/progression';
+import {
+  fetchDailyRoutineHistory,
+  fetchStrengthWorkoutLogs,
+  getLocalWorkoutLogs,
+} from '../strength/strengthRepo';
+import { getFreestandingHolds } from '../health/trackingRepo';
+import { computeAthleteXpAndRank } from '../gamification/xpRankEngine';
+import {
+  activateStreakFreezeForToday,
+  getExpressWorkoutLogs,
+  getStreakFreezeState,
+  recordExpressWorkout,
+} from '../gamification/streakFreeze';
+import { syncLeaderboardIfOptedIn } from '../leaderboard/leaderboardRepo';
 import { WorkoutSkeleton } from '../../components/common/SkeletonCard';
+import { useToast } from '../../components/common/ToastContext';
+import { LeaderboardModal } from '../../components/leaderboard/LeaderboardModal';
+import { ExpressWorkoutModal } from '../../components/workout/ExpressWorkoutModal';
+import { StreakFreezeModal } from '../../components/gamification/StreakFreezeModal';
 import { HomeGreetingHeader } from './HomeGreetingHeader';
 import { TodayCard } from './TodayCard';
 import { WeekAccordion } from './WeekAccordion';
@@ -19,7 +37,10 @@ import { triggerCelebrateHaptic } from '../../lib/haptics';
 export function WorkoutScreen() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { appProfile } = useUserAppProfile();
+  const { appProfile, updateAppProfile } = useUserAppProfile();
+  const { t } = useLanguage();
+  const { showToast } = useToast();
+
   const {
     progression,
     unlockedDay,
@@ -28,12 +49,64 @@ export function WorkoutScreen() {
     phaseTestResults,
     loading,
     completeRestDay,
+    refreshProgression,
   } = useProgression();
 
   const [activeMode, setActiveMode] = useState('plan'); // 'plan' | 'freestanding'
   const [openWeek, setOpenWeek] = useState(1);
   const [isRestCompleting, setIsRestCompleting] = useState(false);
   const [unlockModal, setUnlockModal] = useState(null);
+
+  // V3 modals & live telemetry
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [expressOpen, setExpressOpen] = useState(false);
+  const [freezeOpen, setFreezeOpen] = useState(false);
+  const [activatingFreeze, setActivatingFreeze] = useState(false);
+  const [extraStats, setExtraStats] = useState({
+    holds: [],
+    strengthLogs: [],
+    routineHistory: [],
+    expressLogs: [],
+  });
+
+  const loadExtraStats = useCallback(() => {
+    if (!user?.id) {
+      setExtraStats({ holds: [], strengthLogs: [], routineHistory: [], expressLogs: [] });
+      return;
+    }
+    const localExpress = getExpressWorkoutLogs(user.id);
+    const localStrength = getLocalWorkoutLogs(user.id);
+    setExtraStats((prev) => ({
+      ...prev,
+      strengthLogs: prev.strengthLogs.length ? prev.strengthLogs : localStrength,
+      expressLogs: localExpress,
+    }));
+
+    Promise.all([
+      getFreestandingHolds(user.id).catch(() => []),
+      fetchStrengthWorkoutLogs(user.id, 120).catch(() => localStrength),
+      fetchDailyRoutineHistory(user.id, 90).catch(() => ({ history: [] })),
+    ]).then(([holds, sLogs, routineRes]) => {
+      setExtraStats({
+        holds: Array.isArray(holds) ? holds : [],
+        strengthLogs: Array.isArray(sLogs) ? sLogs : [],
+        routineHistory: Array.isArray(routineRes?.history) ? routineRes.history : [],
+        expressLogs: getExpressWorkoutLogs(user.id),
+      });
+    });
+  }, [user?.id]);
+
+  useEffect(() => {
+    loadExtraStats();
+    if (typeof window === 'undefined') return undefined;
+    const handleSync = () => loadExtraStats();
+    window.addEventListener('handstand-progression-updated', handleSync);
+    window.addEventListener('strength-data-reset', handleSync);
+    return () => {
+      window.removeEventListener('handstand-progression-updated', handleSync);
+      window.removeEventListener('strength-data-reset', handleSync);
+    };
+  }, [loadExtraStats]);
 
   // Group workoutPlan into 26 weeks
   const weeksData = useMemo(() => {
@@ -68,6 +141,37 @@ export function WorkoutScreen() {
     return getDayInfo(unlockedDay) || workoutPlan[0];
   }, [unlockedDay]);
 
+  const xpState = useMemo(
+    () =>
+      computeAthleteXpAndRank({
+        completedDaysCount: completedDays.length,
+        strengthLogs: extraStats.strengthLogs,
+        routineHistory: extraStats.routineHistory,
+        holds: extraStats.holds,
+        expressLogs: extraStats.expressLogs,
+      }),
+    [completedDays.length, extraStats]
+  );
+
+  const freezeState = useMemo(
+    () => getStreakFreezeState(appProfile, user?.id),
+    [appProfile, user?.id]
+  );
+
+  const todayStr = toLocalDateString();
+  const trainedToday = useMemo(() => {
+    const hsToday = (workoutLogs || []).some(
+      (l) => (l?.completed_on || (l?.completed_at ? toLocalDateString(l.completed_at) : null)) === todayStr
+    );
+    const strToday = (extraStats.strengthLogs || []).some(
+      (l) => (l?.workout_date || (l?.completed_at ? toLocalDateString(l.completed_at) : null)) === todayStr
+    );
+    const expToday = (extraStats.expressLogs || []).some(
+      (l) => (l?.completed_on || (l?.completed_at ? toLocalDateString(l.completed_at) : null)) === todayStr
+    );
+    return hsToday || strToday || expToday;
+  }, [workoutLogs, extraStats.strengthLogs, extraStats.expressLogs, todayStr]);
+
   const handleCompleteRestDay = async (dayNumber) => {
     try {
       unlockAudio();
@@ -75,6 +179,9 @@ export function WorkoutScreen() {
       const res = await completeRestDay(dayNumber);
       if (getSoundEnabled()) playCompletionTone();
       triggerCelebrateHaptic();
+      if (user?.id) {
+        syncLeaderboardIfOptedIn(user.id, appProfile, { progression: res }).catch(() => {});
+      }
       setUnlockModal({
         completedDay: dayNumber,
         unlockedNextDay: res?.unlockedNextDay || Math.min(182, dayNumber + 1),
@@ -88,10 +195,50 @@ export function WorkoutScreen() {
     }
   };
 
-  const strengthLogs = useMemo(
-    () => (user?.id ? getLocalWorkoutLogs(user.id) : []),
-    [user?.id, completedDays.length]
-  );
+  const handleCompleteExpress = async () => {
+    if (!user?.id) return;
+    const res = await recordExpressWorkout(user.id, progression);
+    loadExtraStats();
+    await refreshProgression();
+    syncLeaderboardIfOptedIn(user.id, appProfile, {
+      progression: res.progression,
+      expressLogs: res.logs,
+    }).catch(() => {});
+
+    showToast({
+      type: 'success',
+      title: '10-Min Express Complete! (+50 XP)',
+      message: `Streak protected (${res?.progression?.current_streak || 1}d). Your Day ${unlockedDay} plan stays ready whenever you are!`,
+    });
+  };
+
+  const handleActivateFreeze = async () => {
+    if (!user?.id || activatingFreeze) return;
+    setActivatingFreeze(true);
+    try {
+      await activateStreakFreezeForToday({
+        userId: user.id,
+        appProfile,
+        updateAppProfile,
+        progression,
+      });
+      await refreshProgression();
+      setFreezeOpen(false);
+      showToast({
+        type: 'success',
+        title: 'Streak Freeze Activated',
+        message: 'Your streak is protected for today. Next free freeze refreshes Monday.',
+      });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Could Not Activate Freeze',
+        message: err?.message || 'Unable to activate streak freeze.',
+      });
+    } finally {
+      setActivatingFreeze(false);
+    }
+  };
 
   if (loading) {
     return <WorkoutSkeleton />;
@@ -101,12 +248,17 @@ export function WorkoutScreen() {
 
   return (
     <div className="space-y-4 pb-6">
-      {/* Personal Greeting Header + Mon-Sun Weekly Activity Strip */}
+      {/* Personal Greeting Header + Rank Pill + Leaderboard + Streak Freeze + Weekly Strip */}
       <HomeGreetingHeader
         appProfile={appProfile}
         streak={progression?.current_streak || 0}
         workoutLogs={workoutLogs}
-        strengthLogs={strengthLogs}
+        strengthLogs={extraStats.strengthLogs}
+        expressLogs={extraStats.expressLogs}
+        xpState={xpState}
+        freezeState={freezeState}
+        onOpenLeaderboard={() => setLeaderboardOpen(true)}
+        onOpenFreeze={() => setFreezeOpen(true)}
       />
 
       {/* Clean Top Pill Switcher */}
@@ -127,7 +279,7 @@ export function WorkoutScreen() {
           }`}
         >
           <Dumbbell size={14} />
-          <span>Training Plan</span>
+          <span>{t('workout.trainingPlan')}</span>
         </button>
 
         <button
@@ -142,7 +294,7 @@ export function WorkoutScreen() {
           }`}
         >
           <Timer size={14} />
-          <span>Freestanding Hold</span>
+          <span>{t('workout.freestandingHold')}</span>
         </button>
       </div>
 
@@ -160,18 +312,48 @@ export function WorkoutScreen() {
             isRestCompleting={isRestCompleting}
           />
 
+          {/* Compact 10-Min "Busy Day" Express Mode Quick-Launch Card */}
+          <button
+            type="button"
+            onClick={() => setExpressOpen(true)}
+            className="w-full rounded-2xl p-3.5 bg-gradient-to-r from-cyan-500/14 via-[#0B1422] to-emerald-500/14 border border-cyan-400/40 hover:border-cyan-300 shadow-[0_0_20px_rgba(6,182,212,0.14)] flex items-center justify-between gap-3 text-left transition-all active:scale-[0.99] group"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#06B6D4] to-[#39FF14] text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_14px_rgba(6,182,212,0.38)]">
+                <Zap size={19} strokeWidth={2.4} />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-black text-zinc-50 truncate">
+                    {t('workout.expressMode')}
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/18 border border-emerald-400/40 text-emerald-300 text-[9px] font-mono font-bold shrink-0">
+                    +50 XP
+                  </span>
+                </div>
+                <p className="text-[11px] text-zinc-300/90 truncate mt-0.5">
+                  {t('workout.expressSub')}
+                </p>
+              </div>
+            </div>
+            <ChevronRight
+              size={16}
+              className="text-cyan-300 shrink-0 group-hover:translate-x-0.5 transition-transform"
+            />
+          </button>
+
           {/* Compact Optional Placement Link tucked discreetly below active card */}
           {showOptionalPlacementLink && (
             <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#090F1A]/80 border border-white/[0.08] text-[11px]">
               <span className="text-zinc-400 flex items-center gap-1.5 truncate">
                 <Compass size={13} className="text-cyan-400 shrink-0" />
-                <span className="truncate">Already experienced with wall handstands?</span>
+                <span className="truncate">{t('workout.placementPrompt')}</span>
               </span>
               <Link
                 to="/placement"
                 className="text-cyan-300 hover:text-cyan-200 font-bold shrink-0"
               >
-                Placement Test →
+                {t('workout.placementLink')}
               </Link>
             </div>
           )}
@@ -180,7 +362,8 @@ export function WorkoutScreen() {
           <div className="bg-[#090F1A]/70 border border-white/[0.08] rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
             <ShieldAlert size={15} className="text-amber-400 shrink-0" />
             <p className="text-[11px] text-zinc-400 leading-snug">
-              <strong className="text-zinc-200">Wrist Safety:</strong> Warm up wrists thoroughly; stop immediately on sharp joint pain.
+              <strong className="text-zinc-200">{t('workout.wristSafetyLabel')}</strong>{' '}
+              {t('workout.wristSafetyText')}
             </p>
           </div>
 
@@ -188,9 +371,9 @@ export function WorkoutScreen() {
           <div className="space-y-2.5 pt-1">
             <div className="flex items-center justify-between px-1">
               <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-zinc-300">
-                26-Week Progression Path
+                {t('workout.progressionPath')}
               </h3>
-              <span className="text-[11px] font-mono text-emerald-300 font-bold">
+              <span className="text-[11px] font-mono text-emerald-300 font-bold tabular-nums">
                 Day {unlockedDay} / 182
               </span>
             </div>
@@ -225,6 +408,35 @@ export function WorkoutScreen() {
           if (next) navigate(`/day/${next}`);
         }}
         onClose={() => setUnlockModal(null)}
+      />
+
+      {/* 10-Min Busy Day Express Circuit Modal */}
+      <ExpressWorkoutModal
+        open={expressOpen}
+        onClose={() => setExpressOpen(false)}
+        onCompleteExpress={handleCompleteExpress}
+      />
+
+      {/* Opt-In Community Leaderboard Modal */}
+      <LeaderboardModal
+        open={leaderboardOpen}
+        onClose={() => setLeaderboardOpen(false)}
+        userId={user?.id}
+        appProfile={appProfile}
+        updateAppProfile={updateAppProfile}
+        xpState={xpState}
+        currentStreak={progression?.current_streak || 0}
+      />
+
+      {/* Weekly Streak Freeze Confirmation Modal */}
+      <StreakFreezeModal
+        open={freezeOpen}
+        onClose={() => setFreezeOpen(false)}
+        freezeState={freezeState}
+        streak={progression?.current_streak || 0}
+        trainedToday={trainedToday}
+        activating={activatingFreeze}
+        onConfirmActivate={handleActivateFreeze}
       />
     </div>
   );

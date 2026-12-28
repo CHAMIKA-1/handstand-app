@@ -24,6 +24,7 @@ import {
   speakStartCue,
 } from '../../lib/voiceCoach';
 import { triggerCelebrateHaptic, triggerSetHaptic } from '../../lib/haptics';
+import { useLanguage } from '../../features/i18n/LanguageContext';
 
 function readinessKey(userId, dateStr = toLocalDateString()) {
   return `handstand_wrist_readiness_v1_${String(userId || 'anon')}_${dateStr}`;
@@ -56,7 +57,15 @@ const BADGE_STYLES = {
 };
 
 export function WristReadinessBadge({ status, onClick }) {
-  const label = status || 'Check Wrists';
+  const { t } = useLanguage();
+  const statusText =
+    status === 'Fresh'
+      ? t('wrist.fresh')
+      : status === 'Tight'
+        ? t('wrist.tight')
+        : status === 'Sore'
+          ? t('wrist.sore')
+          : null;
   const style = BADGE_STYLES[status] || 'bg-zinc-900 border-white/15 text-zinc-300';
 
   return (
@@ -67,7 +76,7 @@ export function WristReadinessBadge({ status, onClick }) {
       title="Tap to update today's wrist readiness check"
     >
       <Hand size={11} strokeWidth={2} />
-      <span>{status ? `Wrists: ${status}` : label}</span>
+      <span>{statusText ? `${t('wrist.badgeLabel')}: ${statusText}` : t('wrist.checkLabel')}</span>
     </button>
   );
 }
@@ -80,6 +89,7 @@ export function WristReadinessModal({
   onClose,
   onBackToWorkouts,
 }) {
+  const { t } = useLanguage();
   const [selected, setSelected] = useState(initialStatus);
   const [warmupLeft, setWarmupLeft] = useState(60);
   const [warmupRunning, setWarmupRunning] = useState(false);
@@ -192,10 +202,10 @@ export function WristReadinessModal({
           </div>
           <div>
             <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-400">
-              Handstand Safety Check
+              {t('wrist.eyebrow')}
             </p>
             <h3 className="text-base font-black text-zinc-50 leading-tight mt-0.5">
-              How do your wrists feel today?
+              {t('wrist.question')}
             </h3>
           </div>
         </div>
@@ -212,9 +222,9 @@ export function WristReadinessModal({
                 <ShieldCheck size={20} strokeWidth={2} />
               </div>
               <div>
-                <p className="text-sm font-extrabold text-emerald-200">Fresh</p>
+                <p className="text-sm font-extrabold text-emerald-200">{t('wrist.fresh')}</p>
                 <p className="text-[11px] text-zinc-300">
-                  Zero discomfort — ready for full handstand work.
+                  {t('wrist.freshDesc')}
                 </p>
               </div>
             </button>
@@ -228,9 +238,9 @@ export function WristReadinessModal({
                 <Hand size={20} strokeWidth={2} />
               </div>
               <div>
-                <p className="text-sm font-extrabold text-amber-200">Tight</p>
+                <p className="text-sm font-extrabold text-amber-200">{t('wrist.tight')}</p>
                 <p className="text-[11px] text-zinc-300">
-                  A little stiff — add a quick 60s guided wrist warm-up pulse.
+                  {t('wrist.tightDesc')}
                 </p>
               </div>
             </button>
@@ -244,9 +254,9 @@ export function WristReadinessModal({
                 <TriangleAlert size={20} strokeWidth={2} />
               </div>
               <div>
-                <p className="text-sm font-extrabold text-rose-200">Sore</p>
+                <p className="text-sm font-extrabold text-rose-200">{t('wrist.sore')}</p>
                 <p className="text-[11px] text-zinc-300">
-                  Tender joints — use fists/parallettes or swap to gentle mobility.
+                  {t('wrist.soreDesc')}
                 </p>
               </div>
             </button>
@@ -256,17 +266,13 @@ export function WristReadinessModal({
           <div className="space-y-3.5">
             {selected === 'Tight' ? (
               <div className="rounded-2xl bg-amber-950/35 border border-amber-400/40 p-3.5 text-xs text-amber-100 leading-relaxed space-y-1">
-                <p className="font-extrabold text-amber-200">Recommended: 60s Wrist Pulse Warm-Up</p>
-                <p className="text-zinc-300">
-                  Spend 60 seconds doing slow wrist circles, gentle palm leans, and finger pulses before loading your hands.
-                </p>
+                <p className="font-extrabold text-amber-200">{t('wrist.tightTitle')}</p>
+                <p className="text-zinc-300">{t('wrist.tightTip')}</p>
               </div>
             ) : (
               <div className="rounded-2xl bg-rose-950/35 border border-rose-400/45 p-3.5 text-xs text-rose-100 leading-relaxed space-y-1">
-                <p className="font-extrabold text-rose-200">Protect Your Wrists Today</p>
-                <p className="text-zinc-300">
-                  Switch floor holds to <strong>fists or parallettes</strong> (neutral wrist angle) or focus on gentle mobility only. Stop immediately on sharp joint pain.
-                </p>
+                <p className="font-extrabold text-rose-200">{t('wrist.soreTitle')}</p>
+                <p className="text-zinc-300">{t('wrist.soreTip')}</p>
               </div>
             )}
 
@@ -274,14 +280,14 @@ export function WristReadinessModal({
             <div className="rounded-2xl bg-[#070C15] border border-white/10 p-3.5 flex items-center justify-between gap-3">
               <div>
                 <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-300">
-                  {selected === 'Tight' ? '60s Wrist Warm-Up' : '60s Gentle Mobility'}
+                  {selected === 'Tight' ? t('wrist.timerWarmup') : t('wrist.timerMobility')}
                 </p>
                 <p className="text-3xl font-mono font-black text-zinc-50 tabular-nums mt-0.5">
                   00:{String(warmupLeft).padStart(2, '0')}
                 </p>
                 {warmupDone && (
                   <p className="text-[10px] font-mono text-emerald-400 flex items-center gap-1 mt-0.5">
-                    <CheckCircle2 size={11} /> Complete!
+                    <CheckCircle2 size={11} /> {t('wrist.complete')}
                   </p>
                 )}
               </div>
@@ -293,7 +299,7 @@ export function WristReadinessModal({
                   className="min-h-[40px] px-3.5 rounded-xl bg-gradient-to-r from-[#22C55E] to-[#06B6D4] text-zinc-950 font-black text-xs flex items-center gap-1.5"
                 >
                   {warmupRunning ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
-                  <span>{warmupRunning ? 'Pause' : warmupDone ? 'Again' : 'Do 60s'}</span>
+                  <span>{warmupRunning ? t('wrist.pause') : warmupDone ? t('wrist.again') : t('wrist.do60s')}</span>
                 </button>
                 <button
                   type="button"
@@ -320,7 +326,7 @@ export function WristReadinessModal({
                   }}
                   className="flex-1 min-h-[42px] rounded-xl bg-zinc-900 border border-white/12 text-zinc-300 font-bold text-xs"
                 >
-                  Rest Today
+                  {t('wrist.restToday')}
                 </button>
               )}
               <button
@@ -329,10 +335,10 @@ export function WristReadinessModal({
                 className="flex-1 min-h-[42px] rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-zinc-50 font-extrabold text-xs transition-colors"
               >
                 {warmupDone
-                  ? 'Start Workout →'
+                  ? t('wrist.startWorkout')
                   : selected === 'Sore'
-                    ? 'Proceed Carefully'
-                    : 'Continue to Workout'}
+                    ? t('wrist.proceedCarefully')
+                    : t('wrist.continueWorkout')}
               </button>
             </div>
           </div>

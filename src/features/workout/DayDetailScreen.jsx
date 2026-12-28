@@ -23,6 +23,9 @@ import exercisesData from '../../data/exercises.json';
 import { getDayInfo, getDayStatus } from '../progression/progression';
 import { useProgression } from '../progression/useProgression';
 import { useAuth } from '../auth/useAuth';
+import { useUserAppProfile } from '../profile/UserAppProfileContext';
+import { useLanguage } from '../i18n/LanguageContext';
+import { syncLeaderboardIfOptedIn } from '../leaderboard/leaderboardRepo';
 import { getFreestandingHolds } from '../health/trackingRepo';
 import { ProAthleteAnimation } from './ProAthleteAnimation';
 import { HandstandHoldTimer, HandstandRestTimer } from './HandstandHoldTimer';
@@ -71,6 +74,8 @@ export function DayDetailScreen() {
   const { dayNumber } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { appProfile } = useUserAppProfile();
+  const { t, getExerciseSubtitle } = useLanguage();
   const dayNum = Number(dayNumber);
   const dayInfo = getDayInfo(dayNum);
 
@@ -277,6 +282,9 @@ export function DayDetailScreen() {
       triggerCelebrateHaptic();
       clearDraft();
       setRestState((prev) => ({ ...prev, open: false }));
+      if (user?.id) {
+        syncLeaderboardIfOptedIn(user.id, appProfile, { progression: res }).catch(() => {});
+      }
       setUnlockModal({
         completedDay: dayNum,
         unlockedNextDay: res?.unlockedNextDay || unlockedDay,
@@ -404,7 +412,7 @@ export function DayDetailScreen() {
               className="min-h-[40px] px-3 rounded-xl bg-gradient-to-r from-[#22C55E]/20 to-[#06B6D4]/20 border border-neon/50 text-neon hover:brightness-110 font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all"
             >
               <Maximize2 size={13} strokeWidth={2.2} />
-              <span>Focus Mode</span>
+              <span>{t('workout.focusMode')}</span>
             </button>
 
             <Link
@@ -490,6 +498,11 @@ export function DayDetailScreen() {
                   <h3 className="text-sm font-extrabold text-zinc-50 mt-1.5 leading-snug">
                     {exerciseName}
                   </h3>
+                  {getExerciseSubtitle(block.exerciseId) && (
+                    <p className="text-[11px] text-emerald-300/90 mt-0.5 leading-snug">
+                      {getExerciseSubtitle(block.exerciseId)}
+                    </p>
+                  )}
                   {/* Beginner 1-line scannable exercise tooltip */}
                   <p className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-cyan-200/90 bg-cyan-500/10 border border-cyan-500/25 rounded-lg px-2 py-0.5 max-w-full">
                     <span className="truncate">

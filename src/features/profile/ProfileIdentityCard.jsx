@@ -17,6 +17,7 @@ import {
 } from '../../components/profile/AthleteAvatars';
 import { AvatarCropModal } from '../../components/profile/AvatarCropModal';
 import { useToast } from '../../components/common/ToastContext';
+import { syncLeaderboardIfOptedIn } from '../leaderboard/leaderboardRepo';
 import { isSupabaseConfigured } from '../../lib/supabaseClient';
 import { isLocalModeEnabled } from '../../lib/localStore';
 
@@ -78,10 +79,13 @@ export function ProfileIdentityCard({
 
     setSavingText(true);
     try {
-      await onUpdateAppProfile({
+      const saved = await onUpdateAppProfile({
         display_name: cleanName,
         fitness_goal: goalInput.trim() || 'Freestanding Handstand & Lean Strength',
       });
+      if (saved?.user_id) {
+        syncLeaderboardIfOptedIn(saved.user_id, saved).catch(() => {});
+      }
       setEditing(false);
       showToast({
         type: 'success',
@@ -118,6 +122,9 @@ export function ProfileIdentityCard({
     setUploading(true);
     try {
       const res = await onUploadAvatar(croppedPayload);
+      if (res?.profile?.user_id) {
+        syncLeaderboardIfOptedIn(res.profile.user_id, res.profile).catch(() => {});
+      }
       showToast({
         type: 'success',
         title: 'Profile Photo Updated',
@@ -141,7 +148,10 @@ export function ProfileIdentityCard({
   const handleRemovePhoto = async () => {
     setUploading(true);
     try {
-      await onRemoveAvatar();
+      const saved = await onRemoveAvatar();
+      if (saved?.user_id) {
+        syncLeaderboardIfOptedIn(saved.user_id, saved).catch(() => {});
+      }
       showToast({
         type: 'info',
         title: 'Photo Removed',
@@ -153,7 +163,10 @@ export function ProfileIdentityCard({
   };
 
   const handleSelectPreset = async (presetId) => {
-    await onUpdateAppProfile({ avatar_preset: presetId, avatar_url: null });
+    const saved = await onUpdateAppProfile({ avatar_preset: presetId, avatar_url: null });
+    if (saved?.user_id) {
+      syncLeaderboardIfOptedIn(saved.user_id, saved).catch(() => {});
+    }
     showToast({
       type: 'success',
       title: 'Avatar Updated',
