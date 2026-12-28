@@ -15,6 +15,7 @@ import {
   AthletePresetAvatar,
   UserAvatar,
 } from '../../components/profile/AthleteAvatars';
+import { AvatarCropModal } from '../../components/profile/AvatarCropModal';
 import { useToast } from '../../components/common/ToastContext';
 import { isSupabaseConfigured } from '../../lib/supabaseClient';
 import { isLocalModeEnabled } from '../../lib/localStore';
@@ -39,6 +40,7 @@ export function ProfileIdentityCard({
   const [goalInput, setGoalInput] = useState(appProfile?.fitness_goal || '');
   const [savingText, setSavingText] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [pendingCropFile, setPendingCropFile] = useState(null);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -97,27 +99,39 @@ export function ProfileIdentityCard({
     }
   };
 
-  const handleFileChange = async (e) => {
+  const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (!file.type?.startsWith('image/')) {
+      showToast({
+        type: 'error',
+        title: 'Invalid File',
+        message: 'Please select a JPG, PNG, or WebP image.',
+      });
+      return;
+    }
+    setPendingCropFile(file);
+  };
 
+  const handleConfirmCroppedUpload = async (croppedPayload) => {
     setUploading(true);
     try {
-      const res = await onUploadAvatar(file);
+      const res = await onUploadAvatar(croppedPayload);
       showToast({
         type: 'success',
         title: 'Profile Photo Updated',
         message: res?.uploadedRemote
-          ? `Compressed to ${res.sizeKb} KB and synced to Cloud.`
-          : `Compressed to ${res?.sizeKb || 30} KB and saved locally.`,
+          ? `Cropped & compressed (${res.sizeKb} KB) and synced to Cloud.`
+          : `Cropped & compressed (${res?.sizeKb || 30} KB) and saved locally.`,
       });
+      setPendingCropFile(null);
       setShowAvatarPicker(false);
     } catch (err) {
       showToast({
         type: 'error',
         title: 'Photo Upload Failed',
-        message: err?.message || 'Please choose a JPG, PNG, or WebP image.',
+        message: err?.message || 'Could not upload cropped photo.',
       });
     } finally {
       setUploading(false);
@@ -337,6 +351,14 @@ export function ProfileIdentityCard({
           </div>
         </div>
       )}
+
+      {/* Interactive Circular Crop & Zoom Modal */}
+      <AvatarCropModal
+        open={Boolean(pendingCropFile)}
+        file={pendingCropFile}
+        onCancel={() => setPendingCropFile(null)}
+        onConfirm={handleConfirmCroppedUpload}
+      />
     </div>
   );
 }

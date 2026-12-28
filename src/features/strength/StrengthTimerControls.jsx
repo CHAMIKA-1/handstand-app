@@ -8,6 +8,8 @@ import {
   SkipForward,
   Volume2,
   VolumeX,
+  Mic,
+  MicOff,
   X,
   Sparkles,
 } from 'lucide-react';
@@ -21,6 +23,15 @@ import {
   playRestChime,
   playCompletionTone,
 } from '../workout/audioCues';
+import {
+  getVoiceCoachEnabled,
+  setVoiceCoachEnabled,
+  speakStartCue,
+  speakHalfwayCue,
+  speakCountdownNumber,
+  speakRestStartCue,
+  speakRestCompleteCue,
+} from '../../lib/voiceCoach';
 import { triggerCelebrateHaptic } from '../../lib/haptics';
 
 function formatClock(totalSeconds) {
@@ -229,9 +240,18 @@ export function PlankHoldTimer({ onHoldCompleted }) {
   const [timeLeft, setTimeLeft] = useState(45);
   const [isRunning, setIsRunning] = useState(false);
   const [justFinished, setJustFinished] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(() => getVoiceCoachEnabled());
   const lastBeepRef = useRef(-1);
+  const halfwayRef = useRef(false);
 
   useWakeLock(isRunning);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onVoiceChange = (e) => setVoiceOn(Boolean(e.detail?.enabled));
+    window.addEventListener('voice-coach-pref-changed', onVoiceChange);
+    return () => window.removeEventListener('voice-coach-pref-changed', onVoiceChange);
+  }, []);
 
   useEffect(() => {
     if (!isRunning) return undefined;
@@ -242,6 +262,7 @@ export function PlankHoldTimer({ onHoldCompleted }) {
           setIsRunning(false);
           setJustFinished(true);
           if (getSoundEnabled()) playCompletionTone();
+          speakRestStartCue();
           triggerCelebrateHaptic();
           onHoldCompleted?.(preset);
           return 0;
@@ -253,12 +274,19 @@ export function PlankHoldTimer({ onHoldCompleted }) {
   }, [isRunning, preset, onHoldCompleted]);
 
   useEffect(() => {
-    if (!isRunning || timeLeft > 3 || timeLeft < 1) return;
-    if (getSoundEnabled() && lastBeepRef.current !== timeLeft) {
-      lastBeepRef.current = timeLeft;
-      playCountdownBeep(timeLeft);
+    if (!isRunning) return;
+    if (preset >= 20 && !halfwayRef.current && timeLeft === Math.floor(preset / 2)) {
+      halfwayRef.current = true;
+      speakHalfwayCue();
     }
-  }, [isRunning, timeLeft]);
+    if (timeLeft >= 1 && timeLeft <= 5 && lastBeepRef.current !== timeLeft) {
+      lastBeepRef.current = timeLeft;
+      if (timeLeft <= 3 && getSoundEnabled()) {
+        playCountdownBeep(timeLeft);
+      }
+      speakCountdownNumber(timeLeft);
+    }
+  }, [isRunning, timeLeft, preset]);
 
   const selectPreset = (sec) => {
     setIsRunning(false);
@@ -266,6 +294,7 @@ export function PlankHoldTimer({ onHoldCompleted }) {
     setPreset(sec);
     setTimeLeft(sec);
     lastBeepRef.current = -1;
+    halfwayRef.current = false;
   };
 
   const toggleRun = () => {
@@ -273,12 +302,16 @@ export function PlankHoldTimer({ onHoldCompleted }) {
     if (timeLeft === 0) {
       setTimeLeft(preset);
       setJustFinished(false);
+      halfwayRef.current = false;
+      lastBeepRef.current = -1;
       setIsRunning(true);
       if (getSoundEnabled()) playGoChime();
+      speakStartCue(true);
       return;
     }
-    if (!isRunning && timeLeft === preset && getSoundEnabled()) {
-      playGoChime();
+    if (!isRunning && timeLeft === preset) {
+      if (getSoundEnabled()) playGoChime();
+      speakStartCue(true);
     }
     setIsRunning((p) => !p);
   };
@@ -340,6 +373,19 @@ export function PlankHoldTimer({ onHoldCompleted }) {
       <div className="mt-2.5 flex items-center gap-2">
         <button
           type="button"
+          onClick={() => setVoiceCoachEnabled(!voiceOn)}
+          aria-label={voiceOn ? 'Mute voice coach' : 'Enable voice coach'}
+          className={`min-h-[36px] w-9 rounded-lg border flex items-center justify-center shrink-0 ${
+            voiceOn
+              ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-300'
+              : 'bg-zinc-900 border-white/10 text-zinc-500'
+          }`}
+        >
+          {voiceOn ? <Mic size={13} /> : <MicOff size={13} />}
+        </button>
+
+        <button
+          type="button"
           onClick={toggleRun}
           className={`flex-1 min-h-[36px] rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 ${
             isRunning
@@ -381,10 +427,18 @@ export function FloatingRestTimer({
   const [timeLeft, setTimeLeft] = useState(initialSeconds);
   const [isRunning, setIsRunning] = useState(false);
   const [soundOn, setSoundOn] = useState(() => getSoundEnabled());
+  const [voiceOn, setVoiceOn] = useState(() => getVoiceCoachEnabled());
   const [flashTick, setFlashTick] = useState(0);
   const lastBeepRef = useRef(-1);
 
   useWakeLock(open && isRunning);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onVoiceChange = (e) => setVoiceOn(Boolean(e.detail?.enabled));
+    window.addEventListener('voice-coach-pref-changed', onVoiceChange);
+    return () => window.removeEventListener('voice-coach-pref-changed', onVoiceChange);
+  }, []);
 
   // Restart automatically whenever a new set checkbox is tapped
   useEffect(() => {
@@ -397,6 +451,7 @@ export function FloatingRestTimer({
     if (getSoundEnabled()) {
       playRestChime();
     }
+    speakRestStartCue();
   }, [open, triggerKey, preset]);
 
   useEffect(() => {
@@ -407,6 +462,7 @@ export function FloatingRestTimer({
           window.clearInterval(id);
           setIsRunning(false);
           if (getSoundEnabled()) playGoChime();
+          speakRestCompleteCue();
           triggerCelebrateHaptic();
           return 0;
         }
@@ -417,13 +473,14 @@ export function FloatingRestTimer({
   }, [open, isRunning]);
 
   useEffect(() => {
-    if (!open || !isRunning || timeLeft > 3 || timeLeft < 1) return;
+    if (!open || !isRunning || timeLeft > 5 || timeLeft < 1) return;
     if (lastBeepRef.current !== timeLeft) {
       lastBeepRef.current = timeLeft;
-      setFlashTick((t) => t + 1);
-      if (soundOn) {
-        playCountdownBeep(timeLeft);
+      if (timeLeft <= 3) {
+        setFlashTick((t) => t + 1);
+        if (soundOn) playCountdownBeep(timeLeft);
       }
+      speakCountdownNumber(timeLeft);
     }
   }, [open, isRunning, timeLeft, soundOn]);
 
@@ -553,6 +610,18 @@ export function FloatingRestTimer({
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setVoiceCoachEnabled(!voiceOn)}
+                aria-label={voiceOn ? 'Mute voice coach' : 'Enable voice coach'}
+                className={`w-7 h-7 rounded-lg border flex items-center justify-center ${
+                  voiceOn
+                    ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-300'
+                    : 'bg-zinc-900 border-white/10 text-zinc-500 hover:text-zinc-100'
+                }`}
+              >
+                {voiceOn ? <Mic size={12} /> : <MicOff size={12} />}
+              </button>
               <button
                 type="button"
                 onClick={toggleSound}

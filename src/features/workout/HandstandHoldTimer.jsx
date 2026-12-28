@@ -7,6 +7,8 @@ import {
   SkipForward,
   Volume2,
   VolumeX,
+  Mic,
+  MicOff,
   X,
   Timer,
 } from 'lucide-react';
@@ -20,6 +22,15 @@ import {
   playRestChime,
   playCompletionTone,
 } from './audioCues';
+import {
+  getVoiceCoachEnabled,
+  setVoiceCoachEnabled,
+  speakStartCue,
+  speakHalfwayCue,
+  speakCountdownNumber,
+  speakRestStartCue,
+  speakRestCompleteCue,
+} from '../../lib/voiceCoach';
 import { triggerCelebrateHaptic } from '../../lib/haptics';
 
 function formatSec(totalSeconds) {
@@ -37,15 +48,25 @@ export function HandstandHoldTimer({ durationSeconds = 30, label = 'Hold Timer',
   const [timeLeft, setTimeLeft] = useState(safeDur);
   const [isRunning, setIsRunning] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(() => getVoiceCoachEnabled());
   const lastBeepRef = useRef(-1);
+  const halfwaySpokenRef = useRef(false);
 
   useWakeLock(isRunning);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onVoiceChange = (e) => setVoiceOn(Boolean(e.detail?.enabled));
+    window.addEventListener('voice-coach-pref-changed', onVoiceChange);
+    return () => window.removeEventListener('voice-coach-pref-changed', onVoiceChange);
+  }, []);
 
   useEffect(() => {
     setTimeLeft(safeDur);
     setIsRunning(false);
     setFinished(false);
     lastBeepRef.current = -1;
+    halfwaySpokenRef.current = false;
   }, [safeDur]);
 
   useEffect(() => {
@@ -57,6 +78,7 @@ export function HandstandHoldTimer({ durationSeconds = 30, label = 'Hold Timer',
           setIsRunning(false);
           setFinished(true);
           if (getSoundEnabled()) playCompletionTone();
+          speakRestStartCue();
           triggerCelebrateHaptic();
           onComplete?.();
           return 0;
@@ -68,12 +90,19 @@ export function HandstandHoldTimer({ durationSeconds = 30, label = 'Hold Timer',
   }, [isRunning, onComplete]);
 
   useEffect(() => {
-    if (!isRunning || timeLeft > 3 || timeLeft < 1) return;
-    if (getSoundEnabled() && lastBeepRef.current !== timeLeft) {
-      lastBeepRef.current = timeLeft;
-      playCountdownBeep(timeLeft);
+    if (!isRunning) return;
+    if (safeDur >= 20 && !halfwaySpokenRef.current && timeLeft === Math.floor(safeDur / 2)) {
+      halfwaySpokenRef.current = true;
+      speakHalfwayCue();
     }
-  }, [isRunning, timeLeft]);
+    if (timeLeft >= 1 && timeLeft <= 5 && lastBeepRef.current !== timeLeft) {
+      lastBeepRef.current = timeLeft;
+      if (timeLeft <= 3 && getSoundEnabled()) {
+        playCountdownBeep(timeLeft);
+      }
+      speakCountdownNumber(timeLeft);
+    }
+  }, [isRunning, timeLeft, safeDur]);
 
   const pct = safeDur > 0 ? Math.max(0, Math.min(100, (timeLeft / safeDur) * 100)) : 0;
   const size = 50;
@@ -88,12 +117,16 @@ export function HandstandHoldTimer({ durationSeconds = 30, label = 'Hold Timer',
     if (timeLeft === 0) {
       setTimeLeft(safeDur);
       setFinished(false);
+      halfwaySpokenRef.current = false;
+      lastBeepRef.current = -1;
       setIsRunning(true);
       if (getSoundEnabled()) playGoChime();
+      speakStartCue(true);
       return;
     }
-    if (!isRunning && timeLeft === safeDur && getSoundEnabled()) {
-      playGoChime();
+    if (!isRunning && timeLeft === safeDur) {
+      if (getSoundEnabled()) playGoChime();
+      speakStartCue(true);
     }
     setIsRunning((p) => !p);
   };
@@ -103,6 +136,11 @@ export function HandstandHoldTimer({ durationSeconds = 30, label = 'Hold Timer',
     setFinished(false);
     setTimeLeft(safeDur);
     lastBeepRef.current = -1;
+    halfwaySpokenRef.current = false;
+  };
+
+  const toggleVoice = () => {
+    setVoiceCoachEnabled(!voiceOn);
   };
 
   return (
@@ -166,6 +204,19 @@ export function HandstandHoldTimer({ durationSeconds = 30, label = 'Hold Timer',
       <div className="flex items-center gap-1.5 shrink-0">
         <button
           type="button"
+          onClick={toggleVoice}
+          aria-label={voiceOn ? 'Mute voice coach' : 'Enable voice coach'}
+          className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors ${
+            voiceOn
+              ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-300'
+              : 'bg-zinc-900 border-white/10 text-zinc-500 hover:text-zinc-200'
+          }`}
+        >
+          {voiceOn ? <Mic size={13} /> : <MicOff size={13} />}
+        </button>
+
+        <button
+          type="button"
           onClick={toggleRun}
           className={`min-h-[34px] px-3 rounded-lg text-xs font-bold flex items-center gap-1 transition-all ${
             isRunning
@@ -205,10 +256,18 @@ export function HandstandRestTimer({
   const [timeLeft, setTimeLeft] = useState(initialSeconds);
   const [isRunning, setIsRunning] = useState(false);
   const [soundOn, setSoundOn] = useState(() => getSoundEnabled());
+  const [voiceOn, setVoiceOn] = useState(() => getVoiceCoachEnabled());
   const [flashTick, setFlashTick] = useState(0);
   const lastBeepRef = useRef(-1);
 
   useWakeLock(open && isRunning);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onVoiceChange = (e) => setVoiceOn(Boolean(e.detail?.enabled));
+    window.addEventListener('voice-coach-pref-changed', onVoiceChange);
+    return () => window.removeEventListener('voice-coach-pref-changed', onVoiceChange);
+  }, []);
 
   useEffect(() => {
     if (!open || !triggerKey) return;
@@ -220,6 +279,7 @@ export function HandstandRestTimer({
     setIsRunning(true);
     lastBeepRef.current = -1;
     if (getSoundEnabled()) playRestChime();
+    speakRestStartCue();
   }, [open, triggerKey, initialSeconds]);
 
   useEffect(() => {
@@ -230,6 +290,7 @@ export function HandstandRestTimer({
           window.clearInterval(id);
           setIsRunning(false);
           if (getSoundEnabled()) playGoChime();
+          speakRestCompleteCue();
           triggerCelebrateHaptic();
           return 0;
         }
@@ -240,11 +301,14 @@ export function HandstandRestTimer({
   }, [open, isRunning]);
 
   useEffect(() => {
-    if (!open || !isRunning || timeLeft > 3 || timeLeft < 1) return;
+    if (!open || !isRunning || timeLeft > 5 || timeLeft < 1) return;
     if (lastBeepRef.current !== timeLeft) {
       lastBeepRef.current = timeLeft;
-      setFlashTick((t) => t + 1);
-      if (soundOn) playCountdownBeep(timeLeft);
+      if (timeLeft <= 3) {
+        setFlashTick((t) => t + 1);
+        if (soundOn) playCountdownBeep(timeLeft);
+      }
+      speakCountdownNumber(timeLeft);
     }
   }, [open, isRunning, timeLeft, soundOn]);
 
@@ -355,6 +419,18 @@ export function HandstandRestTimer({
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setVoiceCoachEnabled(!voiceOn)}
+                aria-label={voiceOn ? 'Mute voice coach' : 'Unmute voice coach'}
+                className={`w-7 h-7 rounded-lg border flex items-center justify-center ${
+                  voiceOn
+                    ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-300'
+                    : 'bg-zinc-900 border-white/10 text-zinc-500 hover:text-white'
+                }`}
+              >
+                {voiceOn ? <Mic size={12} /> : <MicOff size={12} />}
+              </button>
               <button
                 type="button"
                 onClick={toggleSound}

@@ -4,6 +4,8 @@ import { Activity, Heart, Play } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import { useProgression } from '../progression/useProgression';
 import { getWorkoutCheckins, getFreestandingHolds } from './trackingRepo';
+import { fetchStrengthWorkoutLogs } from '../strength/strengthRepo';
+import { MuscleRecoveryMap } from '../../components/recovery/MuscleRecoveryMap';
 import { HealthMetricsCard } from './HealthMetricsCard';
 import { ConsistencyHeatmapCard } from './ConsistencyHeatmapCard';
 import { FreestandingProgressChart } from '../workout/FreestandingProgressChart';
@@ -14,6 +16,7 @@ export function HealthScreen() {
   const { progression, completedDays, phaseTestResults, workoutLogs } = useProgression();
   const [checkins, setCheckins] = useState([]);
   const [holds, setHolds] = useState([]);
+  const [strengthLogs, setStrengthLogs] = useState([]);
 
   useEffect(() => {
     let active = true;
@@ -21,27 +24,32 @@ export function HealthScreen() {
       if (!user?.id) {
         setCheckins([]);
         setHolds([]);
+        setStrengthLogs([]);
         return;
       }
       Promise.all([
         getWorkoutCheckins(user.id).catch(() => []),
         getFreestandingHolds(user.id).catch(() => []),
-      ]).then(([cRows, hRows]) => {
+        fetchStrengthWorkoutLogs(user.id, 30).catch(() => []),
+      ]).then(([cRows, hRows, sRows]) => {
         if (!active) return;
         setCheckins(Array.isArray(cRows) ? cRows : []);
         setHolds(Array.isArray(hRows) ? hRows : []);
+        setStrengthLogs(Array.isArray(sRows) ? sRows : []);
       });
     };
 
     fetchHealthData();
     if (typeof window !== 'undefined') {
       window.addEventListener('handstand-progression-updated', fetchHealthData);
+      window.addEventListener('strength-data-reset', fetchHealthData);
     }
 
     return () => {
       active = false;
       if (typeof window !== 'undefined') {
         window.removeEventListener('handstand-progression-updated', fetchHealthData);
+        window.removeEventListener('strength-data-reset', fetchHealthData);
       }
     };
   }, [user?.id]);
@@ -84,6 +92,11 @@ export function HealthScreen() {
       )}
 
       <HealthMetricsCard profile={profile} onSaveMetrics={handleSaveMetrics} />
+
+      <MuscleRecoveryMap
+        handstandLogs={workoutLogs}
+        strengthLogs={strengthLogs}
+      />
 
       <ConsistencyHeatmapCard
         progression={progression}

@@ -3,6 +3,7 @@ import { useAuth } from '../auth/useAuth';
 import { applyAccentTheme } from '../../lib/themeConfig';
 import { setSoundEnabled } from '../workout/audioCues';
 import { setHapticsEnabled } from '../../lib/haptics';
+import { setVoiceCoachEnabled } from '../../lib/voiceCoach';
 import {
   buildDefaultAppProfile,
   fetchUserAppProfile,
@@ -41,6 +42,9 @@ export function UserAppProfileProvider({ children }) {
       if (typeof loaded.haptics_enabled === 'boolean') {
         setHapticsEnabled(loaded.haptics_enabled);
       }
+      if (typeof loaded.voice_coach_enabled === 'boolean') {
+        setVoiceCoachEnabled(loaded.voice_coach_enabled);
+      }
     } finally {
       setLoading(false);
     }
@@ -66,9 +70,9 @@ export function UserAppProfileProvider({ children }) {
   );
 
   const uploadAvatar = useCallback(
-    async (file) => {
+    async (fileOrBlob) => {
       if (!user?.id) throw new Error('You must be signed in to upload a photo.');
-      const res = await uploadUserAvatarPhoto(user.id, file, appProfile);
+      const res = await uploadUserAvatarPhoto(user.id, fileOrBlob, appProfile);
       setAppProfile(res.profile);
       return res;
     },

@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getDayInfo, getDayStatus } from '../progression/progression';
 import { useProgression } from '../progression/useProgression';
@@ -12,6 +12,19 @@ import { ActiveWorkoutTimer } from './ActiveWorkoutTimer';
 import { CompletedStepsDrawer } from './CompletedStepsDrawer';
 import { SessionCompleteCard } from './SessionCompleteCard';
 import { WorkoutCuesPanel } from './WorkoutCuesPanel';
+import {
+  WristReadinessBadge,
+  WristReadinessModal,
+  getTodayWristReadiness,
+} from '../../components/workout/WristReadinessModal';
+import {
+  getVoiceCoachEnabled,
+  setVoiceCoachEnabled,
+  speakCountdownNumber,
+  speakHalfwayCue,
+  speakRestStartCue,
+  speakStartCue,
+} from '../../lib/voiceCoach';
 
 export function ActiveWorkoutScreen() {
   const { dayNumber } = useParams();
@@ -30,6 +43,53 @@ export function ActiveWorkoutScreen() {
     progression,
     completeTrainingDay,
   });
+
+  const [voiceOn, setVoiceOn] = useState(() => getVoiceCoachEnabled());
+  const [wristStatus, setWristStatus] = useState(() => getTodayWristReadiness(user?.id));
+  const [wristModalOpen, setWristModalOpen] = useState(() =>
+    Boolean(user?.id && !getTodayWristReadiness(user?.id))
+  );
+  const lastSpokenStepRef = useRef(-1);
+  const halfwaySpokenStepRef = useRef(-1);
+  const lastSpokenCountRef = useRef('');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onVoiceChange = (e) => setVoiceOn(Boolean(e.detail?.enabled));
+    window.addEventListener('voice-coach-pref-changed', onVoiceChange);
+    return () => window.removeEventListener('voice-coach-pref-changed', onVoiceChange);
+  }, []);
+
+  // Voice Coach cues synced to ActiveWorkoutScreen timer
+  useEffect(() => {
+    if (!ctrl.isRunning || ctrl.isSessionDone || !ctrl.currentStep || wristModalOpen) return;
+    const step = ctrl.currentStep;
+    const totalDur = step.durationSeconds || 0;
+
+    if (lastSpokenStepRef.current !== ctrl.stepIndex) {
+      lastSpokenStepRef.current = ctrl.stepIndex;
+      if (step.phase === 'rest') speakRestStartCue();
+      else speakStartCue(step.exercise?.type === 'hold');
+    }
+
+    if (
+      step.phase === 'work' &&
+      totalDur >= 20 &&
+      halfwaySpokenStepRef.current !== ctrl.stepIndex &&
+      ctrl.timeLeft === Math.floor(totalDur / 2)
+    ) {
+      halfwaySpokenStepRef.current = ctrl.stepIndex;
+      speakHalfwayCue();
+    }
+
+    if (ctrl.timeLeft >= 1 && ctrl.timeLeft <= 5) {
+      const key = `${ctrl.stepIndex}-${ctrl.timeLeft}`;
+      if (lastSpokenCountRef.current !== key) {
+        lastSpokenCountRef.current = key;
+        speakCountdownNumber(ctrl.timeLeft);
+      }
+    }
+  }, [ctrl.isRunning, ctrl.isSessionDone, ctrl.currentStep, ctrl.stepIndex, ctrl.timeLeft, wristModalOpen]);
 
   if (!dayInfo || steps.length === 0) {
     return (
@@ -96,8 +156,17 @@ export function ActiveWorkoutScreen() {
         overallPct={overallPct}
         soundOn={ctrl.soundOn}
         onToggleSound={ctrl.toggleSound}
+        voiceOn={voiceOn}
+        onToggleVoice={() => setVoiceCoachEnabled(!voiceOn)}
         onExit={() => navigate(`/day/${dayNum}`)}
       />
+
+      <div className="flex items-center justify-end">
+        <WristReadinessBadge
+          status={wristStatus}
+          onClick={() => setWristModalOpen(true)}
+        />
+      </div>
 
       <ExerciseMedia
         key={`${currentExercise.id}-${ctrl.animResetKey}`}
@@ -134,6 +203,15 @@ export function ActiveWorkoutScreen() {
         onPreviousStep={() => ctrl.selectReachedStep(ctrl.stepIndex - 1)}
         canRedo={ctrl.highestReachedIndex > 0 || ctrl.timeLeft < currentStep.durationSeconds}
         onRedoExercise={ctrl.redoCurrentOrPrevExercise}
+      />
+
+      <WristReadinessModal
+        open={wristModalOpen}
+        userId={user?.id}
+        initialStatus={wristStatus}
+        onSelectStatus={setWristStatus}
+        onClose={() => setWristModalOpen(false)}
+        onBackToWorkouts={() => navigate('/')}
       />
     </div>
   );

@@ -1,7 +1,10 @@
 import {
   FileJson,
   HelpCircle,
+  Mic,
+  MicOff,
   Palette,
+  Play,
   Vibrate,
   Volume2,
   VolumeX,
@@ -9,6 +12,11 @@ import {
 import { ACCENT_THEMES } from '../../lib/themeConfig';
 import { triggerSetHaptic } from '../../lib/haptics';
 import { playGoChime, unlockAudio } from '../workout/audioCues';
+import {
+  isVoiceCoachSupported,
+  setVoiceCoachEnabled,
+  speakTestVoiceCue,
+} from '../../lib/voiceCoach';
 import { useToast } from '../../components/common/ToastContext';
 
 export function ProfileSettingsCard({
@@ -21,6 +29,8 @@ export function ProfileSettingsCard({
   const activeTheme = appProfile?.accent_theme || 'emerald';
   const soundEnabled = appProfile?.sound_enabled !== false;
   const hapticsEnabled = appProfile?.haptics_enabled !== false;
+  const voiceEnabled = appProfile?.voice_coach_enabled !== false;
+  const voiceSupported = isVoiceCoachSupported();
 
   const handleSelectTheme = async (theme) => {
     triggerSetHaptic();
@@ -53,6 +63,30 @@ export function ProfileSettingsCard({
       title: next ? 'Haptics Enabled' : 'Haptics Off',
       message: next ? 'Gentle vibration active on set check-offs & timers.' : 'Vibration disabled.',
     });
+  };
+
+  const handleToggleVoice = async () => {
+    const next = !voiceEnabled;
+    setVoiceCoachEnabled(next);
+    await onUpdateAppProfile({ voice_coach_enabled: next });
+    showToast({
+      type: 'info',
+      title: next ? 'Voice Coach On' : 'Voice Coach Muted',
+      message: next
+        ? 'Hands-free spoken cues active for Hold & Rest timers.'
+        : 'Spoken coaching cues muted.',
+    });
+  };
+
+  const handleTestVoice = () => {
+    const spoke = speakTestVoiceCue();
+    if (!spoke) {
+      showToast({
+        type: 'info',
+        title: 'Voice Unavailable',
+        message: 'Speech synthesis is not supported or blocked on this browser.',
+      });
+    }
   };
 
   return (
@@ -142,6 +176,51 @@ export function ProfileSettingsCard({
             {hapticsEnabled ? 'ON' : 'OFF'}
           </span>
         </button>
+
+        {/* Hands-Free Voice Coach Toggle + Quick Test Button */}
+        <div className="rounded-xl bg-[#070C14]/85 border border-white/[0.08] px-3 py-2 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={handleToggleVoice}
+            className="flex-1 min-w-0 flex items-center gap-2.5 text-left"
+          >
+            <div className="w-7 h-7 rounded-lg bg-emerald-500/12 border border-emerald-400/30 text-emerald-300 flex items-center justify-center shrink-0">
+              {voiceEnabled ? <Mic size={14} strokeWidth={2} /> : <MicOff size={14} strokeWidth={2} />}
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-zinc-100 truncate">Hands-Free Voice Coach</p>
+              <p className="text-[10px] text-zinc-500 truncate">
+                {voiceSupported
+                  ? 'Spoken countdowns, halfway & rest cues'
+                  : 'Not supported on this browser'}
+              </p>
+            </div>
+          </button>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {voiceSupported && (
+              <button
+                type="button"
+                onClick={handleTestVoice}
+                className="min-h-[28px] px-2 rounded-lg bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-500/25 text-[10px] font-bold flex items-center gap-1"
+              >
+                <Play size={10} fill="currentColor" />
+                <span>Test</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleToggleVoice}
+              className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold border ${
+                voiceEnabled
+                  ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-300'
+                  : 'bg-zinc-900 border-white/10 text-zinc-500'
+              }`}
+            >
+              {voiceEnabled ? 'ON' : 'OFF'}
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Help Center & JSON Export Actions */}

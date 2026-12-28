@@ -2,6 +2,7 @@ import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
 import { isLocalModeEnabled } from '../../lib/localStore';
 import { getSoundEnabled, setSoundEnabled } from '../workout/audioCues';
 import { getHapticsEnabled, setHapticsEnabled } from '../../lib/haptics';
+import { getVoiceCoachEnabled, setVoiceCoachEnabled } from '../../lib/voiceCoach';
 
 function profileKey(userId) {
   return `user_app_profile_v1_${String(userId || 'anonymous')}`;
@@ -59,6 +60,7 @@ export function buildDefaultAppProfile(user, legacyProfile = null) {
     accent_theme: 'emerald',
     sound_enabled: getSoundEnabled(),
     haptics_enabled: getHapticsEnabled(),
+    voice_coach_enabled: getVoiceCoachEnabled(),
     onboarding_seen: false,
     updated_at: null,
   };
@@ -114,6 +116,9 @@ export async function saveUserAppProfile(userId, patch, currentProfile = {}) {
   }
   if (typeof next.haptics_enabled === 'boolean') {
     setHapticsEnabled(next.haptics_enabled);
+  }
+  if (typeof next.voice_coach_enabled === 'boolean') {
+    setVoiceCoachEnabled(next.voice_coach_enabled);
   }
 
   writeLocal(userId, next);
@@ -204,11 +209,14 @@ export function compressAvatarFile(file, targetSize = 256) {
 }
 
 /**
- * Compresses and uploads user photo to Supabase Storage bucket `avatars/{userId}/avatar.jpg`
- * with seamless offline fallback to compressed local data URL.
+ * Compresses (or accepts pre-cropped `{ blob, dataUrl, sizeKb }`) and uploads user photo
+ * to Supabase Storage bucket `avatars/{userId}/avatar.jpg` with seamless offline fallback.
  */
-export async function uploadUserAvatarPhoto(userId, file, currentProfile = {}) {
-  const { blob, dataUrl, sizeKb } = await compressAvatarFile(file, 256);
+export async function uploadUserAvatarPhoto(userId, fileOrCropped, currentProfile = {}) {
+  const { blob, dataUrl, sizeKb } =
+    fileOrCropped && fileOrCropped.blob && fileOrCropped.dataUrl
+      ? fileOrCropped
+      : await compressAvatarFile(fileOrCropped, 256);
 
   if (!canUseSupabase(userId)) {
     const saved = await saveUserAppProfile(

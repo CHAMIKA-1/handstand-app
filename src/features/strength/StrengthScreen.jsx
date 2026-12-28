@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
-import { CalendarCheck2, Dumbbell, Scale, Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, useLocation } from 'react-router-dom';
+import { CalendarCheck2, ChevronRight, Dumbbell, HeartPulse, Scale, Sparkles } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import { toLocalDateString } from '../progression/progression';
 import { canAccessStrength } from './strengthAuth';
 import { getDayTheme } from './dayThemes';
+import { getLocalWorkoutLogs as getLocalHandstandLogs } from '../../lib/localStore';
+import { computeMuscleRecovery } from '../recovery/muscleRecoveryEngine';
 import {
   addBodyWeightLog,
   computeRoutineStreak,
@@ -130,6 +132,14 @@ export function StrengthScreen() {
 
   const activeTheme = getDayTheme(viewedCycleDay || cycleState?.current_day || 1);
 
+  const recoverySummary = useMemo(() => {
+    const hsLogs = userId ? getLocalHandstandLogs(userId) : [];
+    return computeMuscleRecovery({
+      handstandLogs: hsLogs,
+      strengthLogs: workoutLogs,
+    });
+  }, [userId, workoutLogs]);
+
   const handleWorkoutCompleted = async (result) => {
     setCycleState(result.cycleState);
     setWorkoutLogs((prev) => [result.log, ...prev]);
@@ -243,14 +253,47 @@ export function StrengthScreen() {
       {loading ? (
         <StrengthSkeleton />
       ) : activeTab === 'strength' ? (
-        <StrengthWorkoutTab
-          userId={userId}
-          cycleState={cycleState}
-          workoutLogs={workoutLogs}
-          onWorkoutCompleted={handleWorkoutCompleted}
-          onSwitchCycleDay={handleSwitchCycleDay}
-          onSelectedDayChange={setViewedCycleDay}
-        />
+        <div className="space-y-4">
+          {/* Compact Muscle Recovery Quick-View Strip */}
+          <Link
+            to="/health"
+            className="strength-card rounded-2xl px-3.5 py-2.5 border border-cyan-500/25 flex items-center justify-between gap-2.5 hover:border-cyan-400/60 transition-all group"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 flex items-center justify-center shrink-0">
+                <HeartPulse size={15} strokeWidth={2} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-zinc-100 flex items-center gap-1.5">
+                  <span>Body Recovery</span>
+                  <span className="font-mono text-emerald-300 tabular-nums">
+                    {recoverySummary.overallReadinessPct}%
+                  </span>
+                </p>
+                <p className="text-[10px] font-mono text-zinc-400 truncate">
+                  {recoverySummary.fatiguedCount > 0
+                    ? `${recoverySummary.fatiguedCount} fatigued • ${recoverySummary.recoveringCount} recovering • Tap for map`
+                    : recoverySummary.recoveringCount > 0
+                      ? `${recoverySummary.recoveringCount} recovering • ${recoverySummary.freshCount} fresh • Tap for map`
+                      : 'All 9 muscle groups fresh • View recovery map'}
+                </p>
+              </div>
+            </div>
+            <ChevronRight
+              size={15}
+              className="text-cyan-400 shrink-0 group-hover:translate-x-0.5 transition-transform"
+            />
+          </Link>
+
+          <StrengthWorkoutTab
+            userId={userId}
+            cycleState={cycleState}
+            workoutLogs={workoutLogs}
+            onWorkoutCompleted={handleWorkoutCompleted}
+            onSwitchCycleDay={handleSwitchCycleDay}
+            onSelectedDayChange={setViewedCycleDay}
+          />
+        </div>
       ) : activeTab === 'routine' ? (
         <DailyRoutineTab
           todayLog={todayRoutineLog}

@@ -12,6 +12,7 @@ import {
   Dumbbell,
   Loader2,
   Lock,
+  Maximize2,
   Play,
   RotateCcw,
   ShieldAlert,
@@ -26,6 +27,12 @@ import { getFreestandingHolds } from '../health/trackingRepo';
 import { ProAthleteAnimation } from './ProAthleteAnimation';
 import { HandstandHoldTimer, HandstandRestTimer } from './HandstandHoldTimer';
 import { HandstandUnlockModal } from './HandstandUnlockModal';
+import {
+  WristReadinessBadge,
+  WristReadinessModal,
+  getTodayWristReadiness,
+} from '../../components/workout/WristReadinessModal';
+import { GymFocusOverlay } from '../../components/workout/GymFocusOverlay';
 import { playStartCue, playCompletionTone, unlockAudio, getSoundEnabled } from './audioCues';
 import { triggerSetHaptic, triggerCelebrateHaptic } from '../../lib/haptics';
 
@@ -95,6 +102,20 @@ export function DayDetailScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [unlockModal, setUnlockModal] = useState(null);
   const [bestHoldSec, setBestHoldSec] = useState(0);
+  const [focusOpen, setFocusOpen] = useState(false);
+  const [wristStatus, setWristStatus] = useState(() => getTodayWristReadiness(user?.id));
+  const [wristModalOpen, setWristModalOpen] = useState(false);
+
+  // Show Pre-Workout Wrist Readiness Check once per calendar day on non-rest, unlocked days
+  useEffect(() => {
+    if (!user?.id || !dayInfo || dayInfo.type === 'rest') return;
+    const saved = getTodayWristReadiness(user.id);
+    setWristStatus(saved);
+    const st = getDayStatus(dayNum, progression, new Date(), { phaseTestResults });
+    if (!saved && st !== 'locked') {
+      setWristModalOpen(true);
+    }
+  }, [user?.id, dayNum, dayInfo, progression, phaseTestResults]);
 
   useEffect(() => {
     let active = true;
@@ -143,6 +164,32 @@ export function DayDetailScreen() {
     });
     return { totalSets: total, doneSets: done };
   }, [blocks, checkedSets]);
+
+  const focusItems = useMemo(
+    () =>
+      blocks.map((block, bIdx) => {
+        const ex = exercisesData.find((e) => e.id === block.exerciseId);
+        const count = Math.max(1, Number(block.sets) || 1);
+        return {
+          id: block.exerciseId,
+          name: ex?.name || block.exerciseId,
+          animationType: 'handstand',
+          totalSets: count,
+          completedSets: Array.from({ length: count }, (_, i) => Boolean(checkedSets[bIdx]?.[i])),
+          targetLabel: block.holdSeconds
+            ? `${count} × ${block.holdSeconds}s hold`
+            : block.reps
+              ? `${count} × ${block.reps} reps`
+              : `${count} sets`,
+          holdSeconds: Number(block.holdSeconds) || 0,
+          restSeconds: Number(block.restSeconds) || 60,
+          primaryColor: '#39FF14',
+          secondaryColor: '#06B6D4',
+          cue: ex?.cues?.[0] || block.note || '',
+        };
+      }),
+    [blocks, checkedSets]
+  );
 
   if (!dayInfo) {
     return (
@@ -244,19 +291,27 @@ export function DayDetailScreen() {
   return (
     <div className="space-y-4 pb-10">
       {/* Top Bar */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <button
           type="button"
           onClick={() => navigate('/')}
           className="min-h-[42px] px-2 flex items-center gap-1.5 text-xs font-semibold text-zinc-300 hover:text-white active:scale-95 transition-all"
         >
           <ArrowLeft size={16} />
-          <span>Back to Workouts</span>
+          <span>Back</span>
         </button>
 
-        <span className="px-2.5 py-1 rounded-full bg-[#090F1A] border border-white/10 text-[11px] font-mono font-bold text-zinc-200">
-          Day {dayInfo.day} / 182
-        </span>
+        <div className="flex items-center gap-1.5">
+          {!isLocked && !isRest && (
+            <WristReadinessBadge
+              status={wristStatus}
+              onClick={() => setWristModalOpen(true)}
+            />
+          )}
+          <span className="px-2.5 py-1 rounded-full bg-[#090F1A] border border-white/10 text-[11px] font-mono font-bold text-zinc-200 tabular-nums">
+            Day {dayInfo.day}/182
+          </span>
+        </div>
       </div>
 
       {/* Replay / Practice Mode Banner (NEVER downgrades progression) */}
@@ -340,16 +395,27 @@ export function DayDetailScreen() {
           )}
         </div>
 
-        {/* Optional Auto-Guided Fullscreen Player shortcut */}
+        {/* OLED Gym Focus Mode + Auto-Guided Fullscreen Player shortcuts */}
         {!isLocked && !isRest && !isTest && (
-          <Link
-            to={`/day/${dayInfo.day}/active`}
-            onClick={playStartCue}
-            className="w-full min-h-[40px] rounded-xl bg-[#070C14]/90 border border-cyan-500/35 text-cyan-300 hover:bg-cyan-950/40 font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
-          >
-            <Play size={13} fill="currentColor" />
-            <span>Launch Hands-Free Auto Timer Mode</span>
-          </Link>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setFocusOpen(true)}
+              className="min-h-[40px] px-3 rounded-xl bg-gradient-to-r from-[#22C55E]/20 to-[#06B6D4]/20 border border-neon/50 text-neon hover:brightness-110 font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all"
+            >
+              <Maximize2 size={13} strokeWidth={2.2} />
+              <span>Focus Mode</span>
+            </button>
+
+            <Link
+              to={`/day/${dayInfo.day}/active`}
+              onClick={playStartCue}
+              className="min-h-[40px] px-3 rounded-xl bg-[#070C14]/90 border border-cyan-500/35 text-cyan-300 hover:bg-cyan-950/40 font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+            >
+              <Play size={13} fill="currentColor" />
+              <span>Auto Timer</span>
+            </Link>
+          </div>
         )}
 
         {!isLocked && isTest && (
@@ -641,6 +707,34 @@ export function DayDetailScreen() {
           setUnlockModal(null);
           navigate('/');
         }}
+      />
+
+      {/* Pre-Workout Wrist Readiness Check */}
+      <WristReadinessModal
+        open={wristModalOpen}
+        userId={user?.id}
+        initialStatus={wristStatus}
+        onSelectStatus={setWristStatus}
+        onClose={() => setWristModalOpen(false)}
+        onBackToWorkouts={() => navigate('/')}
+      />
+
+      {/* OLED Distraction-Free Gym Focus Mode Overlay */}
+      <GymFocusOverlay
+        open={focusOpen}
+        mode="handstand"
+        sessionTitle={`Day ${dayInfo.day} • ${dayInfo.title}`}
+        items={focusItems}
+        onToggleSet={(blockIdx, setIdx, forceVal) => {
+          const block = blocks[blockIdx];
+          if (!block) return;
+          const count = Math.max(1, Number(block.sets) || 1);
+          const arr = Array.from({ length: count }, (_, i) => Boolean(checkedSets[blockIdx]?.[i]));
+          arr[setIdx] = forceVal !== undefined ? Boolean(forceVal) : !arr[setIdx];
+          setCheckedSets((prev) => ({ ...prev, [blockIdx]: arr }));
+        }}
+        onCompleteWorkout={handleCompleteSession}
+        onClose={() => setFocusOpen(false)}
       />
     </div>
   );

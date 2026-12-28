@@ -9,11 +9,13 @@ import {
   Dumbbell,
   Flame,
   HeartPulse,
+  Maximize2,
   ShieldAlert,
   Sparkles,
   X,
 } from 'lucide-react';
 import { StrengthFormAnimation } from '../../components/strength/StrengthFormAnimation';
+import { GymFocusOverlay } from '../../components/workout/GymFocusOverlay';
 import {
   EQUIPMENT_BADGE,
   STRENGTH_CYCLE_DAYS,
@@ -243,6 +245,7 @@ export function StrengthWorkoutTab({
 
   const [submitting, setSubmitting] = useState(false);
   const [celebrationSummary, setCelebrationSummary] = useState(null);
+  const [focusOpen, setFocusOpen] = useState(false);
   const sessionStartRef = useRef(Date.now());
 
   // Sync selectedDay when cycle advances externally
@@ -400,6 +403,27 @@ export function StrengthWorkoutTab({
     setExpandedAnimMap((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
+  const focusItems = useMemo(
+    () =>
+      dayConfig.exercises.map((ex) => {
+        const list = setsByExercise[ex.id] || [];
+        return {
+          id: ex.id,
+          name: ex.name,
+          animationType: 'strength',
+          totalSets: ex.sets,
+          completedSets: list.map((s) => Boolean(s.completed)),
+          targetLabel: `${ex.sets} × ${ex.repsLabel}${ex.defaultWeightKg > 0 ? ` • ${ex.defaultWeightKg} kg` : ''}`,
+          holdSeconds: ex.isTimed ? Number(ex.defaultReps) || 45 : 0,
+          restSeconds: 75,
+          primaryColor: dayTheme.primaryHex,
+          secondaryColor: dayTheme.secondaryHex,
+          cue: ex.cues?.[0] || '',
+        };
+      }),
+    [dayConfig.exercises, setsByExercise, dayTheme.primaryHex, dayTheme.secondaryHex]
+  );
+
   const isPreviewingOtherDay = selectedDay !== activeCycleDay;
 
   return (
@@ -472,14 +496,24 @@ export function StrengthWorkoutTab({
           </div>
 
           {!dayConfig.isRestDay && (
-            <div className="text-right shrink-0">
-              <p
-                className="text-xs font-mono font-black"
-                style={{ color: dayTheme.primaryHex }}
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setFocusOpen(true)}
+                className="min-h-[34px] px-2.5 rounded-xl bg-black/75 border border-white/20 text-zinc-100 hover:border-white/45 text-[11px] font-bold flex items-center gap-1.5 transition-all"
               >
-                {completedSets}/{totalSets} sets
-              </p>
-              <p className="text-[10px] text-zinc-500">Logged today</p>
+                <Maximize2 size={12} strokeWidth={2.2} />
+                <span>Focus Mode</span>
+              </button>
+              <div className="text-right tabular-nums">
+                <p
+                  className="text-xs font-mono font-black"
+                  style={{ color: dayTheme.primaryHex }}
+                >
+                  {completedSets}/{totalSets} sets
+                </p>
+                <p className="text-[10px] text-zinc-500">Logged</p>
+              </div>
             </div>
           )}
         </div>
@@ -793,6 +827,24 @@ export function StrengthWorkoutTab({
       <WorkoutCelebrationModal
         summary={celebrationSummary}
         onClose={() => setCelebrationSummary(null)}
+      />
+
+      {/* OLED Distraction-Free Gym Focus Mode Overlay */}
+      <GymFocusOverlay
+        open={focusOpen}
+        mode="strength"
+        sessionTitle={dayConfig.dayTitle}
+        items={focusItems}
+        onToggleSet={(exIdx, setIdx, forceVal) => {
+          const ex = dayConfig.exercises[exIdx];
+          if (!ex) return;
+          const current = setsByExercise[ex.id]?.[setIdx];
+          if (!current) return;
+          const nextVal = forceVal !== undefined ? Boolean(forceVal) : !current.completed;
+          updateSetField(ex.id, setIdx, 'completed', nextVal);
+        }}
+        onCompleteWorkout={handleCompleteWorkout}
+        onClose={() => setFocusOpen(false)}
       />
     </div>
   );
