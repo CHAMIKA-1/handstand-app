@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { CheckCircle2, Info, TriangleAlert, Trophy, X } from 'lucide-react';
+import { ConfettiBurst } from './ConfettiBurst';
 
 const ToastContext = createContext(null);
 
@@ -83,6 +84,7 @@ export function ToastProvider({ children }) {
           );
         })}
       </div>
+      <ConfettiBurst />
     </ToastContext.Provider>
   );
 }

@@ -206,6 +206,65 @@ export const TRANSLATIONS = {
     'freeze.alreadyActive': 'Today’s Streak is Protected',
     'freeze.noneLeft': 'Used this week — refreshes Monday',
     'freeze.cancel': 'Cancel',
+
+    // V4: Form-Check Alignment Camera
+    'v4.formCam': 'Form Check Cam',
+    'v4.formCamTitle': 'Form-Check Alignment Cam',
+    'v4.formCamSub': 'Plumb-line laser grid • 15s clip • Instant slow-mo',
+    'v4.gridOn': 'Grid On',
+    'v4.gridOff': 'Grid Off',
+    'v4.flipCam': 'Flip',
+    'v4.selfTimer': 'Timer',
+    'v4.startRecord': 'Start Recording',
+    'v4.stopRecord': 'Stop Recording',
+    'v4.recordAgain': 'Record Again',
+    'v4.downloadClip': 'Download Clip',
+    'v4.playbackSpeed': 'Slow-Mo Speed',
+    'v4.camUnavailable': 'Camera Access Unavailable',
+
+    // V4: Visual Handstand Skill Tree
+    'v4.skillTree': 'Skill Tree',
+    'v4.weekPlan': '26-Week Plan',
+    'v4.skillTreeTitle': 'Handstand Skill Tree',
+    'v4.skillTreeSub': '9 progressive milestones synced to your live training & hold PR',
+    'v4.statusUnlocked': 'Unlocked',
+    'v4.statusInProgress': 'In Progress',
+    'v4.statusLocked': 'Locked',
+    'v4.requirement': 'Unlock Requirement',
+    'v4.keyDrills': 'Key Drills',
+
+    // V4: Private Before/After Progress Vault
+    'v4.vaultTitle': 'Progress Vault (Private)',
+    'v4.vaultBadge': '100% Private • Stored Only on Your Device',
+    'v4.vaultSub': 'Compare Before & After transformation photos locally via IndexedDB',
+    'v4.vaultAddPhoto': 'Add Progress Photo',
+    'v4.vaultCompare': 'Before & After Slider',
+    'v4.vaultGallery': 'My Vault Photos',
+    'v4.vaultBefore': 'Before',
+    'v4.vaultAfter': 'After',
+    'v4.vaultDragHint': 'Drag glowing divider left or right to compare',
+    'v4.vaultEmptyTitle': 'Your Private Vault is Empty',
+    'v4.vaultEmptyDesc': 'Add your Day 1 photo now—compressed locally and never uploaded to any server.',
+
+    // V4: Monthly Fitness Wrapped
+    'v4.wrappedTitle': 'Fitness Wrapped',
+    'v4.wrappedSub': 'Your monthly consistency, tonnage & handstand recap',
+    'v4.wrappedShare': 'Share Wrapped Card',
+    'v4.wrappedConsistency': 'Consistency',
+    'v4.wrappedTonnage': 'Iron Volume',
+    'v4.wrappedGravity': 'Gravity Defied',
+    'v4.wrappedSummary': 'Athlete Summary',
+
+    // V4: Guided Breathing & Cooldown Visualizer
+    'v4.breatheBtn': 'Breathe & Recover',
+    'v4.breatheTitle': 'Guided Breathing & Cooldown',
+    'v4.breatheSub': 'Calm your nervous system & lower heart rate',
+    'v4.boxMode': 'Box Breathing (4-4-4-4)',
+    'v4.relaxMode': 'Post-Workout Relax (4-7-8)',
+    'v4.inhale': 'Inhale',
+    'v4.hold': 'Hold',
+    'v4.exhale': 'Exhale',
+    'v4.sessionVolume': 'Session Volume',
   },
   si: {
     // Bottom Navigation Tabs
@@ -380,6 +439,65 @@ export const TRANSLATIONS = {
     'freeze.alreadyActive': 'අද Streak එක ආරක්ෂිතයි',
     'freeze.noneLeft': 'මෙම සතියේ භාවිතා කර ඇත — සඳුදා අලුත් වේ',
     'freeze.cancel': 'අවලංගු කරන්න',
+
+    // V4: Form-Check Alignment Camera
+    'v4.formCam': 'ඉරියව් කැමරාව',
+    'v4.formCamTitle': 'ඉරියව් පරීක්ෂා කැමරාව',
+    'v4.formCamSub': 'සමබර රේඛා ජාලය • 15s වීඩියෝ • Slow-Mo පරීක්ෂාව',
+    'v4.gridOn': 'ජාලය සක්‍රීයයි',
+    'v4.gridOff': 'ජාලය අක්‍රීයයි',
+    'v4.flipCam': 'මාරු කරන්න',
+    'v4.selfTimer': 'ටයිමරය',
+    'v4.startRecord': 'පටිගත කිරීම අරඹන්න',
+    'v4.stopRecord': 'නවත්වන්න',
+    'v4.recordAgain': 'නැවත පටිගත කරන්න',
+    'v4.downloadClip': 'වීඩියෝව බාගන්න',
+    'v4.playbackSpeed': 'Slow-Mo වේගය',
+    'v4.camUnavailable': 'කැමරා අවසරය නොමැත',
+
+    // V4: Visual Handstand Skill Tree
+    'v4.skillTree': 'කුසලතා සිතියම',
+    'v4.weekPlan': 'සති 26 සැලැස්ම',
+    'v4.skillTreeTitle': 'Handstand කුසලතා ගස',
+    'v4.skillTreeSub': 'ඔබේ සැබෑ ප්‍රගතිය අනුව විවෘත වන අදියර 9',
+    'v4.statusUnlocked': 'විවෘතයි',
+    'v4.statusInProgress': 'පුහුණුවෙමින්',
+    'v4.statusLocked': 'අගුලු දමා ඇත',
+    'v4.requirement': 'විවෘත වීමේ සුදුසුකම',
+    'v4.keyDrills': 'ප්‍රධාන අභ්‍යාස',
+
+    // V4: Private Before/After Progress Vault
+    'v4.vaultTitle': 'පුද්ගලික ප්‍රගති ඡායාරූප',
+    'v4.vaultBadge': '100% පුද්ගලිකයි • ඔබේ උපාංගයේ පමණයි',
+    'v4.vaultSub': 'පෙර සහ පසු ශරීර වෙනස උපාංගය තුළම සසඳන්න',
+    'v4.vaultAddPhoto': 'ඡායාරූපයක් එක් කරන්න',
+    'v4.vaultCompare': 'පෙර සහ පසු සැසඳීම',
+    'v4.vaultGallery': 'මගේ ඡායාරූප',
+    'v4.vaultBefore': 'පෙර',
+    'v4.vaultAfter': 'පසු',
+    'v4.vaultDragHint': 'සැසඳීමට මැද රේඛාව දෙපසට අදින්න',
+    'v4.vaultEmptyTitle': 'පුද්ගලික ගබඩාව හිස්ය',
+    'v4.vaultEmptyDesc': 'දින 1 ඡායාරූපය එක් කරන්න—මෙය කිසිදා Server එකකට යවන්නේ නැත.',
+
+    // V4: Monthly Fitness Wrapped
+    'v4.wrappedTitle': 'මාසික සාරාංශය (Wrapped)',
+    'v4.wrappedSub': 'ඔබේ මාසික පුහුණු, බර සහ Handstand වාර්තාව',
+    'v4.wrappedShare': 'Wrapped කාඩ්පත බෙදාගන්න',
+    'v4.wrappedConsistency': 'නිරන්තරභාවය',
+    'v4.wrappedTonnage': 'එසවූ මුළු බර',
+    'v4.wrappedGravity': 'Handstand ප්‍රගතිය',
+    'v4.wrappedSummary': 'ක්‍රීඩක සාරාංශය',
+
+    // V4: Guided Breathing & Cooldown Visualizer
+    'v4.breatheBtn': 'හුස්ම ගැනීමේ විවේකය',
+    'v4.breatheTitle': 'මාර්ගෝපදේශිත හුස්ම ගැනීම',
+    'v4.breatheSub': 'මනස සන්සුන් කර හෘද ස්පන්දනය සමනය කරන්න',
+    'v4.boxMode': 'Box හුස්ම ගැනීම (4-4-4-4)',
+    'v4.relaxMode': 'ව්‍යායාම පසු සැහැල්ලුව (4-7-8)',
+    'v4.inhale': 'හුස්ම ගන්න',
+    'v4.hold': 'රඳවාගන්න',
+    'v4.exhale': 'හුස්ම හෙළන්න',
+    'v4.sessionVolume': 'මෙම සැසියේ මුළු බර',
   },
 };
 

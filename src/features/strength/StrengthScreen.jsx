@@ -315,6 +315,7 @@ export function StrengthScreen() {
         />
       ) : (
         <BulkProgressTab
+          userId={userId}
           weightLogs={weightLogs}
           workoutLogs={workoutLogs}
           totalSessions={cycleState?.total_completed_sessions || workoutLogs.length}

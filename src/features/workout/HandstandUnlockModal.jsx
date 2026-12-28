@@ -1,5 +1,9 @@
-import { Award, CheckCircle2, Flame, LockOpen, Sparkles, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Award, CheckCircle2, Flame, LockOpen, Sparkles, Wind, X } from 'lucide-react';
 import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
+import { triggerConfettiBurst } from '../../components/common/ConfettiBurst';
+import { BreathingVisualizerModal } from '../../components/wellness/BreathingVisualizerModal';
+import { useLanguage } from '../i18n/LanguageContext';
 
 const BURST_DOTS = [
   { tx: '-84px', ty: '-72px', color: '#39FF14', size: 9 },
@@ -22,6 +26,15 @@ export function HandstandUnlockModal({
   onGoToNextDay,
   onClose,
 }) {
+  const { t } = useLanguage();
+  const [breatheOpen, setBreatheOpen] = useState(false);
+
+  useEffect(() => {
+    if (open && !isReplay) {
+      triggerConfettiBurst({ colors: ['#39FF14', '#06B6D4', '#F59E0B', '#FACC15', '#F8FAFC'] });
+    }
+  }, [open, isReplay, completedDay]);
+
   if (!open) return null;
 
   const isProgramComplete = !isReplay && completedDay >= 182;
@@ -161,6 +174,15 @@ export function HandstandUnlockModal({
 
             <button
               type="button"
+              onClick={() => setBreatheOpen(true)}
+              className="w-full min-h-[40px] rounded-xl bg-cyan-500/12 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-500/20 font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+            >
+              <Wind size={14} />
+              <span>{t('v4.breatheBtn')} (4-7-8)</span>
+            </button>
+
+            <button
+              type="button"
               onClick={onClose}
               className={`w-full min-h-[42px] rounded-xl font-bold text-xs transition-all ${
                 isReplay || isProgramComplete
@@ -173,6 +195,12 @@ export function HandstandUnlockModal({
           </div>
         </div>
       </div>
+
+      <BreathingVisualizerModal
+        open={breatheOpen}
+        initialMode="relax"
+        onClose={() => setBreatheOpen(false)}
+      />
     </div>
   );
 }

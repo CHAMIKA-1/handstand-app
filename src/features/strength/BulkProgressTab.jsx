@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
+  ChevronRight,
   Dumbbell,
+  Lock,
   Plus,
   Scale,
   Trash2,
@@ -10,6 +12,7 @@ import {
 } from 'lucide-react';
 import { toLocalDateString } from '../progression/progression';
 import { computeStrengthPersonalBests } from './strengthRepo';
+import { ProgressVaultModal } from '../../components/health/ProgressVaultModal';
 import { useLanguage } from '../i18n/LanguageContext';
 
 function buildWeightChart(logs, width = 320, height = 152) {
@@ -73,6 +76,7 @@ function buildWeightChart(logs, width = 320, height = 152) {
 }
 
 export function BulkProgressTab({
+  userId = '',
   weightLogs = [],
   workoutLogs = [],
   totalSessions = 0,
@@ -85,6 +89,7 @@ export function BulkProgressTab({
   const [noteInput, setNoteInput] = useState('');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
+  const [vaultOpen, setVaultOpen] = useState(false);
 
   const kpis = useMemo(() => {
     if (!weightLogs.length) {
@@ -446,6 +451,32 @@ export function BulkProgressTab({
         </div>
       </div>
 
+      {/* Private On-Device Progress Vault Card */}
+      <button
+        type="button"
+        onClick={() => setVaultOpen(true)}
+        className="w-full text-left strength-card rounded-2xl p-4 border border-emerald-400/40 bg-gradient-to-r from-emerald-500/14 via-[#0B1420] to-cyan-500/12 flex items-center justify-between gap-3 hover:border-emerald-300 transition-all group"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-400 text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_14px_rgba(16,185,129,0.35)]">
+            <Lock size={18} strokeWidth={2.3} />
+          </div>
+          <div className="min-w-0">
+            <span className="inline-flex items-center gap-1 text-[9px] font-mono font-bold uppercase tracking-wider text-emerald-300">
+              {t('v4.vaultBadge')}
+            </span>
+            <h3 className="text-sm font-extrabold text-zinc-50 truncate">
+              {t('v4.vaultTitle')}
+            </h3>
+            <p className="text-[11px] text-zinc-400 truncate">{t('v4.vaultSub')}</p>
+          </div>
+        </div>
+        <ChevronRight
+          size={17}
+          className="text-emerald-300 shrink-0 group-hover:translate-x-0.5 transition-transform"
+        />
+      </button>
+
       {/* Recent Body Weight History List with Delete */}
       <div className="strength-card rounded-2xl p-4 border border-white/10 space-y-2.5">
         <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-zinc-300">
@@ -488,6 +519,12 @@ export function BulkProgressTab({
           </div>
         )}
       </div>
+
+      <ProgressVaultModal
+        open={vaultOpen}
+        onClose={() => setVaultOpen(false)}
+        userId={userId}
+      />
     </div>
   );
 }

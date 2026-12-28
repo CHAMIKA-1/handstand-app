@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShieldAlert, Compass, Dumbbell, Timer, Zap, ChevronRight } from 'lucide-react';
+import { ShieldAlert, Compass, Dumbbell, Timer, Zap, ChevronRight, Video } from 'lucide-react';
 import workoutPlan from '../../data/workoutPlan.json';
 import { useAuth } from '../auth/useAuth';
 import { useProgression } from '../progression/useProgression';
@@ -26,6 +26,7 @@ import { useToast } from '../../components/common/ToastContext';
 import { LeaderboardModal } from '../../components/leaderboard/LeaderboardModal';
 import { ExpressWorkoutModal } from '../../components/workout/ExpressWorkoutModal';
 import { StreakFreezeModal } from '../../components/gamification/StreakFreezeModal';
+import { FormCheckCameraModal } from '../../components/camera/FormCheckCameraModal';
 import { HomeGreetingHeader } from './HomeGreetingHeader';
 import { TodayCard } from './TodayCard';
 import { WeekAccordion } from './WeekAccordion';
@@ -60,6 +61,7 @@ export function WorkoutScreen() {
   // V3 modals & live telemetry
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [expressOpen, setExpressOpen] = useState(false);
+  const [formCamOpen, setFormCamOpen] = useState(false);
   const [freezeOpen, setFreezeOpen] = useState(false);
   const [activatingFreeze, setActivatingFreeze] = useState(false);
   const [extraStats, setExtraStats] = useState({
@@ -312,35 +314,61 @@ export function WorkoutScreen() {
             isRestCompleting={isRestCompleting}
           />
 
-          {/* Compact 10-Min "Busy Day" Express Mode Quick-Launch Card */}
-          <button
-            type="button"
-            onClick={() => setExpressOpen(true)}
-            className="w-full rounded-2xl p-3.5 bg-gradient-to-r from-cyan-500/14 via-[#0B1422] to-emerald-500/14 border border-cyan-400/40 hover:border-cyan-300 shadow-[0_0_20px_rgba(6,182,212,0.14)] flex items-center justify-between gap-3 text-left transition-all active:scale-[0.99] group"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#06B6D4] to-[#39FF14] text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_14px_rgba(6,182,212,0.38)]">
-                <Zap size={19} strokeWidth={2.4} />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-black text-zinc-50 truncate">
-                    {t('workout.expressMode')}
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/18 border border-emerald-400/40 text-emerald-300 text-[9px] font-mono font-bold shrink-0">
-                    +50 XP
-                  </span>
+          {/* Compact 10-Min Express + Form-Check Camera Quick Launchers */}
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => setExpressOpen(true)}
+              className="w-full rounded-2xl p-3.5 bg-gradient-to-r from-cyan-500/14 via-[#0B1422] to-emerald-500/14 border border-cyan-400/40 hover:border-cyan-300 shadow-[0_0_20px_rgba(6,182,212,0.14)] flex items-center justify-between gap-3 text-left transition-all active:scale-[0.99] group"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#06B6D4] to-[#39FF14] text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_14px_rgba(6,182,212,0.38)]">
+                  <Zap size={19} strokeWidth={2.4} />
                 </div>
-                <p className="text-[11px] text-zinc-300/90 truncate mt-0.5">
-                  {t('workout.expressSub')}
-                </p>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-black text-zinc-50 truncate">
+                      {t('workout.expressMode')}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/18 border border-emerald-400/40 text-emerald-300 text-[9px] font-mono font-bold shrink-0">
+                      +50 XP
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-zinc-300/90 truncate mt-0.5">
+                    {t('workout.expressSub')}
+                  </p>
+                </div>
               </div>
-            </div>
-            <ChevronRight
-              size={16}
-              className="text-cyan-300 shrink-0 group-hover:translate-x-0.5 transition-transform"
-            />
-          </button>
+              <ChevronRight
+                size={16}
+                className="text-cyan-300 shrink-0 group-hover:translate-x-0.5 transition-transform"
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFormCamOpen(true)}
+              className="w-full rounded-2xl px-3.5 py-2.5 bg-[#090F1B] border border-white/12 hover:border-cyan-400/50 flex items-center justify-between gap-3 text-left transition-all active:scale-[0.99] group"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 flex items-center justify-center shrink-0">
+                  <Video size={15} strokeWidth={2.1} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-zinc-100 truncate">
+                    {t('v4.formCam')}
+                  </p>
+                  <p className="text-[10px] text-zinc-400 truncate">
+                    {t('v4.formCamSub')}
+                  </p>
+                </div>
+              </div>
+              <ChevronRight
+                size={15}
+                className="text-zinc-400 group-hover:text-cyan-300 shrink-0 transition-colors"
+              />
+            </button>
+          </div>
 
           {/* Compact Optional Placement Link tucked discreetly below active card */}
           {showOptionalPlacementLink && (
@@ -437,6 +465,12 @@ export function WorkoutScreen() {
         trainedToday={trainedToday}
         activating={activatingFreeze}
         onConfirmActivate={handleActivateFreeze}
+      />
+
+      {/* Form-Check Alignment Camera Modal */}
+      <FormCheckCameraModal
+        open={formCamOpen}
+        onClose={() => setFormCamOpen(false)}
       />
     </div>
   );

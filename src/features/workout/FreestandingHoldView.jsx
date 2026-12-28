@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { Video } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
+import { useLanguage } from '../i18n/LanguageContext';
 import { getFreestandingHolds, saveFreestandingHold } from '../health/trackingRepo';
 import { useWakeLock } from './useWakeLock';
 import {
@@ -14,12 +16,15 @@ import { computeHoldStats, isNewPersonalBest } from './freestandingEngine';
 import { FreestandingStopwatchCard } from './FreestandingStopwatchCard';
 import { FreestandingProgressChart } from './FreestandingProgressChart';
 import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
+import { triggerConfettiBurst } from '../../components/common/ConfettiBurst';
+import { FormCheckCameraModal } from '../../components/camera/FormCheckCameraModal';
 import { triggerCelebrateHaptic } from '../../lib/haptics';
 
 const PREP_SECONDS = 5;
 
 export function FreestandingHoldView() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [holds, setHolds] = useState([]);
   const [mode, setMode] = useState('idle');
   const [prepLeft, setPrepLeft] = useState(PREP_SECONDS);
@@ -28,6 +33,7 @@ export function FreestandingHoldView() {
   const [isNewPb, setIsNewPb] = useState(false);
   const [saving, setSaving] = useState(false);
   const [soundOn, setSoundOn] = useState(() => getSoundEnabled());
+  const [formCamOpen, setFormCamOpen] = useState(false);
 
   const startTimeRef = useRef(0);
   const lastPrepBeepRef = useRef(0);
@@ -114,6 +120,7 @@ export function FreestandingHoldView() {
     if (pbBeat) {
       if (soundOn) playCompletionTone();
       triggerCelebrateHaptic();
+      triggerConfettiBurst({ colors: ['#06B6D4', '#39FF14', '#FACC15', '#38BDF8', '#F8FAFC'] });
     }
     setMode('review');
   }, [holds, soundOn]);
@@ -166,6 +173,16 @@ export function FreestandingHoldView() {
         onSaveHold={handleSaveHold}
       />
 
+      {/* Form-Check Alignment Camera Launcher */}
+      <button
+        type="button"
+        onClick={() => setFormCamOpen(true)}
+        className="w-full min-h-[44px] px-4 rounded-2xl bg-[#090F1B] border border-cyan-400/35 hover:border-cyan-300 text-cyan-200 font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+      >
+        <Video size={15} strokeWidth={2.2} />
+        <span>{t('v4.formCam')} • Plumb-Line Grid &amp; Slow-Mo</span>
+      </button>
+
       {stats.allTimePbSec > 0 && (
         <ShareWorkoutButton
           eyebrow="FREESTANDING HANDSTAND PR"
@@ -181,6 +198,11 @@ export function FreestandingHoldView() {
       )}
 
       <FreestandingProgressChart holds={holds} />
+
+      <FormCheckCameraModal
+        open={formCamOpen}
+        onClose={() => setFormCamOpen(false)}
+      />
     </div>
   );
 }

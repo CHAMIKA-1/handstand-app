@@ -12,6 +12,7 @@ import {
   Maximize2,
   ShieldAlert,
   Sparkles,
+  Wind,
   X,
 } from 'lucide-react';
 import { StrengthFormAnimation } from '../../components/strength/StrengthFormAnimation';
@@ -34,6 +35,9 @@ import {
   FloatingRestTimer,
 } from './StrengthTimerControls';
 import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
+import { triggerConfettiBurst } from '../../components/common/ConfettiBurst';
+import { BreathingVisualizerModal } from '../../components/wellness/BreathingVisualizerModal';
+import { computeLiveStrengthSessionVolume } from '../analytics/fitnessWrappedEngine';
 import { useLanguage } from '../i18n/LanguageContext';
 import { playCompletionTone, unlockAudio, getSoundEnabled } from '../workout/audioCues';
 import { triggerSetHaptic, triggerCelebrateHaptic } from '../../lib/haptics';
@@ -69,7 +73,7 @@ function buildInitialSets(dayConfig, savedDraft) {
   return map;
 }
 
-function WorkoutCelebrationModal({ summary, onClose }) {
+function WorkoutCelebrationModal({ summary, onClose, onOpenBreathing }) {
   if (!summary) return null;
   const theme = getDayTheme(summary.completedDay);
 
@@ -144,9 +148,16 @@ function WorkoutCelebrationModal({ summary, onClose }) {
             </div>
             <div className="rounded-xl bg-[#070C16]/90 border border-white/10 p-2.5">
               <p className="text-[9px] font-mono uppercase text-zinc-500">Volume</p>
-              <p className="text-base font-mono font-black text-[#F59E0B] mt-0.5">
-                {summary.totalVolumeKg > 0 ? `${Math.round(summary.totalVolumeKg)}kg` : `${summary.totalReps}r`}
+              <p className="text-base font-mono font-black text-[#F59E0B] mt-0.5 tabular-nums">
+                {summary.totalVolumeKg > 0
+                  ? `${Math.round(summary.totalVolumeKg).toLocaleString()} kg`
+                  : `${summary.totalReps} reps`}
               </p>
+              {summary.totalVolumeKg > 0 && summary.bodyweightReps > 0 && (
+                <p className="text-[9px] font-mono text-zinc-400">
+                  +{summary.bodyweightReps} BW reps
+                </p>
+              )}
             </div>
             <div className="rounded-xl bg-[#070C16]/90 border border-white/10 p-2.5">
               <p className="text-[9px] font-mono uppercase text-zinc-500">Time</p>
@@ -179,6 +190,17 @@ function WorkoutCelebrationModal({ summary, onClose }) {
               accentPrimary={theme.primaryHex}
               accentSecondary={theme.secondaryHex}
             />
+
+            {onOpenBreathing && (
+              <button
+                type="button"
+                onClick={onOpenBreathing}
+                className="w-full min-h-[40px] rounded-xl bg-cyan-500/12 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-500/20 font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+              >
+                <Wind size={14} />
+                <span>Breathe &amp; Recover (4-7-8)</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -248,6 +270,12 @@ export function StrengthWorkoutTab({
   const [submitting, setSubmitting] = useState(false);
   const [celebrationSummary, setCelebrationSummary] = useState(null);
   const [focusOpen, setFocusOpen] = useState(false);
+  const [breatheOpen, setBreatheOpen] = useState(false);
+
+  const liveVolume = useMemo(
+    () => computeLiveStrengthSessionVolume(dayConfig.exercises, setsByExercise),
+    [dayConfig.exercises, setsByExercise]
+  );
   const sessionStartRef = useRef(Date.now());
 
   // Sync selectedDay when cycle advances externally
@@ -383,6 +411,9 @@ export function StrengthWorkoutTab({
 
       if (getSoundEnabled()) playCompletionTone();
       triggerCelebrateHaptic();
+      triggerConfettiBurst({
+        colors: [dayTheme.primaryHex, dayTheme.secondaryHex, '#39FF14', '#FACC15', '#F8FAFC'],
+      });
       setRestOpen(false);
       setCelebrationSummary({
         completedDay: dayConfig.day,
@@ -391,6 +422,7 @@ export function StrengthWorkoutTab({
         totalSets: Math.max(1, totalSets),
         totalVolumeKg,
         totalReps,
+        bodyweightReps: liveVolume.bodyweightReps,
         durationMinutes: elapsedMin,
         nextDay: result.cycleState.current_day,
         totalSessions: result.cycleState.total_completed_sessions || 1,
@@ -519,6 +551,22 @@ export function StrengthWorkoutTab({
             </div>
           )}
         </div>
+
+        {/* Live Session Volume / Tonnage Bar */}
+        {!dayConfig.isRestDay && (
+          <div className="relative rounded-xl bg-black/45 border border-white/10 px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+            <span className="text-zinc-400 flex items-center gap-1.5">
+              <Flame size={12} style={{ color: dayTheme.primaryHex }} />
+              <span>{t('v4.sessionVolume')}</span>
+            </span>
+            <span className="font-black text-zinc-100">
+              {liveVolume.totalVolumeKg > 0
+                ? `${liveVolume.totalVolumeKg.toLocaleString()} kg lifted`
+                : '0 kg lifted'}
+              {liveVolume.bodyweightReps > 0 ? ` • ${liveVolume.bodyweightReps} BW reps` : ''}
+            </span>
+          </div>
+        )}
 
         {isPreviewingOtherDay && (
           <div className="relative flex items-center justify-between gap-2 rounded-xl bg-zinc-950/75 border border-white/15 px-3 py-2 text-[11px] text-zinc-200">
@@ -834,6 +882,17 @@ export function StrengthWorkoutTab({
       <WorkoutCelebrationModal
         summary={celebrationSummary}
         onClose={() => setCelebrationSummary(null)}
+        onOpenBreathing={() => {
+          setCelebrationSummary(null);
+          setBreatheOpen(true);
+        }}
+      />
+
+      {/* Post-Workout 4-7-8 Breathing Visualizer */}
+      <BreathingVisualizerModal
+        open={breatheOpen}
+        initialMode="relax"
+        onClose={() => setBreatheOpen(false)}
       />
 
       {/* OLED Distraction-Free Gym Focus Mode Overlay */}

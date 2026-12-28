@@ -21,6 +21,7 @@ import {
 import { AchievementBadgesGrid } from '../../components/profile/AchievementBadgesGrid';
 import { AthleteRankCard } from '../../components/profile/AthleteRankCard';
 import { LeaderboardModal } from '../../components/leaderboard/LeaderboardModal';
+import { FitnessWrappedModal } from '../../components/analytics/FitnessWrappedModal';
 import {
   StreakFreezeModal,
   StreakFreezePill,
@@ -188,6 +189,7 @@ export function ProfileScreen() {
   const [resetting, setResetting] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [wrappedOpen, setWrappedOpen] = useState(false);
   const [freezeOpen, setFreezeOpen] = useState(false);
   const [activatingFreeze, setActivatingFreeze] = useState(false);
 
@@ -461,6 +463,34 @@ export function ProfileScreen() {
         />
       </button>
 
+      {/* Monthly Fitness Wrapped Launcher */}
+      <button
+        type="button"
+        onClick={() => setWrappedOpen(true)}
+        className="w-full text-left relative overflow-hidden rounded-2xl p-4 bg-gradient-to-r from-fuchsia-500/18 via-[#101222] to-cyan-500/18 border border-fuchsia-400/45 shadow-[0_0_24px_rgba(217,70,239,0.16)] flex items-center justify-between gap-3 hover:border-fuchsia-300 transition-all group"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-fuchsia-400 via-violet-500 to-cyan-400 text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(217,70,239,0.4)]">
+            <Sparkles size={20} strokeWidth={2.3} />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-fuchsia-300">
+              <span>Monthly Story Recap</span>
+            </div>
+            <h3 className="text-sm font-extrabold text-zinc-50 truncate">
+              {t('v4.wrappedTitle')}
+            </h3>
+            <p className="text-[11px] text-zinc-300/85 truncate">
+              {t('v4.wrappedSub')}
+            </p>
+          </div>
+        </div>
+        <ChevronRight
+          size={18}
+          className="text-fuchsia-300 shrink-0 group-hover:translate-x-1 transition-transform"
+        />
+      </button>
+
       {/* Quick Shortcut to Strength & Daily Routine */}
       {canOpenStrength && (
         <Link
@@ -667,7 +697,7 @@ export function ProfileScreen() {
           <span>About Application</span>
         </div>
         <div className="flex items-center justify-between gap-3">
-          <BrandLogo size={44} showWordmark={true} subtitle="Version 3.0 • Handstand & Strength" />
+          <BrandLogo size={44} showWordmark={true} subtitle="Version 4.0 • Handstand & Strength" />
         </div>
       </div>
 
@@ -725,6 +755,18 @@ export function ProfileScreen() {
         trainedToday={trainedToday}
         activating={activatingFreeze}
         onConfirmActivate={handleActivateFreeze}
+      />
+      <FitnessWrappedModal
+        open={wrappedOpen}
+        onClose={() => setWrappedOpen(false)}
+        appProfile={appProfile}
+        progression={progression}
+        completedDays={completedDays}
+        workoutLogs={workoutLogs}
+        strengthLogs={badgeData.strengthLogs}
+        routineHistory={badgeData.routineHistory}
+        holds={badgeData.holds}
+        expressLogs={badgeData.expressLogs}
       />
     </div>
   );

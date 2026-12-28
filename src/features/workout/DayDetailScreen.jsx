@@ -18,6 +18,7 @@ import {
   ShieldAlert,
   Sparkles,
   Timer,
+  Video,
 } from 'lucide-react';
 import exercisesData from '../../data/exercises.json';
 import { getDayInfo, getDayStatus } from '../progression/progression';
@@ -36,6 +37,7 @@ import {
   getTodayWristReadiness,
 } from '../../components/workout/WristReadinessModal';
 import { GymFocusOverlay } from '../../components/workout/GymFocusOverlay';
+import { FormCheckCameraModal } from '../../components/camera/FormCheckCameraModal';
 import { playStartCue, playCompletionTone, unlockAudio, getSoundEnabled } from './audioCues';
 import { triggerSetHaptic, triggerCelebrateHaptic } from '../../lib/haptics';
 
@@ -108,6 +110,7 @@ export function DayDetailScreen() {
   const [unlockModal, setUnlockModal] = useState(null);
   const [bestHoldSec, setBestHoldSec] = useState(0);
   const [focusOpen, setFocusOpen] = useState(false);
+  const [formCamOpen, setFormCamOpen] = useState(false);
   const [wristStatus, setWristStatus] = useState(() => getTodayWristReadiness(user?.id));
   const [wristModalOpen, setWristModalOpen] = useState(false);
 
@@ -403,26 +406,35 @@ export function DayDetailScreen() {
           )}
         </div>
 
-        {/* OLED Gym Focus Mode + Auto-Guided Fullscreen Player shortcuts */}
+        {/* OLED Gym Focus Mode + Auto-Guided Fullscreen Player + Form Check Cam shortcuts */}
         {!isLocked && !isRest && !isTest && (
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-1.5">
             <button
               type="button"
               onClick={() => setFocusOpen(true)}
-              className="min-h-[40px] px-3 rounded-xl bg-gradient-to-r from-[#22C55E]/20 to-[#06B6D4]/20 border border-neon/50 text-neon hover:brightness-110 font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all"
+              className="min-h-[40px] px-2 rounded-xl bg-gradient-to-r from-[#22C55E]/20 to-[#06B6D4]/20 border border-neon/50 text-neon hover:brightness-110 font-extrabold text-[11px] flex items-center justify-center gap-1 transition-all"
             >
-              <Maximize2 size={13} strokeWidth={2.2} />
-              <span>{t('workout.focusMode')}</span>
+              <Maximize2 size={12} strokeWidth={2.2} />
+              <span className="truncate">{t('workout.focusMode')}</span>
             </button>
 
             <Link
               to={`/day/${dayInfo.day}/active`}
               onClick={playStartCue}
-              className="min-h-[40px] px-3 rounded-xl bg-[#070C14]/90 border border-cyan-500/35 text-cyan-300 hover:bg-cyan-950/40 font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+              className="min-h-[40px] px-2 rounded-xl bg-[#070C14]/90 border border-cyan-500/35 text-cyan-300 hover:bg-cyan-950/40 font-bold text-[11px] flex items-center justify-center gap-1 transition-all"
             >
-              <Play size={13} fill="currentColor" />
-              <span>Auto Timer</span>
+              <Play size={12} fill="currentColor" />
+              <span className="truncate">Auto Timer</span>
             </Link>
+
+            <button
+              type="button"
+              onClick={() => setFormCamOpen(true)}
+              className="min-h-[40px] px-2 rounded-xl bg-[#070C14]/90 border border-white/15 text-zinc-200 hover:border-cyan-400/50 hover:text-cyan-200 font-bold text-[11px] flex items-center justify-center gap-1 transition-all"
+            >
+              <Video size={12} strokeWidth={2.1} />
+              <span className="truncate">{t('v4.formCam')}</span>
+            </button>
           </div>
         )}
 
@@ -748,6 +760,12 @@ export function DayDetailScreen() {
         }}
         onCompleteWorkout={handleCompleteSession}
         onClose={() => setFocusOpen(false)}
+      />
+
+      {/* Form-Check Alignment Camera */}
+      <FormCheckCameraModal
+        open={formCamOpen}
+        onClose={() => setFormCamOpen(false)}
       />
     </div>
   );

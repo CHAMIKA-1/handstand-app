@@ -1,6 +1,10 @@
-import { CheckCircle2, Flame, Trophy, Loader2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CheckCircle2, Flame, Trophy, Loader2, Wind } from 'lucide-react';
 import { PostWorkoutCheckinForm } from './PostWorkoutCheckinForm';
 import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
+import { triggerConfettiBurst } from '../../components/common/ConfettiBurst';
+import { BreathingVisualizerModal } from '../../components/wellness/BreathingVisualizerModal';
+import { useLanguage } from '../i18n/LanguageContext';
 
 export function SessionCompleteCard({
   dayInfo,
@@ -13,6 +17,15 @@ export function SessionCompleteCard({
   onSaveCheckin,
   onReturnHome,
 }) {
+  const { t } = useLanguage();
+  const [breatheOpen, setBreatheOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isReplay) {
+      triggerConfettiBurst({ colors: ['#39FF14', '#06B6D4', '#F59E0B', '#FACC15', '#F8FAFC'] });
+    }
+  }, [isReplay, dayInfo?.day]);
+
   return (
     <div className="flex-1 flex flex-col justify-center items-center text-center py-4 px-1 space-y-5">
       <div className="w-16 h-16 rounded-full bg-neon/15 border-2 border-neon flex items-center justify-center shadow-[0_0_25px_rgba(57,255,20,0.3)]">
@@ -75,11 +88,26 @@ export function SessionCompleteCard({
         accentSecondary="#06B6D4"
       />
 
+      <button
+        type="button"
+        onClick={() => setBreatheOpen(true)}
+        className="w-full min-h-[42px] rounded-xl bg-cyan-500/12 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-500/20 font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+      >
+        <Wind size={14} />
+        <span>{t('v4.breatheBtn')} (4-7-8)</span>
+      </button>
+
       <PostWorkoutCheckinForm
         dayNumber={dayInfo.day}
         parentSaving={saving}
         onSaveCheckin={onSaveCheckin}
         onSkipReturn={onReturnHome}
+      />
+
+      <BreathingVisualizerModal
+        open={breatheOpen}
+        initialMode="relax"
+        onClose={() => setBreatheOpen(false)}
       />
     </div>
   );

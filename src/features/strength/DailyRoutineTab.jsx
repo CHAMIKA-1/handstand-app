@@ -17,6 +17,7 @@ import {
   Sun,
   Trash2,
   Utensils,
+  Wind,
   X,
 } from 'lucide-react';
 import {
@@ -24,6 +25,7 @@ import {
   parseTime24,
 } from './strengthData';
 import { InlineBlockTimer } from './StrengthTimerControls';
+import { BreathingVisualizerModal } from '../../components/wellness/BreathingVisualizerModal';
 import { triggerSetHaptic } from '../../lib/haptics';
 import { useLanguage } from '../i18n/LanguageContext';
 
@@ -327,6 +329,7 @@ export function DailyRoutineTab({
   const { t } = useLanguage();
   const [nowDate, setNowDate] = useState(() => new Date());
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [breatheOpen, setBreatheOpen] = useState(false);
 
   // Refresh live clock every 30s so NOW / UP NEXT highlight & midnight date rollover stay live
   useEffect(() => {
@@ -481,13 +484,17 @@ export function DailyRoutineTab({
           </div>
         </div>
 
-        {/* Customize Routine Action Row */}
-        <div className="pt-2 border-t border-white/[0.08] flex items-center justify-between gap-2">
-          <p className="text-[11px] text-zinc-400 truncate">
-            {customCount > 0 || hiddenCount > 0
-              ? `Customized (${customCount} added, ${hiddenCount} hidden)`
-              : 'Using starter schedule — tailor anytime'}
-          </p>
+        {/* Customize Routine + Guided Box Breathing Row */}
+        <div className="pt-2 border-t border-white/[0.08] flex items-center justify-between gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setBreatheOpen(true)}
+            className="min-h-[34px] px-3 rounded-xl bg-violet-500/15 border border-violet-400/45 text-violet-200 hover:bg-violet-500/25 text-[11px] font-bold flex items-center gap-1.5 transition-all"
+          >
+            <Wind size={12} />
+            <span>{t('v4.breatheBtn')}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setCustomizeOpen(true)}
@@ -497,6 +504,11 @@ export function DailyRoutineTab({
             <span>{t('strength.customizeRoutine')}</span>
           </button>
         </div>
+        {(customCount > 0 || hiddenCount > 0) && (
+          <p className="text-[10px] text-zinc-500">
+            Customized ({customCount} added, {hiddenCount} hidden)
+          </p>
+        )}
       </div>
 
       {/* Live Timeline Checklist */}
@@ -655,6 +667,13 @@ export function DailyRoutineTab({
         prefs={routinePrefs}
         onSavePrefs={onSaveRoutinePrefs}
         onClose={() => setCustomizeOpen(false)}
+      />
+
+      {/* Guided Box Breathing & Cooldown Visualizer */}
+      <BreathingVisualizerModal
+        open={breatheOpen}
+        initialMode="box"
+        onClose={() => setBreatheOpen(false)}
       />
     </div>
   );
