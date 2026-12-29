@@ -94,6 +94,192 @@ function ProDumbbellProp({ x, y, tier = 'pair', orientation = 'horizontal', angl
 }
 
 /**
+ * Shaded Circular 2 kg Obsidian/Gold Weight Plate Prop
+ * Supports single-plate face view (`plate_wrist_curls`) and dual-plate edge pinch (`double_plate_pinch_hold`).
+ */
+function ProPlateProp({
+  x,
+  y,
+  doubleStack = false,
+  orientation = 'face',
+  angle = 0,
+  radius = 9.5,
+  uid,
+}) {
+  if (doubleStack || orientation === 'edge') {
+    const h = radius * 2.15;
+    return (
+      <g transform={`translate(${fmt(x)}, ${fmt(y + h * 0.42)}) rotate(${fmt(angle)})`}>
+        {/* Left pinched 2 kg obsidian plate */}
+        <rect
+          x="-4.4"
+          y={fmt(-h / 2)}
+          width="3.8"
+          height={fmt(h)}
+          rx="1.4"
+          fill={`url(#proPlate_${uid})`}
+          stroke="#F59E0B"
+          strokeOpacity="0.65"
+          strokeWidth="0.65"
+        />
+        {/* Right pinched 2 kg obsidian plate */}
+        <rect
+          x="0.6"
+          y={fmt(-h / 2)}
+          width="3.8"
+          height={fmt(h)}
+          rx="1.4"
+          fill={`url(#proPlate_${uid})`}
+          stroke="#F59E0B"
+          strokeOpacity="0.65"
+          strokeWidth="0.65"
+        />
+        {/* Brushed gold pinch-lip specular edge */}
+        <line
+          x1="-2.5"
+          y1={fmt(-h / 2 + 2.5)}
+          x2="-2.5"
+          y2={fmt(h / 2 - 2.5)}
+          stroke="#FFFFFF"
+          strokeOpacity="0.28"
+          strokeWidth="0.7"
+          strokeLinecap="round"
+        />
+        <line
+          x1="2.5"
+          y1={fmt(-h / 2 + 2.5)}
+          x2="2.5"
+          y2={fmt(h / 2 - 2.5)}
+          stroke="#FFFFFF"
+          strokeOpacity="0.28"
+          strokeWidth="0.7"
+          strokeLinecap="round"
+        />
+      </g>
+    );
+  }
+
+  return (
+    <g transform={`translate(${fmt(x)}, ${fmt(y)}) rotate(${fmt(angle)})`}>
+      {/* Outer sculpted dark iron disc with raised gold bevel */}
+      <circle
+        cx="0"
+        cy="0"
+        r={fmt(radius)}
+        fill={`url(#proPlate_${uid})`}
+        stroke="#F59E0B"
+        strokeOpacity="0.75"
+        strokeWidth="1.05"
+      />
+      {/* Recessed inner plate ring */}
+      <circle
+        cx="0"
+        cy="0"
+        r={fmt(radius * 0.66)}
+        fill="none"
+        stroke="#64748B"
+        strokeOpacity="0.45"
+        strokeWidth="0.75"
+      />
+      {/* Metallic center bore */}
+      <circle
+        cx="0"
+        cy="0"
+        r={fmt(radius * 0.25)}
+        fill="#0B111C"
+        stroke={`url(#proGold_${uid})`}
+        strokeWidth="0.85"
+      />
+      {/* Subtle studio top-rim sheen */}
+      <path
+        d={`M ${fmt(-radius * 0.62)} ${fmt(-radius * 0.56)} A ${fmt(radius * 0.84)} ${fmt(radius * 0.84)} 0 0 1 ${fmt(radius * 0.62)} ${fmt(-radius * 0.56)}`}
+        fill="none"
+        stroke="#FFFFFF"
+        strokeOpacity="0.34"
+        strokeWidth="0.85"
+        strokeLinecap="round"
+      />
+    </g>
+  );
+}
+
+/**
+ * Architectural Obsidian Studio Pull-Up Bar & Power Rack Frame
+ */
+function ProPullupBarProp({ pullupBar, uid }) {
+  if (!pullupBar) return null;
+  const barY = pullupBar.y ?? 26;
+  const floorY = pullupBar.floorY ?? 178;
+  const leftX = pullupBar.leftX ?? 60;
+  const rightX = pullupBar.rightX ?? 260;
+
+  return (
+    <g>
+      {/* Left & Right matte-obsidian vertical rack uprights */}
+      <rect
+        x={fmt(leftX - 3.5)}
+        y="8"
+        width="7"
+        height={fmt(floorY - 8)}
+        rx="1.5"
+        fill={`url(#proRack_${uid})`}
+        stroke="#334155"
+        strokeOpacity="0.55"
+        strokeWidth="0.7"
+      />
+      <rect
+        x={fmt(rightX - 3.5)}
+        y="8"
+        width="7"
+        height={fmt(floorY - 8)}
+        rx="1.5"
+        fill={`url(#proRack_${uid})`}
+        stroke="#334155"
+        strokeOpacity="0.55"
+        strokeWidth="0.7"
+      />
+      {/* Subtle top corner gusset brackets */}
+      <path
+        d={`M ${fmt(leftX + 3.5)} ${fmt(barY + 3)} L ${fmt(leftX + 16)} ${fmt(barY + 3)} L ${fmt(leftX + 3.5)} ${fmt(barY + 15)} Z`}
+        fill="#1E293B"
+        opacity="0.78"
+      />
+      <path
+        d={`M ${fmt(rightX - 3.5)} ${fmt(barY + 3)} L ${fmt(rightX - 16)} ${fmt(barY + 3)} L ${fmt(rightX - 3.5)} ${fmt(barY + 15)} Z`}
+        fill="#1E293B"
+        opacity="0.78"
+      />
+      {/* Horizontal matte-obsidian knurled overhead pull-up bar */}
+      <rect
+        x={fmt(leftX - 5)}
+        y={fmt(barY - 3)}
+        width={fmt(rightX - leftX + 10)}
+        height="6"
+        rx="3"
+        fill={`url(#proBar_${uid})`}
+        stroke="#64748B"
+        strokeOpacity="0.55"
+        strokeWidth="0.7"
+      />
+      {/* Brushed metallic specular top sheen */}
+      <line
+        x1={fmt(leftX + 4)}
+        y1={fmt(barY - 1.4)}
+        x2={fmt(rightX - 4)}
+        y2={fmt(barY - 1.4)}
+        stroke="#FFFFFF"
+        strokeOpacity="0.34"
+        strokeWidth="0.9"
+        strokeLinecap="round"
+      />
+      {/* Subtle gold knurling grip zones */}
+      <rect x="106" y={fmt(barY - 3.2)} width="22" height="6.4" rx="1.6" fill="#0F172A" stroke="#F59E0B" strokeOpacity="0.58" strokeWidth="0.7" />
+      <rect x="192" y={fmt(barY - 3.2)} width="22" height="6.4" rx="1.6" fill="#0F172A" stroke="#F59E0B" strokeOpacity="0.58" strokeWidth="0.7" />
+    </g>
+  );
+}
+
+/**
  * Dark Pro Studio Bench / Elevated Box Prop
  */
 function ProBenchProp({ bench, uid }) {
@@ -499,6 +685,18 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
             <stop offset="100%" stopColor="#1B283E" />
           </linearGradient>
 
+          {/* Pull-Up Rack & Bar Metallic Shaders */}
+          <linearGradient id={`proRack_${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#0D1422" />
+            <stop offset="50%" stopColor="#1E293B" />
+            <stop offset="100%" stopColor="#090E18" />
+          </linearGradient>
+          <linearGradient id={`proBar_${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#64748B" />
+            <stop offset="45%" stopColor="#1E293B" />
+            <stop offset="100%" stopColor="#090E18" />
+          </linearGradient>
+
           {/* Athletic Bench Cushion */}
           <linearGradient id={`proBench_${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stopColor="#263348" />
@@ -543,8 +741,9 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
         <line x1="20" y1={floorY} x2="300" y2={floorY} stroke="#334155" strokeOpacity="0.48" strokeWidth="1" />
         <rect x="0" y={floorY} width="320" height={200 - floorY} fill={`url(#proFloor_${uid})`} />
 
-        {/* Stage Wall, Bench & Mat */}
+        {/* Stage Wall, Pull-Up Bar, Bench & Mat */}
         <ProWallProp wall={rigSpec.stage?.wall} uid={uid} accentHex={accentSecondary} />
+        <ProPullupBarProp pullupBar={rigSpec.stage?.pullupBar} uid={uid} />
         <ProBenchProp bench={rigSpec.stage?.bench} uid={uid} />
         <ProMatProp mat={rigSpec.stage?.mat} accentHex={accentPrimary} />
 
@@ -631,6 +830,8 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
         {backProps.map((prop, idx) =>
           prop.type === 'dumbbell' ? (
             <ProDumbbellProp key={`bp-${idx}`} {...prop} uid={uid} />
+          ) : prop.type === 'plate' ? (
+            <ProPlateProp key={`bp-${idx}`} {...prop} uid={uid} />
           ) : null
         )}
 
@@ -829,8 +1030,19 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
               bulgeB: 0.9,
             });
 
-            const lHand = buildHandGeometry(pose.leftArm.end, 0, 'open', -1);
-            const rHand = buildHandGeometry(pose.rightArm.end, 0, 'fist', 1);
+            const lHand = buildHandGeometry(
+              pose.leftArm.end,
+              pose.leftHandAngle ?? 0,
+              pose.leftHandStyle ?? 'open',
+              -1
+            );
+            const rHand = buildHandGeometry(
+              pose.rightArm.end,
+              pose.rightHandAngle ?? 0,
+              pose.rightHandStyle ?? 'fist',
+              1
+            );
+            const isHangingFeet = pose.frontViewSneakers === 'hanging';
 
             return (
               <g>
@@ -852,11 +1064,19 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
 
                 {/* Front Athletic Sneakers */}
                 <g>
-                  <g transform={`translate(${fmt(pose.leftLeg.end[0])}, ${fmt(pose.leftLeg.end[1])})`}>
+                  <g
+                    transform={`translate(${fmt(pose.leftLeg.end[0])}, ${fmt(pose.leftLeg.end[1])}) ${
+                      isHangingFeet ? 'rotate(-16)' : ''
+                    }`}
+                  >
                     <path d="M -7.4 1.5 C -7.4 -2.2, -3 -3.1, 1.5 -2.1 C 4.4 -1.4, 5.5 1.2, 5.1 3.7 L -7.1 3.7 Z" fill="#182234" />
                     <rect x="-7.3" y="3.1" width="12.6" height="2" rx="1" fill="#E2E8F0" />
                   </g>
-                  <g transform={`translate(${fmt(pose.rightLeg.end[0])}, ${fmt(pose.rightLeg.end[1])})`}>
+                  <g
+                    transform={`translate(${fmt(pose.rightLeg.end[0])}, ${fmt(pose.rightLeg.end[1])}) ${
+                      isHangingFeet ? 'rotate(16)' : ''
+                    }`}
+                  >
                     <path d="M -5.1 3.7 C -5.5 1.2, -4.4 -1.4, -1.5 -2.1 C 3 -3.1, 7.4 -2.2, 7.4 1.5 L 7.1 3.7 Z" fill="#182234" />
                     <rect x="-5.3" y="3.1" width="12.6" height="2" rx="1" fill="#E2E8F0" />
                   </g>
@@ -1117,6 +1337,8 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
         {frontProps.map((prop, idx) =>
           prop.type === 'dumbbell' ? (
             <ProDumbbellProp key={`fp-${idx}`} {...prop} uid={uid} />
+          ) : prop.type === 'plate' ? (
+            <ProPlateProp key={`fp-${idx}`} {...prop} uid={uid} />
           ) : null
         )}
 

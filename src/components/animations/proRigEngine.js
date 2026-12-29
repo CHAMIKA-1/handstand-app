@@ -143,6 +143,7 @@ export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = f
     else phaseLabel = labels.breathe || 'CONTROLLED BREATH';
 
     return {
+      rawProgress: p,
       repProgress: pulseWave,
       phase: 'hold',
       phaseKind: p >= 0.35 && p < 0.7 ? 'peak' : 'active',
@@ -165,6 +166,7 @@ export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = f
       const eased = easeInOutCubic(u);
       const vel = Math.sin(u * Math.PI);
       return {
+        rawProgress: p,
         repProgress: eased,
         phase: 'eccentric',
         phaseKind: 'return',
@@ -182,6 +184,7 @@ export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = f
       const u = (p - eccEnd) / (pauseEnd - eccEnd);
       const microTremor = Math.sin(u * Math.PI) * 0.015;
       return {
+        rawProgress: p,
         repProgress: clamp(1 + microTremor, 0, 1.02),
         phase: 'peak',
         phaseKind: 'peak',
@@ -200,6 +203,7 @@ export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = f
       const eased = 1 - easeOutCubic(u);
       const vel = Math.sin(u * Math.PI);
       return {
+        rawProgress: p,
         repProgress: eased,
         phase: 'concentric',
         phaseKind: 'active',
@@ -213,6 +217,7 @@ export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = f
 
     const u = (p - conEnd) / (1 - conEnd);
     return {
+      rawProgress: p,
       repProgress: 0,
       phase: 'reset',
       phaseKind: 'return',
@@ -234,6 +239,7 @@ export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = f
     const eased = easeOutCubic(u);
     const vel = Math.sin(u * Math.PI);
     return {
+      rawProgress: p,
       repProgress: eased,
       phase: 'concentric',
       phaseKind: 'active',
@@ -248,6 +254,7 @@ export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = f
   if (p < peakEnd) {
     const u = (p - conEnd) / (peakEnd - conEnd);
     return {
+      rawProgress: p,
       repProgress: 1,
       phase: 'peak',
       phaseKind: 'peak',
@@ -266,6 +273,7 @@ export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = f
     const eased = 1 - easeInOutCubic(u);
     const vel = Math.sin(u * Math.PI);
     return {
+      rawProgress: p,
       repProgress: eased,
       phase: 'eccentric',
       phaseKind: 'return',
@@ -281,6 +289,7 @@ export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = f
 
   const u = (p - eccEnd) / (1 - eccEnd);
   return {
+    rawProgress: p,
     repProgress: 0,
     phase: 'reset',
     phaseKind: 'return',
