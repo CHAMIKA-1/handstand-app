@@ -61,13 +61,14 @@ export function BottomTabBar({ wide = false }) {
   const { t } = useLanguage();
 
   return (
-    <nav
-      aria-label="Bottom Navigation"
-      className={`fixed bottom-0 left-1/2 -translate-x-1/2 w-full z-50 bg-[#080C14]/96 backdrop-blur-2xl border-t border-white/12 sm:border-x sm:border-white/[0.09] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] shadow-[0_-10px_35px_rgba(0,0,0,0.65)] transition-colors duration-200 ${
-        wide ? 'max-w-5xl' : 'max-w-lg'
-      }`}
-    >
-      <div className="w-full mx-auto flex items-center justify-around px-1">
+    <div className="pointer-events-none fixed bottom-0 inset-x-0 z-50 flex justify-center sm:px-4">
+      <nav
+        aria-label="Bottom Navigation"
+        className={`pointer-events-auto w-full bg-[#080C14]/96 backdrop-blur-2xl border-t border-white/12 sm:border-x sm:border-white/[0.1] sm:rounded-t-2xl pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] shadow-[0_-10px_35px_rgba(0,0,0,0.68)] transition-colors duration-200 ${
+          wide ? 'max-w-5xl' : 'max-w-lg'
+        }`}
+      >
+        <div className="w-full mx-auto flex items-center justify-around px-2 sm:px-3">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = isItemActive(item, location.pathname);
@@ -151,7 +152,8 @@ export function BottomTabBar({ wide = false }) {
             </Link>
           );
         })}
-      </div>
-    </nav>
+        </div>
+      </nav>
+    </div>
   );
 }

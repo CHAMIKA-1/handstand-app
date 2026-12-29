@@ -74,7 +74,7 @@ export function AppShell() {
   );
 
   return (
-    <div className="min-h-screen w-full bg-[#04070D] text-zinc-100 flex flex-col items-center relative overflow-x-clip">
+    <div className="min-h-screen w-full bg-[#04070D] text-zinc-100 flex flex-col items-center sm:px-4 relative overflow-x-clip">
       {/* Symmetrical centered ambient studio backdrop for wide/desktop viewports */}
       <div
         className={`pointer-events-none fixed inset-0 transition-all duration-300 ${
@@ -84,14 +84,14 @@ export function AppShell() {
         }`}
       />
 
-      {/* Centered balanced app shell: wide dashboard on /admin, refined max-w-lg mobile-first frame elsewhere */}
+      {/* Centered balanced app shell: wide dashboard on /admin, refined max-w-lg frame elsewhere */}
       <div
-        className={`w-full mx-auto min-h-screen bg-[#080C14] flex flex-col relative sm:border-x sm:border-white/[0.09] sm:shadow-[0_0_90px_rgba(0,0,0,0.88)] ${
+        className={`w-full mx-auto min-h-screen bg-[#080C14] flex flex-col relative sm:border-x sm:border-white/[0.1] sm:shadow-[0_0_90px_rgba(0,0,0,0.88)] ${
           isAdminRoute ? 'max-w-5xl' : 'max-w-lg'
         }`}
       >
         {!isMinimalLayout && (
-          <header className="sticky top-0 z-40 bg-[#080C14]/88 backdrop-blur-2xl border-b border-white/10 px-4 pt-safe py-2.5 flex items-center justify-between gap-2">
+          <header className="sticky top-0 z-40 bg-[#080C14]/90 backdrop-blur-2xl border-b border-white/10 px-4 sm:px-5 pt-safe py-2.5 flex items-center justify-between gap-2">
             <Link to="/" className="flex items-center gap-2.5 min-w-0">
               <BrandLogo size={36} rounded="rounded-xl" />
               <div className="min-w-0">
@@ -190,7 +190,7 @@ export function AppShell() {
           </header>
         )}
 
-        <main className={`flex-1 flex flex-col px-4 py-4 relative z-10 ${!isMinimalLayout ? 'pb-nav-safe' : ''}`}>
+        <main className={`flex-1 flex flex-col px-4 sm:px-5 py-4 relative z-10 ${!isMinimalLayout ? 'pb-nav-safe' : ''}`}>
           {!isMinimalLayout && !isAdminRoute && <PWAInstallBanner />}
           <Outlet />
         </main>

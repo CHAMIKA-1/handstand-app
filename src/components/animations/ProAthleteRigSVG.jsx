@@ -166,6 +166,66 @@ function ProBenchProp({ bench, uid }) {
 }
 
 /**
+ * Architectural Obsidian Studio Vertical Wall Prop (Chest-to-Wall & Back-to-Wall Handstand Drills)
+ */
+function ProWallProp({ wall, uid, accentHex }) {
+  if (!wall) return null;
+  const side = wall.side === 'right' ? 'right' : 'left';
+  const floorY = wall.floorY ?? 174;
+  const x = wall.x ?? (side === 'left' ? 76 : 244);
+  const panelX = side === 'left' ? 0 : x;
+  const panelW = side === 'left' ? x : 320 - x;
+  const edgeX = x;
+
+  return (
+    <g>
+      {/* Architectural dark slate wall mass */}
+      <rect
+        x={fmt(panelX)}
+        y="0"
+        width={fmt(panelW)}
+        height={fmt(floorY)}
+        fill={`url(#proWall_${uid})`}
+      />
+      {/* Subtle architectural concrete seam lines */}
+      <g stroke="#334155" strokeOpacity="0.22" strokeWidth="0.7">
+        <line x1={fmt(panelX + 4)} y1="44" x2={fmt(panelX + panelW - 4)} y2="44" />
+        <line x1={fmt(panelX + 4)} y1="92" x2={fmt(panelX + panelW - 4)} y2="92" />
+        <line x1={fmt(panelX + 4)} y1="140" x2={fmt(panelX + panelW - 4)} y2="140" />
+      </g>
+      {/* Crisp contact wall edge with studio accent trim */}
+      <line
+        x1={fmt(edgeX)}
+        y1="0"
+        x2={fmt(edgeX)}
+        y2={fmt(floorY)}
+        stroke="#475569"
+        strokeWidth="2.2"
+      />
+      <line
+        x1={fmt(edgeX + (side === 'left' ? 1.2 : -1.2))}
+        y1="10"
+        x2={fmt(edgeX + (side === 'left' ? 1.2 : -1.2))}
+        y2={fmt(floorY - 2)}
+        stroke={accentHex}
+        strokeOpacity="0.48"
+        strokeWidth="1"
+      />
+      {/* Baseboard anchor block */}
+      <rect
+        x={fmt(side === 'left' ? edgeX - 5 : edgeX)}
+        y={fmt(floorY - 8)}
+        width="5"
+        height="8"
+        fill="#0F172A"
+        stroke="#334155"
+        strokeWidth="0.6"
+      />
+    </g>
+  );
+}
+
+/**
  * Sleek Obsidian Studio Floor Mat (supports side profile strip OR wide perspective mat)
  */
 function ProMatProp({ mat, accentHex }) {
@@ -432,6 +492,13 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
             <stop offset="100%" stopColor="#0B111E" />
           </linearGradient>
 
+          {/* Architectural Vertical Wall Shader */}
+          <linearGradient id={`proWall_${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#090E18" />
+            <stop offset="72%" stopColor="#121C2E" />
+            <stop offset="100%" stopColor="#1B283E" />
+          </linearGradient>
+
           {/* Athletic Bench Cushion */}
           <linearGradient id={`proBench_${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stopColor="#263348" />
@@ -476,7 +543,8 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
         <line x1="20" y1={floorY} x2="300" y2={floorY} stroke="#334155" strokeOpacity="0.48" strokeWidth="1" />
         <rect x="0" y={floorY} width="320" height={200 - floorY} fill={`url(#proFloor_${uid})`} />
 
-        {/* Stage Bench & Mat */}
+        {/* Stage Wall, Bench & Mat */}
+        <ProWallProp wall={rigSpec.stage?.wall} uid={uid} accentHex={accentSecondary} />
         <ProBenchProp bench={rigSpec.stage?.bench} uid={uid} />
         <ProMatProp mat={rigSpec.stage?.mat} accentHex={accentPrimary} />
 
@@ -549,6 +617,7 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
                 stroke={accentSecondary}
                 strokeWidth="1.35"
                 strokeLinecap="round"
+                markerStart={g.bidirectional ? `url(#proArrow_${uid})` : undefined}
                 markerEnd={g.noMarker ? undefined : `url(#proArrow_${uid})`}
                 className="athlete-motion-arrow"
                 opacity="0.66"
@@ -660,19 +729,31 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
                   <rect x="-5.5" y="4" width="13" height="2" rx="1" fill="#E2E8F0" />
                 </g>
 
-                {/* Seamless Sculpted Left & Right Sweeping Fly Arms (ZERO black joint seams!) */}
+                {/* Seamless Sculpted Left & Right Sweeping Fly Arms (soft organic deltoid blend, ZERO blocky corners) */}
                 <g fill={`url(#proSkinF_${uid})`}>
-                  <circle cx={fmt(pose.leftShoulder[0])} cy={fmt(pose.leftShoulder[1])} r="6.6" />
+                  <ellipse
+                    cx={fmt(pose.leftShoulder[0] + 1)}
+                    cy={fmt(pose.leftShoulder[1] + 0.5)}
+                    rx="6.2"
+                    ry="5.2"
+                    transform={`rotate(-18 ${fmt(pose.leftShoulder[0])} ${fmt(pose.leftShoulder[1])})`}
+                  />
                   <path d={lUpper} />
-                  <circle cx={fmt(pose.leftArm.mid[0])} cy={fmt(pose.leftArm.mid[1])} r="3.9" />
+                  <circle cx={fmt(pose.leftArm.mid[0])} cy={fmt(pose.leftArm.mid[1])} r="3.8" />
                   <path d={lFore} />
                   <g transform={lHand.transform}>
                     <path d={lHand.path} />
                   </g>
 
-                  <circle cx={fmt(pose.rightShoulder[0])} cy={fmt(pose.rightShoulder[1])} r="6.6" />
+                  <ellipse
+                    cx={fmt(pose.rightShoulder[0] - 1)}
+                    cy={fmt(pose.rightShoulder[1] + 0.5)}
+                    rx="6.2"
+                    ry="5.2"
+                    transform={`rotate(18 ${fmt(pose.rightShoulder[0])} ${fmt(pose.rightShoulder[1])})`}
+                  />
                   <path d={rUpper} />
-                  <circle cx={fmt(pose.rightArm.mid[0])} cy={fmt(pose.rightArm.mid[1])} r="3.9" />
+                  <circle cx={fmt(pose.rightArm.mid[0])} cy={fmt(pose.rightArm.mid[1])} r="3.8" />
                   <path d={rFore} />
                   <g transform={rHand.transform}>
                     <path d={rHand.path} />
@@ -877,7 +958,7 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
               pose.backArm.end,
               pose.backHandAngle ?? 0,
               pose.backHandStyle ?? 'fist',
-              pose.headFacing ?? 1,
+              pose.backHandFacing ?? pose.headFacing ?? 1,
               limScale
             );
 
@@ -912,7 +993,7 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
               pose.frontArm.end,
               pose.frontHandAngle ?? 0,
               pose.frontHandStyle ?? 'fist',
-              pose.headFacing ?? 1,
+              pose.frontHandFacing ?? pose.headFacing ?? 1,
               limScale
             );
 
@@ -1032,12 +1113,28 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
           })}
         </g>
 
-        {/* 7. FOREGROUND EQUIPMENT PROPS (Gold/Obsidian Dumbbells pinned to IK wrists) */}
+        {/* 7. FOREGROUND EQUIPMENT PROPS & SUBTLE CONTACT INDICATORS */}
         {frontProps.map((prop, idx) =>
           prop.type === 'dumbbell' ? (
             <ProDumbbellProp key={`fp-${idx}`} {...prop} uid={uid} />
           ) : null
         )}
+
+        {(pose.contactDots || []).map((dot, idx) => (
+          <g key={`cd-${idx}`} pointerEvents="none">
+            <circle
+              cx={fmt(dot.x)}
+              cy={fmt(dot.y)}
+              r={fmt(dot.r || 4.5)}
+              fill="none"
+              stroke={accentSecondary}
+              strokeOpacity="0.6"
+              strokeWidth="1"
+              strokeDasharray="2 2"
+            />
+            <circle cx={fmt(dot.x)} cy={fmt(dot.y)} r="1.8" fill={accentSecondary} opacity="0.8" />
+          </g>
+        ))}
       </svg>
     );
   };
