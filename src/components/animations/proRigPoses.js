@@ -1,9 +1,10 @@
 /**
- * Unified Pro 2D Illustrated Anatomical Athlete IK Pose Registry
+ * Unified Pro 2D Illustrated Anatomical Athlete IK Pose Registry — 51 / 51 (100% Complete)
  *
- * - Complete Handstand Pack: 23 / 23 Exercises (`poses/handstandPoses.js`)
- * - Complete Strength Push & Pull Pack: 16 / 16 Exercises (`poses/strengthPushPullPoses.js`)
- * - Strength Day 3 Preview Benchmark: `heavy_goblet_squat` (remaining Day 3 Legs & Day 4 Recovery stay on legacy until Step 4)
+ * - Handstand Curriculum Pack:     23 / 23 (`poses/handstandPoses.js`)
+ * - Strength Push & Pull Pack:     16 / 16 (`poses/strengthPushPullPoses.js`)
+ * - Strength Legs & Recovery Pack: 12 / 12 (`poses/strengthLegsRecoveryPoses.js`)
+ * - Express Flat-Floor Push-ups + Full Legacy Alias Table (ZERO active legacy fallbacks)
  */
 
 import {
@@ -15,12 +16,94 @@ import {
 } from './proRigEngine';
 import { HANDSTAND_PRO_POSES } from './poses/handstandPoses';
 import { STRENGTH_PUSH_PULL_PRO_POSES } from './poses/strengthPushPullPoses';
+import { STRENGTH_LEGS_RECOVERY_PRO_POSES } from './poses/strengthLegsRecoveryPoses';
 
-// Exact legacy aliases mapping cleanly to their canonical V5/V6 Pro IK IDs
+/**
+ * Dedicated flat-floor Push-ups rig used by 10-Min Express Mode (`exerciseId: 'push-ups'`)
+ * so zero active screens ever hit the legacy renderer.
+ */
+const EXPRESS_EXTRA_PRO_POSES = {
+  'push-ups': {
+    id: 'push-ups',
+    view: 'side',
+    category: 'strength',
+    cycleMs: 3000,
+    floorY: 172,
+    tempoProfile: {
+      mode: 'eccentric-first',
+      labels: {
+        eccentric: 'LOWER CHEST',
+        peak: 'HOVER PAUSE',
+        concentric: 'PRESS TALL',
+        reset: 'HOLLOW PLANK',
+      },
+    },
+    defaultMusclesLabel: 'Chest • Front Delts • Triceps • Core',
+    defaultGearTag: 'Bodyweight',
+    stage: {
+      mat: { x: 48, width: 224, y: 172 },
+    },
+    evaluatePose(tempo) {
+      const rep = tempo.repProgress;
+      const breath = tempo.breath;
+
+      const frontAnkle = [94, 162];
+      const backAnkle = [86, 162];
+      const frontHand = [228, 169];
+      const backHand = [218, 169];
+
+      const shoulder = [lerp(224, 229, rep), lerp(121, 152, rep)];
+      const hip = [lerp(168, 170, rep), lerp(138, 156, rep) - breath * 0.5];
+      const head = [shoulder[0] + 18, shoulder[1] - lerp(5, 2, rep)];
+
+      const upperArmProj = lerp(25.5, 22, rep);
+      const frontArm = solveTwoBoneIK(shoulder, frontHand, upperArmProj, 24, 1);
+      const backArm = solveTwoBoneIK([shoulder[0] - 6, shoulder[1] - 1], backHand, upperArmProj, 24, 1);
+      const frontLeg = solveTwoBoneIK(hip, frontAnkle, 40.5, 38.5, -1);
+      const backLeg = solveTwoBoneIK([hip[0] - 5, hip[1] - 1], backAnkle, 40, 38.5, -1);
+
+      const chestPt = vecLerp(shoulder, hip, 0.24);
+      const tricepPt = vecLerp(shoulder, frontArm.mid, 0.5);
+
+      return {
+        view: 'side',
+        chestDir: 1,
+        headFacing: 1,
+        breath,
+        floorY: 172,
+        head,
+        neckBase: shoulder,
+        shoulder,
+        hip,
+        frontArm,
+        backArm,
+        frontLeg,
+        backLeg,
+        frontHandStyle: 'flat',
+        backHandStyle: 'flat',
+        frontSneaker: { angle: 74, facing: 1, scale: 0.94 },
+        backSneaker: { angle: 74, facing: 1, scale: 0.9 },
+        shadow: { cx: 162, rx: lerp(80, 90, rep), ry: 5, opacity: lerp(0.46, 0.65, rep) },
+        guides: [
+          { type: 'arrow', x1: 252, y1: 122, x2: 252, y2: 154 },
+        ],
+        muscles: [
+          { id: 'chest', x: chestPt[0] + 1, y: chestPt[1] + 5.5, rx: 11, ry: 5.5, rot: lerp(-16, -4, rep), weight: 1.0 },
+          { id: 'front_delts', x: shoulder[0] + 1, y: shoulder[1] + 0.5, rx: 6.5, ry: 5.8, rot: 0, weight: 0.88 },
+          { id: 'triceps', x: tricepPt[0] - 1, y: tricepPt[1], rx: 7, ry: 4, rot: deg(angleOf(shoulder, frontArm.mid)), weight: 0.78 },
+        ],
+        props: [],
+      };
+    },
+  },
+};
+
+// Complete legacy alias table mapping every historical V1–V4 ID cleanly to its canonical Pro IK ID
 const PRO_RIG_ALIASES = {
   'db-floor-press': 'db_floor_press',
   'db-shoulder-press': 'db_overhead_press',
   'db-lateral-raises': 'single_arm_lateral_raise',
+  'chair-dips': 'heavy_overhead_tricep_ext',
   'overhead-db-tricep-ext': 'heavy_overhead_tricep_ext',
   'leg-raises': 'lying_hanging_leg_raises',
   'pull-ups': 'pullups_chinups',
@@ -31,108 +114,18 @@ const PRO_RIG_ALIASES = {
   'db-bicep-curls': 'alternating_bicep_curls',
   'db-hammer-curls': 'db_hammer_curls',
   'db-goblet-squats': 'heavy_goblet_squat',
-};
-
-const STRENGTH_LEGS_BENCHMARK_POSES = {
-  /* ==========================================================================
-   * HEAVY GOBLET SQUAT (`heavy_goblet_squat` — Strength Day 3 #1 Benchmark)
-   * ======================================================================== */
-  heavy_goblet_squat: {
-    id: 'heavy_goblet_squat',
-    view: 'side',
-    category: 'strength',
-    cycleMs: 3400,
-    floorY: 176,
-    tempoProfile: {
-      mode: 'eccentric-first',
-      labels: {
-        eccentric: 'SIT DEEP',
-        peak: 'HOLE PAUSE',
-        concentric: 'DRIVE HEELS',
-        reset: 'STAND TALL',
-      },
-    },
-    defaultMusclesLabel: 'Quads • Glutes • Core',
-    defaultGearTag: '13 kg Heavy',
-    stage: {
-      mat: null,
-    },
-    evaluatePose(tempo) {
-      const rep = tempo.repProgress;
-      const inertia = tempo.inertia || 0;
-      const breath = tempo.breath;
-
-      const frontAnkleTarget = [170, 172];
-      const backAnkleTarget = [155, 172];
-
-      const hip = [lerp(156, 130, rep), lerp(103, 144, rep)];
-      const shoulder = [lerp(160, 154, rep), lerp(56, 101, rep) - breath * 0.5];
-      const head = [shoulder[0] + lerp(3, 7, rep), shoulder[1] - 18];
-
-      const frontLeg = solveTwoBoneIK(hip, frontAnkleTarget, 37.5, 35, -1);
-      const backLeg = solveTwoBoneIK([hip[0] - 5, hip[1] - 1], backAnkleTarget, 37.5, 35, -1);
-
-      const frontHandTarget = [shoulder[0] + 15.5, shoulder[1] + 14.5 + inertia * 1.1];
-      const backHandTarget = [frontHandTarget[0] - 3, frontHandTarget[1] - 1];
-      const frontArm = solveTwoBoneIK(shoulder, frontHandTarget, 26, 23, 1);
-      const backArm = solveTwoBoneIK([shoulder[0] - 4, shoulder[1]], backHandTarget, 26, 23, 1);
-
-      const quadPt = vecLerp(hip, frontLeg.mid, 0.52);
-      const glutePt = [hip[0] - 7, hip[1] + 2];
-      const corePt = vecLerp(hip, shoulder, 0.44);
-
-      return {
-        view: 'side',
-        chestDir: 1,
-        headFacing: 1,
-        breath,
-        floorY: 176,
-        head,
-        neckBase: shoulder,
-        shoulder,
-        hip,
-        frontArm,
-        backArm,
-        frontLeg,
-        backLeg,
-        frontHandStyle: 'fist',
-        backHandStyle: 'fist',
-        frontSneaker: { angle: 0, facing: 1, scale: 1.0 },
-        backSneaker: { angle: 0, facing: 1, scale: 0.94 },
-        shadow: {
-          cx: lerp(161, 154, rep),
-          rx: lerp(34, 46, rep),
-          ry: 5.5,
-          opacity: lerp(0.48, 0.72, rep),
-        },
-        guides: [
-          { type: 'arrow', x1: 112, y1: 102, x2: 112, y2: 146 },
-        ],
-        muscles: [
-          { id: 'quads', x: quadPt[0] + 2, y: quadPt[1] - 2.5, rx: 12.5, ry: 5.5, rot: deg(angleOf(hip, frontLeg.mid)), weight: 1.0 },
-          { id: 'glutes', x: glutePt[0], y: glutePt[1], rx: 8.4, ry: 7.2, rot: 15, weight: 0.92 },
-          { id: 'core', x: corePt[0] + 5, y: corePt[1], rx: 5.6, ry: 10, rot: lerp(4, 24, rep), weight: 0.56 },
-        ],
-        props: [
-          {
-            type: 'dumbbell',
-            layer: 'front',
-            x: frontArm.end[0] + 2,
-            y: frontArm.end[1] + 5,
-            tier: 'heavy',
-            orientation: 'vertical',
-            angle: 0,
-          },
-        ],
-      };
-    },
-  },
+  'bulgarian-split-squats': 'bulgarian_split_squat',
+  'db-rdl': 'db_rdl',
+  'single-leg-calf-raises': 'single_leg_weighted_calf_raise',
+  'rest-stretching': 'hip_hamstring_mobility',
+  'light-stretching': 'hip_hamstring_mobility',
 };
 
 export const PRO_RIG_POSES = {
   ...HANDSTAND_PRO_POSES,
   ...STRENGTH_PUSH_PULL_PRO_POSES,
-  ...STRENGTH_LEGS_BENCHMARK_POSES,
+  ...STRENGTH_LEGS_RECOVERY_PRO_POSES,
+  ...EXPRESS_EXTRA_PRO_POSES,
 };
 
 export function resolveProRigId(exerciseId) {

@@ -1043,6 +1043,7 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
               1
             );
             const isHangingFeet = pose.frontViewSneakers === 'hanging';
+            const isSeatedFeet = pose.frontViewSneakers === 'seated';
 
             return (
               <g>
@@ -1062,25 +1063,32 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
                   <path d={buildInnerMuscleLine(pose.rightLeg.root, pose.rightLeg.mid, 7.4, 5.0, 1, 0.9, 0.25)} />
                 </g>
 
-                {/* Front Athletic Sneakers */}
-                <g>
-                  <g
-                    transform={`translate(${fmt(pose.leftLeg.end[0])}, ${fmt(pose.leftLeg.end[1])}) ${
-                      isHangingFeet ? 'rotate(-16)' : ''
-                    }`}
-                  >
-                    <path d="M -7.4 1.5 C -7.4 -2.2, -3 -3.1, 1.5 -2.1 C 4.4 -1.4, 5.5 1.2, 5.1 3.7 L -7.1 3.7 Z" fill="#182234" />
-                    <rect x="-7.3" y="3.1" width="12.6" height="2" rx="1" fill="#E2E8F0" />
+                {/* Front Athletic Sneakers (grounded, hanging, or tucked seated) */}
+                {isSeatedFeet ? (
+                  <g>
+                    <ellipse cx={fmt(pose.leftLeg.end[0])} cy={fmt(pose.leftLeg.end[1])} rx="6.2" ry="3.2" fill="#182234" />
+                    <ellipse cx={fmt(pose.rightLeg.end[0])} cy={fmt(pose.rightLeg.end[1])} rx="6.2" ry="3.2" fill="#182234" />
                   </g>
-                  <g
-                    transform={`translate(${fmt(pose.rightLeg.end[0])}, ${fmt(pose.rightLeg.end[1])}) ${
-                      isHangingFeet ? 'rotate(16)' : ''
-                    }`}
-                  >
-                    <path d="M -5.1 3.7 C -5.5 1.2, -4.4 -1.4, -1.5 -2.1 C 3 -3.1, 7.4 -2.2, 7.4 1.5 L 7.1 3.7 Z" fill="#182234" />
-                    <rect x="-5.3" y="3.1" width="12.6" height="2" rx="1" fill="#E2E8F0" />
+                ) : (
+                  <g>
+                    <g
+                      transform={`translate(${fmt(pose.leftLeg.end[0])}, ${fmt(pose.leftLeg.end[1])}) ${
+                        isHangingFeet ? 'rotate(-16)' : ''
+                      }`}
+                    >
+                      <path d="M -7.4 1.5 C -7.4 -2.2, -3 -3.1, 1.5 -2.1 C 4.4 -1.4, 5.5 1.2, 5.1 3.7 L -7.1 3.7 Z" fill="#182234" />
+                      <rect x="-7.3" y="3.1" width="12.6" height="2" rx="1" fill="#E2E8F0" />
+                    </g>
+                    <g
+                      transform={`translate(${fmt(pose.rightLeg.end[0])}, ${fmt(pose.rightLeg.end[1])}) ${
+                        isHangingFeet ? 'rotate(16)' : ''
+                      }`}
+                    >
+                      <path d="M -5.1 3.7 C -5.5 1.2, -4.4 -1.4, -1.5 -2.1 C 3 -3.1, 7.4 -2.2, 7.4 1.5 L 7.1 3.7 Z" fill="#182234" />
+                      <rect x="-5.3" y="3.1" width="12.6" height="2" rx="1" fill="#E2E8F0" />
+                    </g>
                   </g>
-                </g>
+                )}
 
                 {/* Seamless Integrated Neck, Traps, Torso, Compression Tank & Shorts */}
                 <g fill={`url(#proSkinF_${uid})`}>
@@ -1343,7 +1351,7 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
         )}
 
         {(pose.contactDots || []).map((dot, idx) => (
-          <g key={`cd-${idx}`} pointerEvents="none">
+          <g key={`cd-${idx}`} pointerEvents="none" opacity={dot.opacity !== undefined ? fmt(dot.opacity) : 1}>
             <circle
               cx={fmt(dot.x)}
               cy={fmt(dot.y)}
