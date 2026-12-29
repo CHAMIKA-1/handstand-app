@@ -1,6 +1,15 @@
 import { Suspense, lazy, useState, useMemo, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShieldAlert, Compass, Dumbbell, Timer, Zap, ChevronRight, Video } from 'lucide-react';
+import {
+  ArrowLeft,
+  Compass,
+  Flame,
+  GitBranch,
+  Layers,
+  ShieldAlert,
+  Sun,
+  Timer,
+} from 'lucide-react';
 import workoutPlan from '../../data/workoutPlan.json';
 import { useAuth } from '../auth/useAuth';
 import { useProgression } from '../progression/useProgression';
@@ -12,16 +21,16 @@ import {
   fetchStrengthWorkoutLogs,
   getLocalWorkoutLogs,
 } from '../strength/strengthRepo';
+import { TRAINING_SPLIT_MODES } from '../strength/strengthData';
 import { getFreestandingHolds } from '../health/trackingRepo';
 import { computeAthleteXpAndRank } from '../gamification/xpRankEngine';
 import {
   activateStreakFreezeForToday,
   getExpressWorkoutLogs,
   getStreakFreezeState,
-  recordExpressWorkout,
 } from '../gamification/streakFreeze';
 import { syncLeaderboardIfOptedIn } from '../leaderboard/leaderboardRepo';
-import { WorkoutSkeleton } from '../../components/common/SkeletonCard';
+import { PageLoadingSkeleton, WorkoutSkeleton } from '../../components/common/SkeletonCard';
 import { useToast } from '../../components/common/ToastContext';
 import { HomeGreetingHeader } from './HomeGreetingHeader';
 import { TodayCard } from './TodayCard';
@@ -29,14 +38,12 @@ import { WeekAccordion } from './WeekAccordion';
 import { FreestandingHoldView } from './FreestandingHoldView';
 import { HandstandUnlockModal } from './HandstandUnlockModal';
 import { playCompletionTone, unlockAudio, getSoundEnabled } from './audioCues';
-import { triggerCelebrateHaptic } from '../../lib/haptics';
+import { triggerCelebrateHaptic, triggerSetHaptic } from '../../lib/haptics';
 
-const LeaderboardModal = lazy(() => import('../../components/leaderboard/LeaderboardModal'));
-const ExpressWorkoutModal = lazy(() => import('../../components/workout/ExpressWorkoutModal'));
+const RoadmapScreen = lazy(() => import('../roadmap/RoadmapScreen'));
 const StreakFreezeModal = lazy(() => import('../../components/gamification/StreakFreezeModal'));
-const FormCheckCameraModal = lazy(() => import('../../components/camera/FormCheckCameraModal'));
 
-export function WorkoutScreen() {
+export function WorkoutScreen({ initialSubTab = 'today' }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { appProfile, updateAppProfile } = useUserAppProfile();
@@ -54,15 +61,11 @@ export function WorkoutScreen() {
     refreshProgression,
   } = useProgression();
 
-  const [activeMode, setActiveMode] = useState('plan'); // 'plan' | 'freestanding'
+  const [subTab, setSubTab] = useState(initialSubTab === 'roadmap' ? 'roadmap' : 'today');
+  const [freestandingOpen, setFreestandingOpen] = useState(false);
   const [openWeek, setOpenWeek] = useState(1);
   const [isRestCompleting, setIsRestCompleting] = useState(false);
   const [unlockModal, setUnlockModal] = useState(null);
-
-  // V3 modals & live telemetry
-  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
-  const [expressOpen, setExpressOpen] = useState(false);
-  const [formCamOpen, setFormCamOpen] = useState(false);
   const [freezeOpen, setFreezeOpen] = useState(false);
   const [activatingFreeze, setActivatingFreeze] = useState(false);
   const [extraStats, setExtraStats] = useState({
@@ -71,6 +74,13 @@ export function WorkoutScreen() {
     routineHistory: [],
     expressLogs: [],
   });
+
+  useEffect(() => {
+    setSubTab(initialSubTab === 'roadmap' ? 'roadmap' : 'today');
+    if (initialSubTab === 'roadmap') {
+      setFreestandingOpen(false);
+    }
+  }, [initialSubTab]);
 
   const loadExtraStats = useCallback(() => {
     if (!user?.id) {
@@ -105,9 +115,11 @@ export function WorkoutScreen() {
     const handleSync = () => loadExtraStats();
     window.addEventListener('handstand-progression-updated', handleSync);
     window.addEventListener('strength-data-reset', handleSync);
+    window.addEventListener('strength-progression-updated', handleSync);
     return () => {
       window.removeEventListener('handstand-progression-updated', handleSync);
       window.removeEventListener('strength-data-reset', handleSync);
+      window.removeEventListener('strength-progression-updated', handleSync);
     };
   }, [loadExtraStats]);
 
@@ -128,7 +140,7 @@ export function WorkoutScreen() {
     }));
   }, []);
 
-  // Auto-expand ONLY the user's current active week by default
+  // Auto-expand ONLY the user's current active week
   useEffect(() => {
     const activeInfo = getDayInfo(unlockedDay);
     if (activeInfo?.week) {
@@ -175,6 +187,31 @@ export function WorkoutScreen() {
     return hsToday || strToday || expToday;
   }, [workoutLogs, extraStats.strengthLogs, extraStats.expressLogs, todayStr]);
 
+  const splitMode =
+    appProfile?.training_split_mode === TRAINING_SPLIT_MODES.COMBINED
+      ? TRAINING_SPLIT_MODES.COMBINED
+      : TRAINING_SPLIT_MODES.SPLIT_AM_PM;
+
+  const handleToggleSplitMode = async () => {
+    triggerSetHaptic();
+    const nextMode =
+      splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
+        ? TRAINING_SPLIT_MODES.COMBINED
+        : TRAINING_SPLIT_MODES.SPLIT_AM_PM;
+    await updateAppProfile({ training_split_mode: nextMode });
+    showToast({
+      type: 'info',
+      title:
+        nextMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
+          ? t('split.amPmShort')
+          : t('split.combinedShort'),
+      message:
+        nextMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
+          ? t('split.amPmDesc')
+          : t('split.combinedDesc'),
+    });
+  };
+
   const handleCompleteRestDay = async (dayNumber) => {
     try {
       unlockAudio();
@@ -196,23 +233,6 @@ export function WorkoutScreen() {
     } finally {
       setIsRestCompleting(false);
     }
-  };
-
-  const handleCompleteExpress = async () => {
-    if (!user?.id) return;
-    const res = await recordExpressWorkout(user.id, progression);
-    loadExtraStats();
-    await refreshProgression();
-    syncLeaderboardIfOptedIn(user.id, appProfile, {
-      progression: res.progression,
-      expressLogs: res.logs,
-    }).catch(() => {});
-
-    showToast({
-      type: 'success',
-      title: '10-Min Express Complete! (+50 XP)',
-      message: `Streak protected (${res?.progression?.current_streak || 1}d). Your Day ${unlockedDay} plan stays ready whenever you are!`,
-    });
   };
 
   const handleActivateFreeze = async () => {
@@ -251,176 +271,178 @@ export function WorkoutScreen() {
 
   return (
     <div className="space-y-4 pb-6">
-      {/* Personal Greeting Header + Rank Pill + Leaderboard + Streak Freeze + Weekly Strip */}
-      <HomeGreetingHeader
-        appProfile={appProfile}
-        streak={progression?.current_streak || 0}
-        workoutLogs={workoutLogs}
-        strengthLogs={extraStats.strengthLogs}
-        expressLogs={extraStats.expressLogs}
-        xpState={xpState}
-        freezeState={freezeState}
-        onOpenLeaderboard={() => setLeaderboardOpen(true)}
-        onOpenFreeze={() => setFreezeOpen(true)}
-      />
-
-      {/* Clean Top Pill Switcher */}
+      {/* Clean Top Segmented Sub-Tab Pill: Today | Roadmap & Skill Tree */}
       <div
         role="tablist"
-        aria-label="Workout Tools"
+        aria-label="Handstand sections"
         className="p-1 rounded-2xl bg-[#070B14]/95 border border-white/12 grid grid-cols-2 gap-1 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
       >
         <button
           type="button"
           role="tab"
-          aria-selected={activeMode === 'plan'}
-          onClick={() => setActiveMode('plan')}
+          aria-selected={subTab === 'today'}
+          onClick={() => setSubTab('today')}
           className={`min-h-[40px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-            activeMode === 'plan'
+            subTab === 'today'
               ? 'bg-gradient-to-r from-[#22C55E] to-[#39FF14] text-zinc-950 shadow-[0_0_16px_rgba(57,255,20,0.28)]'
               : 'text-zinc-400 hover:text-zinc-100'
           }`}
         >
-          <Dumbbell size={14} />
-          <span>{t('workout.trainingPlan')}</span>
+          <Flame size={14} />
+          <span>{t('handstand.subToday')}</span>
         </button>
 
         <button
           type="button"
           role="tab"
-          aria-selected={activeMode === 'freestanding'}
-          onClick={() => setActiveMode('freestanding')}
+          aria-selected={subTab === 'roadmap'}
+          onClick={() => {
+            setSubTab('roadmap');
+            setFreestandingOpen(false);
+          }}
           className={`min-h-[40px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-            activeMode === 'freestanding'
+            subTab === 'roadmap'
               ? 'bg-gradient-to-r from-[#06B6D4] to-[#38BDF8] text-zinc-950 shadow-[0_0_16px_rgba(6,182,212,0.3)]'
               : 'text-zinc-400 hover:text-zinc-100'
           }`}
         >
-          <Timer size={14} />
-          <span>{t('workout.freestandingHold')}</span>
+          <GitBranch size={14} />
+          <span className="truncate">{t('handstand.subRoadmap')}</span>
         </button>
       </div>
 
-      {activeMode === 'freestanding' ? (
-        <FreestandingHoldView />
+      {subTab === 'roadmap' ? (
+        <Suspense fallback={<PageLoadingSkeleton />}>
+          <RoadmapScreen />
+        </Suspense>
       ) : (
         <>
-          {/* Hero Active Card at the Top (Phase, Week, Day X / 182, Focus, Start CTA) */}
-          <TodayCard
-            dayInfo={currentDayInfo}
-            progression={progression}
-            completedCount={completedDays.length}
-            onCompleteRestDay={handleCompleteRestDay}
-            onOpenFreestanding={() => setActiveMode('freestanding')}
-            isRestCompleting={isRestCompleting}
+          {/* Compact Personal Greeting Header (Avatar, Greeting, Streak/Freeze, Mon-Sun Strip) */}
+          <HomeGreetingHeader
+            appProfile={appProfile}
+            streak={progression?.current_streak || 0}
+            workoutLogs={workoutLogs}
+            strengthLogs={extraStats.strengthLogs}
+            expressLogs={extraStats.expressLogs}
+            xpState={xpState}
+            freezeState={freezeState}
+            onOpenFreeze={() => setFreezeOpen(true)}
           />
 
-          {/* Compact 10-Min Express + Form-Check Camera Quick Launchers */}
-          <div className="space-y-2">
-            <button
-              type="button"
-              onClick={() => setExpressOpen(true)}
-              className="w-full rounded-2xl p-3.5 bg-gradient-to-r from-cyan-500/14 via-[#0B1422] to-emerald-500/14 border border-cyan-400/40 hover:border-cyan-300 shadow-[0_0_20px_rgba(6,182,212,0.14)] flex items-center justify-between gap-3 text-left transition-all active:scale-[0.99] group"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#06B6D4] to-[#39FF14] text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_14px_rgba(6,182,212,0.38)]">
-                  <Zap size={19} strokeWidth={2.4} />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-black text-zinc-50 truncate">
-                      {t('workout.expressMode')}
-                    </span>
-                    <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/18 border border-emerald-400/40 text-emerald-300 text-[9px] font-mono font-bold shrink-0">
-                      +50 XP
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-zinc-300/90 truncate mt-0.5">
-                    {t('workout.expressSub')}
-                  </p>
-                </div>
-              </div>
-              <ChevronRight
-                size={16}
-                className="text-cyan-300 shrink-0 group-hover:translate-x-0.5 transition-transform"
-              />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setFormCamOpen(true)}
-              className="w-full rounded-2xl px-3.5 py-2.5 bg-[#090F1B] border border-white/12 hover:border-cyan-400/50 flex items-center justify-between gap-3 text-left transition-all active:scale-[0.99] group"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 flex items-center justify-center shrink-0">
-                  <Video size={15} strokeWidth={2.1} />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-zinc-100 truncate">
-                    {t('v4.formCam')}
-                  </p>
-                  <p className="text-[10px] text-zinc-400 truncate">
-                    {t('v4.formCamSub')}
-                  </p>
-                </div>
-              </div>
-              <ChevronRight
-                size={15}
-                className="text-zinc-400 group-hover:text-cyan-300 shrink-0 transition-colors"
-              />
-            </button>
-          </div>
-
-          {/* Compact Optional Placement Link tucked discreetly below active card */}
-          {showOptionalPlacementLink && (
-            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#090F1A]/80 border border-white/[0.08] text-[11px]">
-              <span className="text-zinc-400 flex items-center gap-1.5 truncate">
-                <Compass size={13} className="text-cyan-400 shrink-0" />
-                <span className="truncate">{t('workout.placementPrompt')}</span>
-              </span>
-              <Link
-                to="/placement"
-                className="text-cyan-300 hover:text-cyan-200 font-bold shrink-0"
+          {/* Sleek Subtle AM / PM Split Pill (1-Tap Toggle: Split vs Combined) */}
+          <button
+            type="button"
+            onClick={handleToggleSplitMode}
+            className="w-full px-3.5 py-2 rounded-2xl bg-[#090F1B]/95 border border-white/10 hover:border-cyan-400/45 flex items-center justify-between gap-2 text-left transition-all active:scale-[0.99]"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                  splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
+                    ? 'bg-cyan-500/15 border border-cyan-400/40 text-cyan-300'
+                    : 'bg-amber-500/15 border border-amber-400/40 text-amber-300'
+                }`}
               >
-                {t('workout.placementLink')}
-              </Link>
-            </div>
-          )}
-
-          {/* Compact Wrist Safety Notice */}
-          <div className="bg-[#090F1A]/70 border border-white/[0.08] rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
-            <ShieldAlert size={15} className="text-amber-400 shrink-0" />
-            <p className="text-[11px] text-zinc-400 leading-snug">
-              <strong className="text-zinc-200">{t('workout.wristSafetyLabel')}</strong>{' '}
-              {t('workout.wristSafetyText')}
-            </p>
-          </div>
-
-          {/* Clean Collapsible 26-Week List (auto-expands active week only) */}
-          <div className="space-y-2.5 pt-1">
-            <div className="flex items-center justify-between px-1">
-              <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-zinc-300">
-                {t('workout.progressionPath')}
-              </h3>
-              <span className="text-[11px] font-mono text-emerald-300 font-bold tabular-nums">
-                Day {unlockedDay} / 182
+                {splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM ? (
+                  <Sun size={12} />
+                ) : (
+                  <Layers size={12} />
+                )}
+              </span>
+              <span className="text-[11px] font-bold text-zinc-200 truncate">
+                {splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
+                  ? t('split.amPmPill')
+                  : t('split.combinedPill')}
               </span>
             </div>
+            <span className="text-[10px] font-mono font-bold text-cyan-300 shrink-0">
+              {t('split.switchLabel')}
+            </span>
+          </button>
 
-            <div className="space-y-2">
-              {weeksData.map(({ weekNum, days }) => (
-                <WeekAccordion
-                  key={weekNum}
-                  weekNumber={weekNum}
-                  days={days}
-                  isOpen={openWeek === weekNum}
-                  onToggle={handleToggleWeek}
-                  progression={progression}
-                  phaseTestResults={phaseTestResults}
-                />
-              ))}
+          {freestandingOpen ? (
+            /* Freestanding Hold Quick Timer View */
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <button
+                  type="button"
+                  onClick={() => setFreestandingOpen(false)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 border border-white/12 text-xs font-bold text-zinc-200 hover:border-cyan-400/50 transition-colors"
+                >
+                  <ArrowLeft size={13} />
+                  <span>{t('handstand.backToToday')}</span>
+                </button>
+                <span className="text-[11px] font-mono font-bold text-cyan-300 flex items-center gap-1">
+                  <Timer size={12} />
+                  <span>{t('workout.freestandingHold')}</span>
+                </span>
+              </div>
+              <FreestandingHoldView />
             </div>
-          </div>
+          ) : (
+            <>
+              {/* Hero Today Handstand Card (+ Built-In Freestanding Hold Quick Timer) */}
+              <TodayCard
+                dayInfo={currentDayInfo}
+                progression={progression}
+                completedCount={completedDays.length}
+                onCompleteRestDay={handleCompleteRestDay}
+                onOpenFreestanding={() => setFreestandingOpen(true)}
+                isRestCompleting={isRestCompleting}
+              />
+
+              {/* Discreet Optional Placement Link (Day 1 zero-state only) */}
+              {showOptionalPlacementLink && (
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#090F1A]/80 border border-white/[0.08] text-[11px]">
+                  <span className="text-zinc-400 flex items-center gap-1.5 truncate">
+                    <Compass size={13} className="text-cyan-400 shrink-0" />
+                    <span className="truncate">{t('workout.placementPrompt')}</span>
+                  </span>
+                  <Link
+                    to="/placement"
+                    className="text-cyan-300 hover:text-cyan-200 font-bold shrink-0"
+                  >
+                    {t('workout.placementLink')}
+                  </Link>
+                </div>
+              )}
+
+              {/* Compact Wrist Safety Notice */}
+              <div className="bg-[#090F1A]/70 border border-white/[0.08] rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
+                <ShieldAlert size={15} className="text-amber-400 shrink-0" />
+                <p className="text-[11px] text-zinc-400 leading-snug">
+                  <strong className="text-zinc-200">{t('workout.wristSafetyLabel')}</strong>{' '}
+                  {t('workout.wristSafetyText')}
+                </p>
+              </div>
+
+              {/* Clean Collapsible 26-Week List (auto-expands active week only) */}
+              <div className="space-y-2.5 pt-1">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-zinc-300">
+                    {t('workout.progressionPath')}
+                  </h3>
+                  <span className="text-[11px] font-mono text-emerald-300 font-bold tabular-nums">
+                    Day {unlockedDay} / 182
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  {weeksData.map(({ weekNum, days }) => (
+                    <WeekAccordion
+                      key={weekNum}
+                      weekNumber={weekNum}
+                      days={days}
+                      isOpen={openWeek === weekNum}
+                      onToggle={handleToggleWeek}
+                      progression={progression}
+                      phaseTestResults={phaseTestResults}
+                    />
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
         </>
       )}
 
@@ -439,32 +461,6 @@ export function WorkoutScreen() {
         onClose={() => setUnlockModal(null)}
       />
 
-      {/* 10-Min Busy Day Express Circuit Modal (lazy-loaded on tap) */}
-      {expressOpen && (
-        <Suspense fallback={null}>
-          <ExpressWorkoutModal
-            open={true}
-            onClose={() => setExpressOpen(false)}
-            onCompleteExpress={handleCompleteExpress}
-          />
-        </Suspense>
-      )}
-
-      {/* Opt-In Community Leaderboard Modal (lazy-loaded on tap) */}
-      {leaderboardOpen && (
-        <Suspense fallback={null}>
-          <LeaderboardModal
-            open={true}
-            onClose={() => setLeaderboardOpen(false)}
-            userId={user?.id}
-            appProfile={appProfile}
-            updateAppProfile={updateAppProfile}
-            xpState={xpState}
-            currentStreak={progression?.current_streak || 0}
-          />
-        </Suspense>
-      )}
-
       {/* Weekly Streak Freeze Confirmation Modal (lazy-loaded on tap) */}
       {freezeOpen && (
         <Suspense fallback={null}>
@@ -476,16 +472,6 @@ export function WorkoutScreen() {
             trainedToday={trainedToday}
             activating={activatingFreeze}
             onConfirmActivate={handleActivateFreeze}
-          />
-        </Suspense>
-      )}
-
-      {/* Form-Check Alignment Camera Modal (lazy-loaded on tap) */}
-      {formCamOpen && (
-        <Suspense fallback={null}>
-          <FormCheckCameraModal
-            open={true}
-            onClose={() => setFormCamOpen(false)}
           />
         </Suspense>
       )}

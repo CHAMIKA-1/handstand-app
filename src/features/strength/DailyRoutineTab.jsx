@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -117,9 +118,9 @@ function CustomizeRoutineModal({
     onSavePrefs?.({ hiddenIds: [], customItems: [] });
   };
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-[75] bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-3"
+      className="fixed inset-0 z-[9999] bg-black/84 backdrop-blur-md flex items-end sm:items-center justify-center p-3"
       role="dialog"
       aria-modal="true"
       aria-label="Customize Daily Routine"
@@ -316,6 +317,11 @@ function CustomizeRoutineModal({
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(modalContent, document.body);
+  }
+  return modalContent;
 }
 
 export function DailyRoutineTab({

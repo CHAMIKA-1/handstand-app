@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Award, CheckCircle2, Flame, LockOpen, Sparkles, Wind, X } from 'lucide-react';
 import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
 import { triggerConfettiBurst } from '../../components/common/ConfettiBurst';
@@ -40,9 +41,9 @@ export function HandstandUnlockModal({
 
   const isProgramComplete = !isReplay && completedDay >= 182;
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-[75] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-[9999] bg-black/82 backdrop-blur-md flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label={isReplay ? 'Practice Complete' : 'Day Unlocked'}
@@ -208,4 +209,9 @@ export function HandstandUnlockModal({
       )}
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(modalContent, document.body);
+  }
+  return modalContent;
 }

@@ -76,6 +76,7 @@ export function computeLiveStrengthSessionVolume(exercises = [], setsByExercise 
 
   for (const ex of exercises || []) {
     const sets = setsByExercise?.[ex.id] || [];
+    const mult = Number(ex.weightMultiplier) || 1;
     totalSets += sets.length;
     for (const s of sets) {
       if (!s?.completed) continue;
@@ -85,7 +86,7 @@ export function computeLiveStrengthSessionVolume(exercises = [], setsByExercise 
       if (ex.isTimed) continue;
       totalReps += repsVal;
       if (weightVal > 0) {
-        totalVolumeKg += repsVal * weightVal;
+        totalVolumeKg += repsVal * weightVal * mult;
       } else {
         bodyweightReps += repsVal;
       }
@@ -187,6 +188,7 @@ export function computeFitnessWrapped({
     const exercises = Array.isArray(session.exercises_json) ? session.exercises_json : [];
     for (const ex of exercises) {
       const sets = Array.isArray(ex.sets) ? ex.sets : [];
+      const mult = Number(ex.weightMultiplier) || 1;
       for (const s of sets) {
         if (!s?.completed) continue;
         totalStrengthSets += 1;
@@ -195,7 +197,7 @@ export function computeFitnessWrapped({
         if (ex.isTimed) continue;
         totalStrengthReps += repsVal;
         if (weightVal > 0) {
-          totalTonnageKg += repsVal * weightVal;
+          totalTonnageKg += repsVal * weightVal * mult;
         } else {
           bodyweightReps += repsVal;
         }

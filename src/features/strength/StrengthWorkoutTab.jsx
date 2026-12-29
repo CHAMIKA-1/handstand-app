@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Award,
   Check,
@@ -8,8 +9,11 @@ import {
   Clock,
   Dumbbell,
   Flame,
+  Gauge,
   HeartPulse,
+  LockOpen,
   Maximize2,
+  RotateCcw,
   ShieldAlert,
   Sparkles,
   Wind,
@@ -17,17 +21,22 @@ import {
 } from 'lucide-react';
 import { StrengthFormAnimation } from '../../components/strength/StrengthFormAnimation';
 import {
-  EQUIPMENT_BADGE,
-  STRENGTH_CYCLE_DAYS,
-  STRENGTH_WINDOW_LABEL,
-  getCycleDayConfig,
+  DEFAULT_STRENGTH_GEAR,
+  TOTAL_STRENGTH_DAYS,
+  formatKg,
+  getStrengthDayPlan,
+  normalizeStrengthGear,
 } from './strengthData';
 import { getDayTheme } from './dayThemes';
 import {
-  getWorkoutDraft,
-  saveWorkoutDraft,
   completeStrengthWorkout,
 } from './strengthRepo';
+import {
+  clearProgramDayDraft,
+  completeStrengthProgramDay,
+  getProgramDayDraft,
+  saveProgramDayDraft,
+} from './strengthProgressionRepo';
 import {
   InlineBlockTimer,
   PlankHoldTimer,
@@ -36,6 +45,7 @@ import {
 import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
 import { triggerConfettiBurst } from '../../components/common/ConfettiBurst';
 import { computeLiveStrengthSessionVolume } from '../analytics/fitnessWrappedEngine';
+import { toLocalDateString } from '../progression/progression';
 import { useLanguage } from '../i18n/LanguageContext';
 import { playCompletionTone, unlockAudio, getSoundEnabled } from '../workout/audioCues';
 import { triggerSetHaptic, triggerCelebrateHaptic } from '../../lib/haptics';
@@ -56,9 +66,9 @@ const BURST_PARTICLES = [
   { tx: '0px', ty: '92px', color: '#F59E0B', size: 7 },
 ];
 
-function buildInitialSets(dayConfig, savedDraft) {
+function buildInitialSets(dayPlan, savedDraft) {
   const map = {};
-  for (const ex of dayConfig.exercises) {
+  for (const ex of dayPlan.exercises) {
     const draftSets = savedDraft?.[ex.id];
     if (Array.isArray(draftSets) && draftSets.length === ex.sets) {
       map[ex.id] = draftSets;
@@ -74,19 +84,29 @@ function buildInitialSets(dayConfig, savedDraft) {
   return map;
 }
 
-function WorkoutCelebrationModal({ summary, onClose, onOpenBreathing }) {
-  if (!summary) return null;
-  const theme = getDayTheme(summary.completedDay);
+function StrengthUnlockModal({ summary, onClose, onGoToNextDay, onOpenBreathing }) {
+  useEffect(() => {
+    if (!summary || typeof document === 'undefined') return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [summary]);
 
-  return (
+  if (!summary) return null;
+  const theme = getDayTheme(summary.cycleDay);
+  const nextPlan = getStrengthDayPlan(summary.unlockedNextDay);
+
+  const modalContent = (
     <div
-      className="fixed inset-0 z-[75] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-[9999] bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Workout Completed Summary"
+      aria-label="Strength Day Unlocked Summary"
     >
-      <div className="relative w-full max-w-sm strength-card rounded-3xl p-5 border border-white/15 overflow-hidden celebration-modal-in">
-        {/* Radial visual burst particles */}
+      <div className="relative w-full max-w-sm max-h-[90dvh] overflow-y-auto strength-card rounded-3xl p-5 border border-white/15 celebration-modal-in">
+        {/* Radial burst particles */}
         <div className="pointer-events-none absolute left-1/2 top-20 -translate-x-1/2 -translate-y-1/2">
           {BURST_PARTICLES.map((p, idx) => (
             <span
@@ -104,13 +124,12 @@ function WorkoutCelebrationModal({ summary, onClose, onOpenBreathing }) {
           ))}
         </div>
 
-        {/* Top ambient glow */}
         <div className={`pointer-events-none absolute inset-0 ${theme.headerAura}`} />
 
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close celebration summary"
+          aria-label="Close strength summary"
           className="absolute top-3.5 right-3.5 w-8 h-8 rounded-xl bg-zinc-900/90 border border-white/10 text-zinc-400 hover:text-white flex items-center justify-center z-10"
         >
           <X size={15} />
@@ -127,20 +146,40 @@ function WorkoutCelebrationModal({ summary, onClose, onOpenBreathing }) {
             <Award size={32} strokeWidth={2.4} />
           </div>
 
-          <div>
-            <p className="text-[10px] font-mono font-black uppercase tracking-widest text-emerald-400">
-              Session Crushed ✓
-            </p>
-            <h3 className="text-xl font-black text-zinc-50 mt-0.5 leading-tight">
+          <div className="space-y-1">
+            <div className="flex items-center justify-center gap-1.5">
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/18 border border-emerald-400/50 text-[10px] font-mono font-black uppercase tracking-wider text-emerald-300">
+                {summary.isReplay ? 'Replay Mode Logged ✓' : 'Strength Day Unlocked ✓'}
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/18 border border-amber-400/50 text-[10px] font-mono font-black text-amber-200">
+                +100 XP
+              </span>
+            </div>
+
+            <h3 className="text-lg font-black text-zinc-50 leading-tight pt-0.5">
               {summary.dayTitle}
             </h3>
-            <p className="text-xs text-zinc-400 mt-1">
-              Logged to your history &amp; auto-checked in today&apos;s Daily Routine.
-            </p>
+
+            {!summary.isReplay && !summary.endlessMasteryUnlocked && (
+              <p className="text-xs font-extrabold text-[#39FF14] flex items-center justify-center gap-1">
+                <LockOpen size={13} />
+                <span>Next: Day {summary.unlockedNextDay} — {nextPlan.name} (Level {nextPlan.level})</span>
+              </p>
+            )}
+            {summary.endlessMasteryUnlocked && !summary.isReplay && (
+              <p className="text-xs font-extrabold text-yellow-300">
+                All 168 Days Complete! Endless Mastery Mode Unlocked!
+              </p>
+            )}
+            {summary.isReplay && (
+              <p className="text-xs text-cyan-200">
+                Extra volume &amp; XP logged safely. Your active progression stays on Day {summary.unlockedNextDay}.
+              </p>
+            )}
           </div>
 
           {/* Summary KPI Grid */}
-          <div className="grid grid-cols-3 gap-2 pt-1">
+          <div className="grid grid-cols-3 gap-2 pt-1 tabular-nums">
             <div className="rounded-xl bg-[#070C16]/90 border border-white/10 p-2.5">
               <p className="text-[9px] font-mono uppercase text-zinc-500">Sets</p>
               <p className="text-base font-mono font-black text-zinc-50 mt-0.5">
@@ -148,46 +187,40 @@ function WorkoutCelebrationModal({ summary, onClose, onOpenBreathing }) {
               </p>
             </div>
             <div className="rounded-xl bg-[#070C16]/90 border border-white/10 p-2.5">
-              <p className="text-[9px] font-mono uppercase text-zinc-500">Volume</p>
-              <p className="text-base font-mono font-black text-[#F59E0B] mt-0.5 tabular-nums">
+              <p className="text-[9px] font-mono uppercase text-zinc-500">Tonnage</p>
+              <p className="text-base font-mono font-black text-[#F59E0B] mt-0.5">
                 {summary.totalVolumeKg > 0
                   ? `${Math.round(summary.totalVolumeKg).toLocaleString()} kg`
                   : `${summary.totalReps} reps`}
               </p>
-              {summary.totalVolumeKg > 0 && summary.bodyweightReps > 0 && (
-                <p className="text-[9px] font-mono text-zinc-400">
-                  +{summary.bodyweightReps} BW reps
-                </p>
-              )}
             </div>
             <div className="rounded-xl bg-[#070C16]/90 border border-white/10 p-2.5">
-              <p className="text-[9px] font-mono uppercase text-zinc-500">Time</p>
-              <p className="text-base font-mono font-black text-cyan-300 mt-0.5">
-                {summary.durationMinutes}m
+              <p className="text-[9px] font-mono uppercase text-zinc-500">XP Earned</p>
+              <p className="text-base font-mono font-black text-[#39FF14] mt-0.5">
+                +100
               </p>
             </div>
           </div>
 
-          <div className="rounded-xl bg-emerald-950/50 border border-emerald-500/40 px-3 py-2 text-xs text-emerald-200 flex items-center justify-center gap-1.5">
+          <div className="rounded-xl bg-emerald-950/50 border border-emerald-500/40 px-3 py-2 text-[11px] text-emerald-200 flex items-center justify-center gap-1.5">
             <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
             <span>
-              Cycle advanced to <strong>Day {summary.nextDay}</strong> • Total Sessions:{' '}
-              <strong>{summary.totalSessions}</strong>
+              Synced to Weekly Strip, Muscle Recovery Map &amp; Daily Routine.
             </span>
           </div>
 
           <div className="space-y-2 pt-1">
             <ShareWorkoutButton
-              eyebrow="4-DAY STRENGTH CYCLE"
+              eyebrow={`LEVEL ${summary.level} STRENGTH • DAY ${summary.completedDay}/168`}
               title={summary.dayTitle}
-              subtitle="Bulk & Strength Session Crushed"
-              statLabel="SETS LOGGED"
-              statValue={`${summary.setsCompleted}/${summary.totalSets}`}
-              secondaryStat={
+              subtitle={summary.isReplay ? 'Practice Replay Session (+100 XP)' : 'Strength Day Unlocked (+100 XP)'}
+              statLabel="SESSION TONNAGE"
+              statValue={
                 summary.totalVolumeKg > 0
-                  ? `${Math.round(summary.totalVolumeKg)} kg lifted • ${summary.durationMinutes} min`
-                  : `${summary.totalReps} reps • ${summary.durationMinutes} min`
+                  ? `${Math.round(summary.totalVolumeKg).toLocaleString()} KG`
+                  : `${summary.setsCompleted}/${summary.totalSets} SETS`
               }
+              secondaryStat={`${summary.setsCompleted} sets logged • ${summary.durationMinutes} min`}
               accentPrimary={theme.primaryHex}
               accentSecondary={theme.secondaryHex}
             />
@@ -205,16 +238,25 @@ function WorkoutCelebrationModal({ summary, onClose, onOpenBreathing }) {
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={summary.isReplay || summary.endlessMasteryUnlocked ? onClose : onGoToNextDay}
               className={`w-full min-h-[44px] rounded-xl font-extrabold text-sm transition-all active:scale-[0.98] ${theme.gradientBtn}`}
             >
-              Continue to Day {summary.nextDay} →
+              {summary.isReplay
+                ? 'Done'
+                : summary.endlessMasteryUnlocked
+                  ? 'Enter Endless Mastery →'
+                  : `Continue to Day ${summary.unlockedNextDay} →`}
             </button>
           </div>
         </div>
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(modalContent, document.body);
+  }
+  return modalContent;
 }
 
 function buildLastSessionMap(workoutLogs = []) {
@@ -232,7 +274,7 @@ function buildLastSessionMap(workoutLogs = []) {
       map[ex.id] = ex.isTimed
         ? `Last: ${doneSets.length}×${avgReps}s`
         : maxWeight > 0
-          ? `Last: ${doneSets.length}×${avgReps} @ ${maxWeight}kg`
+          ? `Last: ${doneSets.length}×${avgReps} @ ${formatKg(maxWeight)}kg`
           : `Last: ${doneSets.length}×${avgReps} BW`;
     }
   }
@@ -241,80 +283,121 @@ function buildLastSessionMap(workoutLogs = []) {
 
 export function StrengthWorkoutTab({
   userId,
-  cycleState,
+  programDay = 1,
+  strengthProgression,
+  gearConfig = DEFAULT_STRENGTH_GEAR,
   workoutLogs = [],
   onWorkoutCompleted,
-  onSwitchCycleDay,
-  onSelectedDayChange,
+  onReturnToActiveDay,
+  onOpenGearTab,
+  onOpenLevelsTab,
+  onSelectedCycleChange,
 }) {
   const { t, getExerciseSubtitle } = useLanguage();
-  const activeCycleDay = cycleState?.current_day || 1;
-  const [selectedDay, setSelectedDay] = useState(activeCycleDay);
-  const dayConfig = useMemo(() => getCycleDayConfig(selectedDay), [selectedDay]);
-  const dayTheme = useMemo(() => getDayTheme(selectedDay), [selectedDay]);
+  const normalizedGear = useMemo(() => normalizeStrengthGear(gearConfig), [gearConfig]);
+  const unlockedDay = Number(strengthProgression?.unlocked_day) || 1;
+  const completedSet = useMemo(
+    () =>
+      new Set(
+        Array.isArray(strengthProgression?.completed_days)
+          ? strengthProgression.completed_days
+          : []
+      ),
+    [strengthProgression?.completed_days]
+  );
+
+  const isEndlessReplay =
+    unlockedDay >= TOTAL_STRENGTH_DAYS && completedSet.has(TOTAL_STRENGTH_DAYS);
+  const isReplayMode = programDay < unlockedDay || isEndlessReplay;
+
+  const dayPlan = useMemo(
+    () => getStrengthDayPlan(programDay, normalizedGear),
+    [programDay, normalizedGear]
+  );
+  const dayTheme = useMemo(() => getDayTheme(dayPlan.cycleDay), [dayPlan.cycleDay]);
   const lastSessionHints = useMemo(() => buildLastSessionMap(workoutLogs), [workoutLogs]);
+  const todayDateStr = toLocalDateString();
 
   const [setsByExercise, setSetsByExercise] = useState(() =>
-    buildInitialSets(dayConfig, getWorkoutDraft(userId, selectedDay))
+    buildInitialSets(dayPlan, getProgramDayDraft(userId, programDay, todayDateStr))
   );
   const [expandedAnimMap, setExpandedAnimMap] = useState(() => {
     const initial = {};
-    for (const ex of dayConfig.exercises) initial[ex.id] = true;
+    for (const ex of dayPlan.exercises) initial[ex.id] = true;
     return initial;
   });
 
-  // Floating Smart Rest Timer state
+  // Floating Smart Rest Timer
   const [restOpen, setRestOpen] = useState(false);
   const [restTriggerKey, setRestTriggerKey] = useState(0);
   const [restContext, setRestContext] = useState('Rest Between Sets');
 
   const [submitting, setSubmitting] = useState(false);
-  const [celebrationSummary, setCelebrationSummary] = useState(null);
+  const [unlockSummary, setUnlockSummary] = useState(null);
   const [focusOpen, setFocusOpen] = useState(false);
-  const [breatheOpen, setBreatheOpen] = useState(false);
+  const [breatheModal, setBreatheModal] = useState({ open: false, mode: 'box' });
+
+  const sessionStartRef = useRef(Date.now());
+  const normalizedGearRef = useRef(normalizedGear);
+  normalizedGearRef.current = normalizedGear;
+  const prevGearKeyRef = useRef(JSON.stringify(normalizedGear));
 
   const liveVolume = useMemo(
-    () => computeLiveStrengthSessionVolume(dayConfig.exercises, setsByExercise),
-    [dayConfig.exercises, setsByExercise]
+    () => computeLiveStrengthSessionVolume(dayPlan.exercises, setsByExercise),
+    [dayPlan.exercises, setsByExercise]
   );
-  const sessionStartRef = useRef(Date.now());
 
-  // Sync selectedDay when cycle advances externally
+  // Sync cycle day theme up to parent header
   useEffect(() => {
-    setSelectedDay(activeCycleDay);
-  }, [activeCycleDay]);
+    onSelectedCycleChange?.(dayPlan.cycleDay);
+  }, [dayPlan.cycleDay, onSelectedCycleChange]);
 
-  // Inform parent of selected day so header/theme stays unified
+  // Reload draft whenever selected programDay or userId changes
   useEffect(() => {
-    onSelectedDayChange?.(selectedDay);
-  }, [selectedDay, onSelectedDayChange]);
-
-  // Reload draft & default open animations whenever day changes
-  useEffect(() => {
-    const cfg = getCycleDayConfig(selectedDay);
-    setSetsByExercise(buildInitialSets(cfg, getWorkoutDraft(userId, selectedDay)));
+    const nextPlan = getStrengthDayPlan(programDay, normalizedGearRef.current);
+    setSetsByExercise(
+      buildInitialSets(nextPlan, getProgramDayDraft(userId, programDay, toLocalDateString()))
+    );
     const nextOpen = {};
-    for (const ex of cfg.exercises) nextOpen[ex.id] = true;
+    for (const ex of nextPlan.exercises) nextOpen[ex.id] = true;
     setExpandedAnimMap(nextOpen);
     sessionStartRef.current = Date.now();
-  }, [selectedDay, userId]);
+  }, [programDay, userId]);
 
-  // Persist draft automatically
+  // When user updates My Gear weights, smoothly update uncompleted sets to reflect new gear!
+  useEffect(() => {
+    const nextKey = JSON.stringify(normalizedGear);
+    if (prevGearKeyRef.current === nextKey) return;
+    prevGearKeyRef.current = nextKey;
+    setSetsByExercise((prev) => {
+      const updated = { ...prev };
+      for (const ex of dayPlan.exercises) {
+        const list = prev[ex.id];
+        if (!Array.isArray(list)) continue;
+        updated[ex.id] = list.map((s) =>
+          s.completed ? s : { ...s, weightKg: ex.defaultWeightKg }
+        );
+      }
+      return updated;
+    });
+  }, [normalizedGear, dayPlan.exercises]);
+
+  // Auto-save per-day draft locally
   useEffect(() => {
     if (!userId) return;
-    saveWorkoutDraft(userId, selectedDay, setsByExercise);
-  }, [userId, selectedDay, setsByExercise]);
+    saveProgramDayDraft(userId, programDay, setsByExercise, toLocalDateString());
+  }, [userId, programDay, setsByExercise]);
 
   const { totalSets, completedSets } = useMemo(() => {
     let total = 0;
     let done = 0;
-    for (const ex of dayConfig.exercises) {
+    for (const ex of dayPlan.exercises) {
       const list = setsByExercise[ex.id] || [];
       total += list.length;
       done += list.filter((s) => s.completed).length;
     }
     return { totalSets: total, completedSets: done };
-  }, [dayConfig.exercises, setsByExercise]);
+  }, [dayPlan.exercises, setsByExercise]);
 
   const updateSetField = (exerciseId, setIndex, field, value) => {
     setSetsByExercise((prev) => {
@@ -333,20 +416,19 @@ export function StrengthWorkoutTab({
 
     updateSetField(exercise.id, setIndex, 'completed', nextCompleted);
 
-    // Automatically launch Floating Smart Rest Timer on set check-off (non-rest day)
     if (nextCompleted) {
       triggerSetHaptic();
     }
-    if (nextCompleted && !dayConfig.isRestDay) {
+    if (nextCompleted && !dayPlan.isRestDay) {
       setRestContext(`${exercise.name} • Set ${setIndex + 1} done`);
       setRestOpen(true);
       setRestTriggerKey((k) => k + 1);
     }
   };
 
-  const handlePlankHoldFinished = (secondsHeld) => {
+  const handleTimedHoldFinished = (exercise, secondsHeld) => {
     setSetsByExercise((prev) => {
-      const list = [...(prev.plank || [])];
+      const list = [...(prev[exercise.id] || [])];
       const nextUnfinished = list.findIndex((s) => !s.completed);
       if (nextUnfinished >= 0) {
         list[nextUnfinished] = {
@@ -355,11 +437,13 @@ export function StrengthWorkoutTab({
           completed: true,
         };
       }
-      return { ...prev, plank: list };
+      return { ...prev, [exercise.id]: list };
     });
-    setRestContext(`Plank ${secondsHeld}s hold completed`);
-    setRestOpen(true);
-    setRestTriggerKey((k) => k + 1);
+    if (!dayPlan.isRestDay) {
+      setRestContext(`${exercise.name} ${secondsHeld}s completed`);
+      setRestOpen(true);
+      setRestTriggerKey((k) => k + 1);
+    }
   };
 
   const handleCompleteWorkout = async () => {
@@ -371,15 +455,18 @@ export function StrengthWorkoutTab({
       let totalReps = 0;
       let doneSetsCount = 0;
 
-      const exercisesJson = dayConfig.exercises.map((ex) => {
+      const exercisesJson = dayPlan.exercises.map((ex) => {
+        const mult = Number(ex.weightMultiplier) || 1;
         const mappedSets = (setsByExercise[ex.id] || []).map((s) => {
-          const isDone = dayConfig.isRestDay ? true : Boolean(s.completed);
+          const isDone = dayPlan.isRestDay ? true : Boolean(s.completed);
           const repsVal = Number(s.reps) || 0;
           const weightVal = Number(s.weightKg) || 0;
           if (isDone) {
             doneSetsCount += 1;
-            totalReps += repsVal;
-            totalVolumeKg += repsVal * weightVal;
+            if (!ex.isTimed) {
+              totalReps += repsVal;
+              totalVolumeKg += repsVal * weightVal * mult;
+            }
           }
           return {
             setNumber: s.setNumber,
@@ -391,24 +478,31 @@ export function StrengthWorkoutTab({
         return {
           id: ex.id,
           name: ex.name,
-          equipment: ex.equipment,
+          equipment: ex.gearBadge,
+          weightMultiplier: mult,
           isTimed: ex.isTimed,
           sets: mappedSets,
         };
       });
 
       const elapsedMin = Math.max(
-        dayConfig.isRestDay ? 10 : 15,
+        dayPlan.isRestDay ? 10 : 18,
         Math.round((Date.now() - sessionStartRef.current) / 60000)
       );
 
-      const result = await completeStrengthWorkout(userId, {
-        cycleDay: dayConfig.day,
-        dayTitle: dayConfig.dayTitle,
+      // 1. Advance sequential Strength progression (or safe Replay Mode)
+      const progRes = await completeStrengthProgramDay(userId, dayPlan.programDay);
+
+      // 2. Log workout session to strength_workout_logs + auto-check Daily Routine
+      const logRes = await completeStrengthWorkout(userId, {
+        cycleDay: dayPlan.cycleDay,
+        dayTitle: dayPlan.dayTitle,
         exercisesJson,
         durationMinutes: elapsedMin,
-        advanceCycle: true,
+        advanceCycle: !progRes.wasReplay,
       });
+
+      clearProgramDayDraft(userId, dayPlan.programDay);
 
       if (getSoundEnabled()) playCompletionTone();
       triggerCelebrateHaptic();
@@ -416,19 +510,28 @@ export function StrengthWorkoutTab({
         colors: [dayTheme.primaryHex, dayTheme.secondaryHex, '#39FF14', '#FACC15', '#F8FAFC'],
       });
       setRestOpen(false);
-      setCelebrationSummary({
-        completedDay: dayConfig.day,
-        dayTitle: dayConfig.dayTitle,
+
+      setUnlockSummary({
+        completedDay: dayPlan.programDay,
+        unlockedNextDay: progRes.unlockedNextDay,
+        level: dayPlan.level,
+        cycleDay: dayPlan.cycleDay,
+        dayTitle: dayPlan.dayTitle,
         setsCompleted: doneSetsCount,
         totalSets: Math.max(1, totalSets),
         totalVolumeKg,
         totalReps,
-        bodyweightReps: liveVolume.bodyweightReps,
         durationMinutes: elapsedMin,
-        nextDay: result.cycleState.current_day,
-        totalSessions: result.cycleState.total_completed_sessions || 1,
+        isReplay: progRes.wasReplay,
+        endlessMasteryUnlocked: progRes.endlessMasteryUnlocked,
       });
-      onWorkoutCompleted?.(result);
+
+      onWorkoutCompleted?.({
+        ...logRes,
+        progression: progRes.progression,
+        wasReplay: progRes.wasReplay,
+        unlockedNextDay: progRes.unlockedNextDay,
+      });
     } finally {
       setSubmitting(false);
     }
@@ -440,7 +543,7 @@ export function StrengthWorkoutTab({
 
   const focusItems = useMemo(
     () =>
-      dayConfig.exercises.map((ex) => {
+      dayPlan.exercises.map((ex) => {
         const list = setsByExercise[ex.id] || [];
         return {
           id: ex.id,
@@ -448,89 +551,77 @@ export function StrengthWorkoutTab({
           animationType: 'strength',
           totalSets: ex.sets,
           completedSets: list.map((s) => Boolean(s.completed)),
-          targetLabel: `${ex.sets} × ${ex.repsLabel}${ex.defaultWeightKg > 0 ? ` • ${ex.defaultWeightKg} kg` : ''}`,
-          holdSeconds: ex.isTimed ? Number(ex.defaultReps) || 45 : 0,
-          restSeconds: 75,
+          targetLabel: `${ex.sets} × ${ex.repsLabel} • ${ex.gearBadge}`,
+          holdSeconds: ex.isTimed ? Number(ex.defaultReps) || 30 : 0,
+          restSeconds: dayPlan.restSeconds || 75,
           primaryColor: dayTheme.primaryHex,
           secondaryColor: dayTheme.secondaryHex,
-          cue: ex.cues?.[0] || '',
+          cue: ex.shortCue || ex.cues?.[0] || '',
         };
       }),
-    [dayConfig.exercises, setsByExercise, dayTheme.primaryHex, dayTheme.secondaryHex]
+    [dayPlan.exercises, dayPlan.restSeconds, setsByExercise, dayTheme.primaryHex, dayTheme.secondaryHex]
   );
-
-  const isPreviewingOtherDay = selectedDay !== activeCycleDay;
 
   return (
     <div className="space-y-4">
-      {/* Dynamic Day-Themed Equipment & Cycle Selector Card */}
+      {/* Replay Mode Banner when inspecting an earlier completed day */}
+      {isReplayMode && (
+        <div className="rounded-2xl px-3.5 py-2.5 bg-cyan-500/14 border border-cyan-400/45 flex items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <RotateCcw size={14} className="text-cyan-300 shrink-0" />
+            <span className="text-cyan-100 font-semibold truncate">
+              Replay Mode • Active day is Day {unlockedDay}
+            </span>
+          </div>
+          {programDay !== unlockedDay && onReturnToActiveDay && (
+            <button
+              type="button"
+              onClick={onReturnToActiveDay}
+              className="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 text-[10px] font-mono font-bold shrink-0"
+            >
+              Day {unlockedDay} →
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Hero Active Strength Day Card */}
       <div
         className={`relative overflow-hidden strength-card rounded-2xl p-4 space-y-3 border transition-all duration-300 ${dayTheme.borderAccent}`}
       >
         <div className={`pointer-events-none absolute inset-0 ${dayTheme.headerAura}`} />
 
+        {/* Level + Cycle Meta Row */}
         <div className="relative flex items-center justify-between gap-2 flex-wrap">
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-bold ${dayTheme.badgeClass}`}
+          <button
+            type="button"
+            onClick={onOpenLevelsTab}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-black ${dayTheme.badgeClass}`}
           >
             <Dumbbell size={11} />
-            <span>{EQUIPMENT_BADGE}</span>
-          </span>
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-950/70 border border-white/15 text-[10px] font-mono text-zinc-200">
+            <span>
+              Level {dayPlan.level}: {dayPlan.levelName}
+            </span>
+          </button>
+
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-950/75 border border-white/15 text-[10px] font-mono text-zinc-200 tabular-nums">
             <Clock size={10} style={{ color: dayTheme.primaryHex }} />
-            <span>{STRENGTH_WINDOW_LABEL}</span>
+            <span>
+              Day {dayPlan.programDay}/{TOTAL_STRENGTH_DAYS} • Cycle {dayPlan.cycleInLevel}/7
+            </span>
           </span>
         </div>
 
-        {/* 4-Day Cycle Pill Selector (D1 Push | D2 Pull | D3 Legs | D4 Rest) */}
-        <div className="relative grid grid-cols-4 gap-1.5">
-          {STRENGTH_CYCLE_DAYS.map((d) => {
-            const isSelected = d.day === selectedDay;
-            const isCurrentCycle = d.day === activeCycleDay;
-            const pillTheme = getDayTheme(d.day);
-            return (
-              <button
-                key={d.day}
-                type="button"
-                onClick={() => setSelectedDay(d.day)}
-                className={`relative rounded-xl py-2 px-1.5 border text-center transition-all duration-200 ${
-                  isSelected
-                    ? pillTheme.pillActive
-                    : 'bg-[#080E18]/90 border-white/10 text-zinc-400 hover:border-white/25 hover:text-zinc-200'
-                }`}
-              >
-                {isCurrentCycle && (
-                  <span
-                    className={`absolute -top-1.5 right-1 px-1.5 py-[1px] rounded-full text-[8px] font-mono font-black uppercase ${pillTheme.nowBadge}`}
-                    title="Your active cycle day"
-                  >
-                    NOW
-                  </span>
-                )}
-                <p className="text-xs font-mono font-extrabold">{d.shortLabel}</p>
-                <p className="text-[10px] font-medium truncate mt-0.5">{d.name}</p>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Active Day Title & Completion Summary */}
-        <div className="relative flex items-end justify-between gap-3 pt-1">
+        {/* Active Day Title & Focus Mode CTA */}
+        <div className="relative flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <p
-              className="text-[10px] font-mono font-bold uppercase tracking-wider"
-              style={{ color: dayTheme.secondaryHex }}
-            >
-              {isPreviewingOtherDay
-                ? `Previewing Day ${selectedDay} (Active Cycle: Day ${activeCycleDay})`
-                : `Active Cycle Day • Session #${(cycleState?.total_completed_sessions || 0) + 1}`}
-            </p>
-            <h2 className="text-base font-black text-zinc-50 mt-0.5 leading-snug">
-              {dayConfig.dayTitle}
+            <h2 className="text-base font-black text-zinc-50 leading-snug">
+              {dayPlan.dayTitle}
             </h2>
+            <p className="text-[11px] text-zinc-300/90 mt-0.5">{dayPlan.subtitle}</p>
           </div>
 
-          {!dayConfig.isRestDay && (
+          {!dayPlan.isRestDay && (
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
@@ -545,16 +636,41 @@ export function StrengthWorkoutTab({
                   className="text-xs font-mono font-black"
                   style={{ color: dayTheme.primaryHex }}
                 >
-                  {completedSets}/{totalSets} sets
+                  {completedSets}/{totalSets}
                 </p>
-                <p className="text-[10px] text-zinc-500">Logged</p>
+                <p className="text-[10px] text-zinc-500">Sets</p>
               </div>
             </div>
           )}
         </div>
 
+        {/* Level Tempo / Rest / Gear Badges */}
+        <div className="relative flex items-center gap-1.5 flex-wrap">
+          <span className="px-2 py-0.5 rounded-lg bg-black/50 border border-white/10 text-[10px] font-mono text-zinc-300">
+            {dayPlan.intensityBadge}
+          </span>
+          <span className="px-2 py-0.5 rounded-lg bg-black/50 border border-white/10 text-[10px] font-mono text-cyan-300">
+            {dayPlan.restSeconds}s rest
+          </span>
+          {dayPlan.tempoBadge && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-violet-500/20 border border-violet-400/50 text-[10px] font-mono font-bold text-violet-200">
+              <Gauge size={10} />
+              <span>{dayPlan.tempoBadge}</span>
+            </span>
+          )}
+          {!dayPlan.isRestDay && onOpenGearTab && (
+            <button
+              type="button"
+              onClick={onOpenGearTab}
+              className="ml-auto px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-400/40 text-[10px] font-mono font-bold text-amber-200 hover:bg-amber-500/25 transition-colors"
+            >
+              My Gear: {formatKg(normalizedGear.heavy)}/{formatKg(normalizedGear.pair)}/{formatKg(normalizedGear.light)}/{formatKg(normalizedGear.plate)}kg
+            </button>
+          )}
+        </div>
+
         {/* Live Session Volume / Tonnage Bar */}
-        {!dayConfig.isRestDay && (
+        {!dayPlan.isRestDay && (
           <div className="relative rounded-xl bg-black/45 border border-white/10 px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
             <span className="text-zinc-400 flex items-center gap-1.5">
               <Flame size={12} style={{ color: dayTheme.primaryHex }} />
@@ -568,87 +684,139 @@ export function StrengthWorkoutTab({
             </span>
           </div>
         )}
-
-        {isPreviewingOtherDay && (
-          <div className="relative flex items-center justify-between gap-2 rounded-xl bg-zinc-950/75 border border-white/15 px-3 py-2 text-[11px] text-zinc-200">
-            <span>Previewing Day {selectedDay}.</span>
-            <button
-              type="button"
-              onClick={() => onSwitchCycleDay?.(selectedDay)}
-              className={`px-2.5 py-1 rounded-lg font-bold text-[10px] shrink-0 ${dayTheme.indexBadge}`}
-            >
-              Set as Active Day
-            </button>
-          </div>
-        )}
       </div>
 
-      {/* DAY 4 REST DAY RECOVERY VIEW (Fresh Emerald & Teal) */}
-      {dayConfig.isRestDay ? (
+      {/* CYCLE DAY 4: ACTIVE RECOVERY & MOBILITY (4 DEDICATED DRILLS) */}
+      {dayPlan.isRestDay ? (
         <div className="space-y-4">
-          <div className="rounded-2xl p-4 bg-gradient-to-br from-emerald-950/75 via-[#0B161C] to-teal-950/60 border border-emerald-400/50 shadow-[0_0_28px_rgba(16,185,129,0.2)] space-y-2.5">
+          <div className="rounded-2xl p-4 bg-gradient-to-br from-emerald-950/75 via-[#0B161C] to-teal-950/60 border border-emerald-400/50 shadow-[0_0_24px_rgba(16,185,129,0.18)] space-y-2.5">
             <div className="flex items-center gap-2 text-emerald-300 text-xs font-mono font-bold uppercase tracking-wider">
               <HeartPulse size={15} />
-              <span>Full Muscle &amp; Tendon Recovery Day</span>
+              <span>Active Recovery &amp; Mobility (4 Drills)</span>
             </div>
-            <h3 className="text-base font-extrabold text-zinc-50">
-              No Heavy Lifting Today — 10 Mins Light Stretching Only
+            <h3 className="text-sm font-extrabold text-zinc-50">
+              Zero Heavy Lifting — Restore Joints, Wrists &amp; Nervous System
             </h3>
-            <div className="rounded-xl bg-amber-500/12 border border-amber-400/45 p-3 flex items-start gap-2.5">
-              <ShieldAlert size={16} className="text-[#F59E0B] shrink-0 mt-0.5" />
-              <p className="text-xs text-amber-100/95 leading-relaxed">
-                <strong>Handstand Tendon Reminder:</strong> Also rest your wrists &amp; shoulders from heavy
-                Handstand sessions today so connective tissue rebounds stronger for Day 1 Push!
+            <div className="rounded-xl bg-amber-500/12 border border-amber-400/40 p-2.5 flex items-start gap-2">
+              <ShieldAlert size={15} className="text-[#F59E0B] shrink-0 mt-0.5" />
+              <p className="text-[11px] text-amber-100/95 leading-snug">
+                Tendons grow stronger on recovery days. Complete these 4 gentle mobility &amp; breathing drills to unlock Day {Math.min(TOTAL_STRENGTH_DAYS, dayPlan.programDay + 1)}.
               </p>
             </div>
           </div>
 
-          <div className="strength-card rounded-2xl p-4 space-y-3.5 border border-emerald-400/35">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-teal-300">
-                  Day 4 Mobility Flow
-                </p>
-                <h3 className="text-sm font-bold text-zinc-100 mt-0.5">
-                  Light Full-Body Stretching (10 mins)
-                </h3>
-              </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/18 border border-emerald-400/45 text-[10px] font-mono font-bold text-emerald-300">
-                Recovery
-              </span>
-            </div>
+          <div className="space-y-4">
+            {dayPlan.exercises.map((drill, idx) => {
+              const sets = setsByExercise[drill.id] || [];
+              const doneCount = sets.filter((s) => s.completed).length;
+              const isExpanded = Boolean(expandedAnimMap[drill.id]);
+              return (
+                <div
+                  key={drill.id}
+                  className="strength-card rounded-2xl p-4 space-y-3 border border-emerald-400/30"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-black ${dayTheme.indexBadge}`}>
+                          #{idx + 1}
+                        </span>
+                        <span className={`text-[10px] font-mono font-semibold border px-2 py-0.5 rounded-full ${dayTheme.repsPill}`}>
+                          {drill.sets} × {drill.repsLabel}
+                        </span>
+                      </div>
+                      <h3 className="text-sm font-extrabold text-zinc-50 mt-1.5 leading-snug">
+                        {drill.name}
+                      </h3>
+                      {getExerciseSubtitle(drill.id) && (
+                        <p className="text-[11px] text-emerald-200/90 mt-0.5 leading-snug">
+                          {getExerciseSubtitle(drill.id)}
+                        </p>
+                      )}
+                      <p className="text-[11px] text-zinc-400 mt-1">{drill.shortCue}</p>
+                    </div>
 
-            <StrengthFormAnimation
-              exerciseId="rest-stretching"
-              exerciseName="Light Full-Body Stretching"
-              cues={dayConfig.exercises[0].cues}
-              musclesLabel={dayConfig.exercises[0].muscles}
-              primaryColor={dayTheme.primaryHex}
-              secondaryColor={dayTheme.secondaryHex}
-            />
+                    <button
+                      type="button"
+                      onClick={() => toggleAnim(drill.id)}
+                      aria-label={isExpanded ? 'Hide animation' : 'Show animation'}
+                      className="w-7 h-7 rounded-lg bg-zinc-900 border border-white/10 text-zinc-400 hover:text-zinc-100 flex items-center justify-center shrink-0"
+                    >
+                      {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    </button>
+                  </div>
 
-            <InlineBlockTimer
-              title="10-Min Stretching Timer"
-              subtitle="Gentle shoulder, wrist & hamstring mobility"
-              durationSeconds={10 * 60}
-              accent="cyan"
-              tone="calm"
-            />
+                  {isExpanded && (
+                    <StrengthFormAnimation
+                      exerciseId={drill.id}
+                      exerciseName={drill.name}
+                      cues={drill.cues}
+                      musclesLabel={drill.muscles}
+                      gearBadgeLabel="Recovery"
+                      primaryColor={dayTheme.primaryHex}
+                      secondaryColor={dayTheme.secondaryHex}
+                    />
+                  )}
+
+                  {drill.launchBreathing ? (
+                    <button
+                      type="button"
+                      onClick={() => setBreatheModal({ open: true, mode: 'box' })}
+                      className="w-full min-h-[44px] rounded-xl bg-gradient-to-r from-[#06B6D4] via-[#14B8A6] to-[#39FF14] text-zinc-950 font-black text-xs flex items-center justify-center gap-2 shadow-[0_0_18px_rgba(6,182,212,0.3)] active:scale-[0.98] transition-all"
+                    >
+                      <Wind size={15} />
+                      <span>Launch 4-4-4-4 Box Breathing Visualizer (3 min)</span>
+                    </button>
+                  ) : (
+                    <PlankHoldTimer
+                      title={`${drill.name} • Timer`}
+                      presets={drill.holdPresets || [45, 60]}
+                      defaultSeconds={drill.defaultReps || 45}
+                      onHoldCompleted={(sec) => handleTimedHoldFinished(drill, sec)}
+                    />
+                  )}
+
+                  {/* Quick Set Completion Chips */}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {sets.map((s, sIdx) => (
+                      <button
+                        key={s.setNumber}
+                        type="button"
+                        onClick={() => toggleSetComplete(drill, sIdx)}
+                        className={`min-h-[36px] px-3 rounded-xl border text-xs font-mono font-bold flex items-center gap-1.5 transition-all ${
+                          s.completed
+                            ? dayTheme.checkActive
+                            : 'bg-[#080E18] border-white/15 text-zinc-300 hover:border-emerald-400/50'
+                        }`}
+                      >
+                        <Check size={13} strokeWidth={2.8} />
+                        <span>
+                          Set {s.setNumber} ({drill.repsLabel})
+                        </span>
+                      </button>
+                    ))}
+                    <span className="ml-auto text-[10px] font-mono text-zinc-500 tabular-nums">
+                      {doneCount}/{sets.length} done
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       ) : (
         <>
-          {/* WARM-UP CARD (10 MINS) */}
+          {/* WARM-UP TIMER (5–8 MIN) */}
           <InlineBlockTimer
-            title="Warm-up • 10 Mins"
-            subtitle="Joint rotations, arm swings, scapular activation & light cardio"
-            durationSeconds={10 * 60}
-            accent={selectedDay === 2 ? 'cyan' : 'amber'}
+            title="Warm-up • 6 Mins"
+            subtitle="Joint circles, wrist prep, scapular activation & light dynamic reps"
+            durationSeconds={6 * 60}
+            accent={dayPlan.cycleDay === 2 ? 'cyan' : 'amber'}
           />
 
-          {/* EXERCISE CARDS (6 MOVEMENTS PER DAY) */}
+          {/* 8 TARGETED EXERCISES FOR PUSH / PULL / LEGS */}
           <div className="space-y-4">
-            {dayConfig.exercises.map((exercise, exIndex) => {
+            {dayPlan.exercises.map((exercise, exIndex) => {
               const sets = setsByExercise[exercise.id] || [];
               const doneCount = sets.filter((s) => s.completed).length;
               const allDone = doneCount === sets.length && sets.length > 0;
@@ -677,8 +845,9 @@ export function StrengthWorkoutTab({
                         >
                           {exercise.sets} × {exercise.repsLabel}
                         </span>
-                        <span className="text-[10px] font-mono text-zinc-400">
-                          {exercise.equipment}
+                        {/* Dynamic Gear Weight Badge */}
+                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-200">
+                          {exercise.gearBadge}
                         </span>
                         {lastSessionHints[exercise.id] && (
                           <span className="text-[10px] font-mono font-bold text-cyan-200 bg-cyan-500/12 border border-cyan-400/35 px-2 py-0.5 rounded-full tabular-nums">
@@ -686,26 +855,32 @@ export function StrengthWorkoutTab({
                           </span>
                         )}
                       </div>
+
                       <h3 className="text-sm font-extrabold text-zinc-50 mt-1.5 leading-snug">
                         {exercise.name}
                       </h3>
+
                       {getExerciseSubtitle(exercise.id) && (
                         <p className="text-[11px] text-amber-200/90 mt-0.5 leading-snug">
                           {getExerciseSubtitle(exercise.id)}
                         </p>
                       )}
-                      {/* Beginner 1-line exercise cue tooltip */}
-                      <p className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-zinc-300/90 bg-white/[0.04] border border-white/[0.09] rounded-lg px-2 py-0.5 max-w-full">
-                        <span className="truncate">
-                          Targets: {exercise.muscles}
-                          {exercise.cues?.[0] ? ` • ${exercise.cues[0]}` : ''}
-                        </span>
+
+                      {/* Concise 1-line beginner cue */}
+                      <p className="mt-1 text-[11px] text-zinc-300/90 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1 leading-snug">
+                        {exercise.shortCue}
                       </p>
+
+                      {exercise.levelHint && (
+                        <p className="mt-1 text-[10px] font-mono font-bold text-violet-300">
+                          ★ Level {dayPlan.level}: {exercise.levelHint}
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border tabular-nums ${
                           allDone
                             ? 'bg-emerald-500/20 border-emerald-400/55 text-emerald-300'
                             : 'bg-zinc-900 border-white/10 text-zinc-300'
@@ -724,29 +899,35 @@ export function StrengthWorkoutTab({
                     </div>
                   </div>
 
-                  {/* Studio-Grade 2D SVG Exercise Form Animation (Day-Themed!) */}
+                  {/* Dedicated 2D SVG Exercise Form Animation */}
                   {isAnimExpanded && (
                     <StrengthFormAnimation
                       exerciseId={exercise.id}
                       exerciseName={exercise.name}
                       cues={exercise.cues}
                       musclesLabel={exercise.muscles}
+                      gearBadgeLabel={exercise.animGearBadge}
                       primaryColor={dayTheme.primaryHex}
                       secondaryColor={dayTheme.secondaryHex}
                     />
                   )}
 
-                  {/* Built-in Plank 45s / 60s Hold Countdown Timer */}
-                  {exercise.id === 'plank' && (
-                    <PlankHoldTimer onHoldCompleted={handlePlankHoldFinished} />
+                  {/* Built-in Hold Timer for Timed Strength Exercises (Pinch Hold & Suitcase Carry) */}
+                  {exercise.isTimed && (
+                    <PlankHoldTimer
+                      title={`${exercise.name} • Hold Timer`}
+                      presets={exercise.holdPresets || [30, 40, 45]}
+                      defaultSeconds={exercise.defaultReps || 30}
+                      onHoldCompleted={(sec) => handleTimedHoldFinished(exercise, sec)}
+                    />
                   )}
 
-                  {/* Set Logging Table with Micro-Animated Checkboxes */}
+                  {/* Set Logging Table */}
                   <div className="space-y-1.5 pt-1">
                     <div className="grid grid-cols-[40px_1fr_1fr_44px] gap-2 px-1 text-[10px] font-mono uppercase tracking-wider text-zinc-500">
                       <span>Set</span>
-                      <span>{exercise.isTimed ? 'Hold (sec)' : 'Actual Reps'}</span>
-                      <span>Weight (kg)</span>
+                      <span>{exercise.isTimed ? 'Hold (sec)' : 'Reps'}</span>
+                      <span>{exercise.unitHint || 'Weight (kg)'}</span>
                       <span className="text-right">Done</span>
                     </div>
 
@@ -821,29 +1002,35 @@ export function StrengthWorkoutTab({
             })}
           </div>
 
-          {/* COOL-DOWN CARD (15 MINS) */}
+          {/* COOL-DOWN TIMER */}
           <InlineBlockTimer
-            title="Cool-down • 15 Mins"
-            subtitle="Static stretching, shoulder decompression & deep recovery breathing"
-            durationSeconds={15 * 60}
+            title="Cool-down • 5 Mins"
+            subtitle="Gentle shoulder stretch, wrist decompression & calm nasal exhales"
+            durationSeconds={5 * 60}
             accent="cyan"
             tone="calm"
           />
         </>
       )}
 
-      {/* COMPLETE TODAY'S WORKOUT CTA (Dynamic Day Gradient) */}
+      {/* COMPLETE STRENGTH DAY CTA */}
       <div className={`strength-card rounded-2xl p-4 border space-y-2.5 ${dayTheme.borderAccent}`}>
-        <div className="flex items-center justify-between text-xs">
-          <span className="text-zinc-300 flex items-center gap-1.5">
-            <Flame size={14} style={{ color: dayTheme.primaryHex }} />
-            <span>Completion-based cycle progression</span>
+        <div className="flex items-center justify-between text-xs gap-2">
+          <span className="text-zinc-300 flex items-center gap-1.5 truncate">
+            <Flame size={14} style={{ color: dayTheme.primaryHex }} className="shrink-0" />
+            <span className="truncate">
+              {isReplayMode ? 'Safe Replay Mode (+100 XP)' : 'Sequential Day Unlock (+100 XP)'}
+            </span>
           </span>
           <span
-            className="font-mono font-bold text-[11px]"
+            className="font-mono font-bold text-[11px] shrink-0"
             style={{ color: dayTheme.secondaryHex }}
           >
-            Next: Day {dayConfig.day >= 4 ? 1 : dayConfig.day + 1}
+            {isReplayMode
+              ? `Active: D${unlockedDay}`
+              : dayPlan.programDay < TOTAL_STRENGTH_DAYS
+                ? `Unlocks D${dayPlan.programDay + 1}`
+                : 'Final Day 168'}
           </span>
         </div>
 
@@ -857,59 +1044,67 @@ export function StrengthWorkoutTab({
           <span>
             {submitting
               ? 'Saving Session...'
-              : dayConfig.isRestDay
-                ? 'Complete Rest Day & Advance to Day 1'
-                : t('strength.completeWorkout')}
+              : isReplayMode
+                ? `Log Day ${dayPlan.programDay} Replay (+100 XP)`
+                : dayPlan.programDay >= TOTAL_STRENGTH_DAYS
+                  ? 'Complete Final Day 168 & Unlock Endless Mastery'
+                  : dayPlan.isRestDay
+                    ? `Complete Recovery Day ${dayPlan.programDay} & Unlock Day ${dayPlan.programDay + 1}`
+                    : `Complete Day ${dayPlan.programDay} & Unlock Day ${dayPlan.programDay + 1}`}
           </span>
         </button>
 
         <p className="text-[11px] text-zinc-500 text-center">
-          Missed days never skip a muscle group—your cycle advances only when you tap Complete.
+          Day {Math.min(TOTAL_STRENGTH_DAYS, dayPlan.programDay + 1)} unlocks automatically when Day {dayPlan.programDay} is finished.
         </p>
       </div>
 
-      {/* Floating Smart Rest Timer with Glowing Circular SVG Progress Ring */}
+      {/* Floating Smart Rest Timer */}
       <FloatingRestTimer
         open={restOpen}
         triggerKey={restTriggerKey}
-        initialSeconds={75}
+        initialSeconds={dayPlan.restSeconds || 75}
         contextLabel={restContext}
         primaryColor={dayTheme.primaryHex}
         secondaryColor={dayTheme.secondaryHex}
         onClose={() => setRestOpen(false)}
       />
 
-      {/* Celebratory Visual Burst & Workout Summary Modal */}
-      <WorkoutCelebrationModal
-        summary={celebrationSummary}
-        onClose={() => setCelebrationSummary(null)}
+      {/* Portaled Strength Day Unlocked Modal (z-[9999]) */}
+      <StrengthUnlockModal
+        summary={unlockSummary}
+        onClose={() => setUnlockSummary(null)}
+        onGoToNextDay={() => {
+          setUnlockSummary(null);
+          onReturnToActiveDay?.();
+        }}
         onOpenBreathing={() => {
-          setCelebrationSummary(null);
-          setBreatheOpen(true);
+          setUnlockSummary(null);
+          setBreatheModal({ open: true, mode: 'relax' });
         }}
       />
 
-      {/* Post-Workout 4-7-8 Breathing Visualizer (lazy-loaded on tap) */}
-      {breatheOpen && (
+      {/* Breathing Visualizer Modal (4-4-4-4 Box or 4-7-8 Relax) */}
+      {breatheModal.open && (
         <Suspense fallback={null}>
           <BreathingVisualizerModal
             open={true}
-            initialMode="relax"
-            onClose={() => setBreatheOpen(false)}
+            initialMode={breatheModal.mode}
+            onClose={() => setBreatheModal({ open: false, mode: 'box' })}
           />
         </Suspense>
       )}
 
-      {/* OLED Distraction-Free Gym Focus Mode Overlay (lazy-loaded on tap) */}
+      {/* OLED Distraction-Free Gym Focus Mode Overlay */}
       {focusOpen && (
         <Suspense fallback={null}>
           <GymFocusOverlay
             open={true}
             mode="strength"
-            sessionTitle={dayConfig.dayTitle}
+            sessionTitle={dayPlan.dayTitle}
             items={focusItems}
             onToggleSet={(exIdx, setIdx, forceVal) => {
-              const ex = dayConfig.exercises[exIdx];
+              const ex = dayPlan.exercises[exIdx];
               if (!ex) return;
               const current = setsByExercise[ex.id]?.[setIdx];
               if (!current) return;

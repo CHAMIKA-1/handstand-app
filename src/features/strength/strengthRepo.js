@@ -6,6 +6,9 @@ import {
   getCustomizedRoutineForDate,
   getRoutineScheduleForDate,
 } from './strengthData';
+import {
+  resetStrengthProgressionForUser,
+} from './strengthProgressionRepo';
 
 /**
  * Legacy v1 global keys (read-only migration fallback per userId).
@@ -349,6 +352,10 @@ export async function completeStrengthWorkout(
   const routineLog = await toggleRoutineItem(userId, 'main-strength-workout', true, prefs);
 
   clearWorkoutDraft(userId, cycleDay);
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('handstand-progression-updated'));
+  }
 
   return {
     log: logEntry,
@@ -750,12 +757,12 @@ export async function deleteBodyWeightLog(userId, logId) {
 
 export function computeStrengthPersonalBests(workoutLogs = []) {
   const bests = {
-    pullUps: { label: 'Max Pull-ups', value: 0, unit: 'reps', date: null },
-    chinUps: { label: 'Max Chin-ups', value: 0, unit: 'reps', date: null },
-    pushUps: { label: 'Max Push-ups', value: 0, unit: 'reps', date: null },
-    plank: { label: 'Longest Plank', value: 0, unit: 'sec', date: null },
+    pullUps: { label: 'Max Pull-ups / Chin-ups', value: 0, unit: 'reps', date: null },
+    pushUps: { label: 'Max Decline Push-ups', value: 0, unit: 'reps', date: null },
     floorPress: { label: 'DB Floor Press Best', value: 0, weight: 0, unit: 'reps', date: null },
-    gobletSquat: { label: 'Goblet Squat Best', value: 0, weight: 0, unit: 'reps', date: null },
+    gobletSquat: { label: 'Heavy Goblet Squat', value: 0, weight: 0, unit: 'reps', date: null },
+    singleArmRow: { label: 'Heavy Single-Arm Row', value: 0, weight: 0, unit: 'reps', date: null },
+    pinchHold: { label: 'Double Plate Pinch', value: 0, unit: 'sec', date: null },
   };
 
   for (const session of workoutLogs || []) {
@@ -766,15 +773,11 @@ export function computeStrengthPersonalBests(workoutLogs = []) {
         if (!s.completed) continue;
         const reps = Number(s.reps) || 0;
         const weight = Number(s.weightKg) || 0;
-        if (ex.id === 'pull-ups' && reps > bests.pullUps.value) {
+        if ((ex.id === 'pullups_chinups' || ex.id === 'pull-ups' || ex.id === 'chin-ups') && reps > bests.pullUps.value) {
           bests.pullUps = { ...bests.pullUps, value: reps, date: session.workout_date };
-        } else if (ex.id === 'chin-ups' && reps > bests.chinUps.value) {
-          bests.chinUps = { ...bests.chinUps, value: reps, date: session.workout_date };
-        } else if (ex.id === 'push-ups' && reps > bests.pushUps.value) {
+        } else if ((ex.id === 'decline_pushups' || ex.id === 'push-ups') && reps > bests.pushUps.value) {
           bests.pushUps = { ...bests.pushUps, value: reps, date: session.workout_date };
-        } else if (ex.id === 'plank' && reps > bests.plank.value) {
-          bests.plank = { ...bests.plank, value: reps, date: session.workout_date };
-        } else if (ex.id === 'db-floor-press') {
+        } else if (ex.id === 'db_floor_press' || ex.id === 'db-floor-press') {
           const score = reps * Math.max(1, weight);
           const prevScore = bests.floorPress.value * Math.max(1, bests.floorPress.weight);
           if (score > prevScore) {
@@ -785,7 +788,7 @@ export function computeStrengthPersonalBests(workoutLogs = []) {
               date: session.workout_date,
             };
           }
-        } else if (ex.id === 'db-goblet-squats') {
+        } else if (ex.id === 'heavy_goblet_squat' || ex.id === 'db-goblet-squats') {
           const score = reps * Math.max(1, weight);
           const prevScore = bests.gobletSquat.value * Math.max(1, bests.gobletSquat.weight);
           if (score > prevScore) {
@@ -796,6 +799,19 @@ export function computeStrengthPersonalBests(workoutLogs = []) {
               date: session.workout_date,
             };
           }
+        } else if (ex.id === 'heavy_single_arm_row' || ex.id === 'one-arm-db-row') {
+          const score = reps * Math.max(1, weight);
+          const prevScore = bests.singleArmRow.value * Math.max(1, bests.singleArmRow.weight);
+          if (score > prevScore) {
+            bests.singleArmRow = {
+              ...bests.singleArmRow,
+              value: reps,
+              weight,
+              date: session.workout_date,
+            };
+          }
+        } else if ((ex.id === 'double_plate_pinch_hold' || ex.id === 'plank') && reps > bests.pinchHold.value) {
+          bests.pinchHold = { ...bests.pinchHold, value: reps, date: session.workout_date };
         }
       }
     }
@@ -805,12 +821,59 @@ export function computeStrengthPersonalBests(workoutLogs = []) {
 }
 
 /* ============================================================================
- * 7. FULL FRESH-START RESET FOR STRENGTH, ROUTINE & BULK PROGRESS
+ * 7. RESET STRENGTH ONLY & FULL FRESH-START RESET
  * ========================================================================== */
+
+/**
+ * Safely resets ONLY the 6-Level Strength program back to Level 1, Day 1.
+ * Keeps Handstand, Daily Routine, Custom Habits, and Bulk Weight logs 100% untouched.
+ */
+export async function resetStrengthOnlyForUser(userId) {
+  if (!userId) return;
+  const uid = String(userId);
+
+  await resetStrengthProgressionForUser(uid);
+
+  [
+    userKey('cycle_state', uid),
+    userKey('workout_logs', uid),
+    draftKey(uid, 1),
+    draftKey(uid, 2),
+    draftKey(uid, 3),
+    draftKey(uid, 4),
+  ].forEach(removeKey);
+
+  [LEGACY_KEYS.cycleState, LEGACY_KEYS.workoutLogs].forEach((legacyKey) => {
+    const obj = readJson(legacyKey, null);
+    if (obj && typeof obj === 'object' && Object.prototype.hasOwnProperty.call(obj, uid)) {
+      delete obj[uid];
+      writeJson(legacyKey, obj);
+    }
+  });
+
+  if (canUseSupabase(uid)) {
+    try {
+      await Promise.all([
+        supabase.from('strength_progression').delete().eq('user_id', uid),
+        supabase.from('strength_cycle_state').delete().eq('user_id', uid),
+        supabase.from('strength_workout_logs').delete().eq('user_id', uid),
+      ]);
+    } catch {
+      // Non-fatal if optional tables are not yet migrated
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('strength-data-reset'));
+    window.dispatchEvent(new CustomEvent('handstand-progression-updated'));
+  }
+}
 
 export async function resetAllStrengthDataForUser(userId) {
   if (!userId) return;
   const uid = String(userId);
+
+  await resetStrengthProgressionForUser(uid);
 
   // Clear all v2 per-user keys
   [
@@ -839,6 +902,7 @@ export async function resetAllStrengthDataForUser(userId) {
 
   try {
     await Promise.all([
+      supabase.from('strength_progression').delete().eq('user_id', uid),
       supabase.from('strength_cycle_state').delete().eq('user_id', uid),
       supabase.from('strength_workout_logs').delete().eq('user_id', uid),
       supabase.from('daily_routine_logs').delete().eq('user_id', uid),

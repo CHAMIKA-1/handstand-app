@@ -1,9 +1,10 @@
+import { createPortal } from 'react-dom';
 import {
-  Activity,
   BookOpen,
-  Compass,
+  CalendarCheck2,
   Dumbbell,
-  MapPin,
+  Flame,
+  LayoutGrid,
   Play,
   Share,
   ShieldAlert,
@@ -15,34 +16,34 @@ import { useLanguage } from '../../features/i18n/LanguageContext';
 
 const TAB_GUIDE = [
   {
-    nameKey: 'nav.workout',
-    descKey: 'help.tab.workout',
-    icon: Dumbbell,
+    nameKey: 'nav.handstand',
+    descKey: 'help.tab.handstand',
+    icon: Flame,
     tone: 'bg-emerald-500/12 border-emerald-400/35 text-emerald-300',
-  },
-  {
-    nameKey: 'nav.roadmap',
-    descKey: 'help.tab.roadmap',
-    icon: MapPin,
-    tone: 'bg-cyan-500/12 border-cyan-400/35 text-cyan-300',
-  },
-  {
-    nameKey: 'nav.health',
-    descKey: 'help.tab.health',
-    icon: Activity,
-    tone: 'bg-sky-500/12 border-sky-400/35 text-sky-300',
   },
   {
     nameKey: 'nav.strength',
     descKey: 'help.tab.strength',
-    icon: Compass,
+    icon: Dumbbell,
     tone: 'bg-amber-500/12 border-amber-400/35 text-amber-300',
+  },
+  {
+    nameKey: 'nav.daily',
+    descKey: 'help.tab.daily',
+    icon: CalendarCheck2,
+    tone: 'bg-cyan-500/12 border-cyan-400/35 text-cyan-300',
+  },
+  {
+    nameKey: 'nav.tools',
+    descKey: 'help.tab.tools',
+    icon: LayoutGrid,
+    tone: 'bg-violet-500/12 border-violet-400/35 text-violet-300',
   },
   {
     nameKey: 'nav.profile',
     descKey: 'help.tab.profile',
     icon: User,
-    tone: 'bg-violet-500/12 border-violet-400/35 text-violet-300',
+    tone: 'bg-sky-500/12 border-sky-400/35 text-sky-300',
   },
 ];
 
@@ -50,9 +51,9 @@ export function HelpSafetyModal({ open, onClose, onReplayTour }) {
   const { t } = useLanguage();
   if (!open) return null;
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-[85] bg-black/82 backdrop-blur-md flex items-end sm:items-center justify-center p-3"
+      className="fixed inset-0 z-[9999] bg-black/84 backdrop-blur-md flex items-end sm:items-center justify-center p-3"
       role="dialog"
       aria-modal="true"
       aria-label="Help & Safety Center"
@@ -169,6 +170,11 @@ export function HelpSafetyModal({ open, onClose, onReplayTour }) {
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(modalContent, document.body);
+  }
+  return modalContent;
 }
 
 

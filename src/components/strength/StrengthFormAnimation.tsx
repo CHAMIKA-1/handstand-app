@@ -1,11 +1,12 @@
 import { memo, useEffect, useId, useRef, useState } from 'react';
 import { Play, Pause, Gauge } from 'lucide-react';
 import {
-  STRENGTH_ANIMATIONS,
+  resolveStrengthAnimationSpec,
   type FrontPoseFrame,
   type MuscleAnchorKey,
   type Point2D,
   type ProfilePoseFrame,
+  type PropWeightTier,
   type StrengthExerciseAnimationSpec,
 } from './strengthAnimationsData';
 
@@ -14,6 +15,7 @@ export interface StrengthFormAnimationProps {
   exerciseName: string;
   cues?: string[];
   musclesLabel?: string;
+  gearBadgeLabel?: string;
   defaultPlaying?: boolean;
   compact?: boolean;
   primaryColor?: string;
@@ -52,12 +54,12 @@ function computeTempoState(
     return { frameT: breath, phaseText: spec.phases.returnPhase, isPeak: false, phaseKind: 'return' };
   }
 
-  if (spec.tempoMode === 'stretch') {
+  if (spec.tempoMode === 'stretch' || spec.tempoMode === 'alternating') {
     const count = spec.frames.length;
     if (count >= 3) {
       if (p < 0.33) {
         const local = easeInOutCubic(p / 0.33);
-        return { frameT: local, phaseText: spec.phases.active, isPeak: local > 0.75, phaseKind: 'active' };
+        return { frameT: local, phaseText: spec.phases.active, isPeak: local > 0.72, phaseKind: 'active' };
       }
       if (p < 0.66) {
         const local = easeInOutCubic((p - 0.33) / 0.33);
@@ -69,10 +71,6 @@ function computeTempoState(
   }
 
   if (spec.tempoMode === 'eccentric-first') {
-    // 0.00-0.42: Controlled descent (0 -> 1)
-    // 0.42-0.54: Bottom pause / stretch (1)
-    // 0.54-0.88: Drive / Press back up (1 -> 0)
-    // 0.88-1.00: Lockout reset (0)
     if (p < 0.42) {
       return {
         frameT: easeInOutCubic(p / 0.42),
@@ -106,10 +104,6 @@ function computeTempoState(
   }
 
   // Default: 'concentric-first'
-  // 0.00-0.36: Concentric lift/push/pull (0 -> 1)
-  // 0.36-0.52: Peak isometric squeeze (1)
-  // 0.52-0.90: Controlled eccentric lowering (1 -> 0)
-  // 0.90-1.00: Brief reset (0)
   if (p < 0.36) {
     return {
       frameT: easeInOutCubic(p / 0.36),
@@ -210,12 +204,7 @@ function buildProfileTorso(shoulder: Point2D, hip: Point2D): string {
   ].join(' ');
 }
 
-function buildFrontTorso(
-  lS: Point2D,
-  rS: Point2D,
-  lH: Point2D,
-  rH: Point2D
-): string {
+function buildFrontTorso(lS: Point2D, rS: Point2D, lH: Point2D, rH: Point2D): string {
   const lWaist: Point2D = [lerp(lS[0], lH[0], 0.65) + 2.2, lerp(lS[1], lH[1], 0.65)];
   const rWaist: Point2D = [lerp(rS[0], rH[0], 0.65) - 2.2, lerp(rS[1], rH[1], 0.65)];
   const neckMid: Point2D = [(lS[0] + rS[0]) * 0.5, (lS[1] + rS[1]) * 0.5 - 4.5];
@@ -267,19 +256,51 @@ function interpolateProfile(frames: ProfilePoseFrame[], frameT: number): Require
   const knee = lerpPt(a.knee, b.knee, localT);
   const foot = lerpPt(a.foot, b.foot, localT);
 
-  const offset = (pt: Point2D, dx: number, dy: number): Point2D => [pt[0] + dx, Math.min(FLOOR_Y, pt[1] + dy)];
-  const backElbow = lerpPt(a.backElbow ?? offset(a.elbow, 5, -2), b.backElbow ?? offset(b.elbow, 5, -2), localT);
-  const backHand = lerpPt(a.backHand ?? offset(a.hand, 5, -1), b.backHand ?? offset(b.hand, 5, -1), localT);
-  const backKnee = lerpPt(a.backKnee ?? offset(a.knee, 5, -2), b.backKnee ?? offset(b.knee, 5, -2), localT);
-  const backFoot = lerpPt(a.backFoot ?? offset(a.foot, 5, -1), b.backFoot ?? offset(b.foot, 5, -1), localT);
+  const offset = (pt: Point2D, dx: number, dy: number): Point2D => [
+    pt[0] + dx,
+    Math.min(FLOOR_Y, pt[1] + dy),
+  ];
+  const backElbow = lerpPt(
+    a.backElbow ?? offset(a.elbow, 5, -2),
+    b.backElbow ?? offset(b.elbow, 5, -2),
+    localT
+  );
+  const backHand = lerpPt(
+    a.backHand ?? offset(a.hand, 5, -1),
+    b.backHand ?? offset(b.hand, 5, -1),
+    localT
+  );
+  const backKnee = lerpPt(
+    a.backKnee ?? offset(a.knee, 5, -2),
+    b.backKnee ?? offset(b.knee, 5, -2),
+    localT
+  );
+  const backFoot = lerpPt(
+    a.backFoot ?? offset(a.foot, 5, -1),
+    b.backFoot ?? offset(b.foot, 5, -1),
+    localT
+  );
 
   return { head, shoulder, elbow, hand, hip, knee, foot, backElbow, backHand, backKnee, backFoot };
 }
 
 function interpolateFront(frames: FrontPoseFrame[], frameT: number): FrontPoseFrame {
-  const a = frames[0];
-  const b = frames[Math.min(1, frames.length - 1)];
-  const t = Math.max(0, Math.min(1, frameT));
+  const n = frames.length;
+  let a: FrontPoseFrame;
+  let b: FrontPoseFrame;
+  let t: number;
+
+  if (n >= 3) {
+    const idx = Math.floor(frameT) % n;
+    const nextIdx = (idx + 1) % n;
+    a = frames[idx];
+    b = frames[nextIdx];
+    t = frameT - Math.floor(frameT);
+  } else {
+    a = frames[0];
+    b = frames[Math.min(1, n - 1)];
+    t = Math.max(0, Math.min(1, frameT));
+  }
 
   return {
     head: lerpPt(a.head, b.head, t),
@@ -299,14 +320,14 @@ function interpolateFront(frames: FrontPoseFrame[], frameT: number): FrontPoseFr
 }
 
 /**
- * Crisp realistic 6.5 kg dumbbell SVG prop with beveled dark slate plates,
- * metallic knurled grip handle, and subtle Electric Amber collar accent.
+ * Scaled gym dumbbell SVG prop supporting Heavy (13kg), Pair (6.5kg), and Light (5kg) silhouettes.
  */
 function DumbbellProp({
   x,
   y,
   orientation = 'horizontal',
   scale = 1,
+  tier = 'pair',
   dimmed = false,
   accentColor = '#F59E0B',
 }: {
@@ -314,26 +335,82 @@ function DumbbellProp({
   y: number;
   orientation?: 'horizontal' | 'vertical';
   scale?: number;
+  tier?: PropWeightTier;
   dimmed?: boolean;
   accentColor?: string;
 }) {
   const rot = orientation === 'vertical' ? 90 : 0;
+  const tierScale = tier === 'heavy' ? 1.24 : tier === 'light' ? 0.86 : 1;
+  const finalScale = scale * tierScale;
   return (
     <g
-      transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${rot}) scale(${scale})`}
+      transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${rot}) scale(${finalScale.toFixed(2)})`}
       opacity={dimmed ? 0.72 : 1}
     >
       {/* Knurled steel bar */}
       <rect x="-11.5" y="-1.9" width="23" height="3.8" rx="1.5" fill="#cbd5e1" stroke="#0f172a" strokeWidth="0.6" />
-      {/* Left inner + outer 6.5 kg plates */}
-      <rect x="-14" y="-6" width="4" height="12" rx="1.5" fill="#1e293b" stroke="#94a3b8" strokeWidth="0.75" />
-      <rect x="-9.8" y="-7.2" width="4.6" height="14.4" rx="1.6" fill="#0f172a" stroke={accentColor} strokeWidth="1.05" />
-      {/* Right inner + outer 6.5 kg plates */}
-      <rect x="5.2" y="-7.2" width="4.6" height="14.4" rx="1.6" fill="#0f172a" stroke={accentColor} strokeWidth="1.05" />
-      <rect x="10" y="-6" width="4" height="12" rx="1.5" fill="#1e293b" stroke="#94a3b8" strokeWidth="0.75" />
-      {/* Center accent weight stripe */}
-      <line x1="-7.5" y1="-4.5" x2="-7.5" y2="4.5" stroke={accentColor} strokeWidth="1.15" strokeOpacity="0.95" />
-      <line x1="7.5" y1="-4.5" x2="7.5" y2="4.5" stroke={accentColor} strokeWidth="1.15" strokeOpacity="0.95" />
+      {/* Left plates */}
+      <rect x="-14.2" y="-6.2" width="4.2" height="12.4" rx="1.5" fill="#1e293b" stroke="#94a3b8" strokeWidth="0.75" />
+      <rect x="-9.8" y="-7.6" width="4.8" height="15.2" rx="1.6" fill="#0f172a" stroke={accentColor} strokeWidth="1.05" />
+      {/* Right plates */}
+      <rect x="5.0" y="-7.6" width="4.8" height="15.2" rx="1.6" fill="#0f172a" stroke={accentColor} strokeWidth="1.05" />
+      <rect x="10.0" y="-6.2" width="4.2" height="12.4" rx="1.5" fill="#1e293b" stroke="#94a3b8" strokeWidth="0.75" />
+      {/* Glowing collar stripe */}
+      <line x1="-7.4" y1="-4.8" x2="-7.4" y2="4.8" stroke={accentColor} strokeWidth="1.2" strokeOpacity="0.95" />
+      <line x1="7.4" y1="-4.8" x2="7.4" y2="4.8" stroke={accentColor} strokeWidth="1.2" strokeOpacity="0.95" />
+    </g>
+  );
+}
+
+/**
+ * Beveled circular gym weight plate prop (single 2kg plate or double stacked pinch plates).
+ */
+function WeightPlateProp({
+  x,
+  y,
+  doubleStack = false,
+  accentColor = '#10B981',
+}: {
+  x: number;
+  y: number;
+  doubleStack?: boolean;
+  accentColor?: string;
+}) {
+  if (doubleStack) {
+    // Vertical edge-on view of two smooth 2 kg plates clamped together in a pinch hold
+    return (
+      <g transform={`translate(${x.toFixed(1)}, ${(y + 9).toFixed(1)})`}>
+        <rect
+          x="-5.2"
+          y="-10.5"
+          width="4.4"
+          height="21"
+          rx="1.8"
+          fill="#0f172a"
+          stroke={accentColor}
+          strokeWidth="1.05"
+        />
+        <rect
+          x="0.8"
+          y="-10.5"
+          width="4.4"
+          height="21"
+          rx="1.8"
+          fill="#1e293b"
+          stroke="#94a3b8"
+          strokeWidth="0.95"
+        />
+        <line x1="0" y1="-9" x2="0" y2="9" stroke={accentColor} strokeWidth="0.9" strokeOpacity="0.9" />
+      </g>
+    );
+  }
+
+  // Round front-facing gym plate (for wrist curls & weighted back extensions)
+  return (
+    <g transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)})`}>
+      <circle cx="0" cy="0" r="8.8" fill="#0f172a" stroke={accentColor} strokeWidth="1.3" />
+      <circle cx="0" cy="0" r="6.2" fill="#1e293b" stroke="#64748b" strokeWidth="0.7" />
+      <circle cx="0" cy="0" r="2.2" fill="#060A10" stroke={accentColor} strokeWidth="0.9" />
     </g>
   );
 }
@@ -344,6 +421,7 @@ function getProfileMuscleAnchors(
 ): { key: string; x: number; y: number; r: number; tone: 'amber' | 'cyan' }[] {
   const chest = lerpPt(pose.shoulder, pose.hip, 0.24);
   const core = lerpPt(pose.shoulder, pose.hip, 0.56);
+  const lowerBack = lerpPt(pose.shoulder, pose.hip, 0.72);
   const upperArmMid = lerpPt(pose.shoulder, pose.elbow, 0.52);
   const forearmMid = lerpPt(pose.elbow, pose.hand, 0.48);
   const thighMid = lerpPt(pose.hip, pose.knee, 0.52);
@@ -355,15 +433,16 @@ function getProfileMuscleAnchors(
     shoulders: { x: pose.shoulder[0], y: pose.shoulder[1], r: 15, tone: 'amber' },
     triceps: { x: upperArmMid[0] - 2, y: upperArmMid[1], r: 13, tone: 'amber' },
     bicep: { x: upperArmMid[0] + 2, y: upperArmMid[1], r: 14, tone: 'cyan' },
-    forearm: { x: forearmMid[0], y: forearmMid[1], r: 12, tone: 'amber' },
+    forearm: { x: forearmMid[0], y: forearmMid[1], r: 13, tone: 'amber' },
     back: { x: backMid[0] - 4, y: backMid[1] - 3, r: 17, tone: 'cyan' },
+    lowerBack: { x: lowerBack[0], y: lowerBack[1] - 4, r: 16, tone: 'amber' },
     rearDelt: { x: pose.shoulder[0] - 3, y: pose.shoulder[1] - 2, r: 13, tone: 'amber' },
     quads: { x: thighMid[0] + 4, y: thighMid[1], r: 16, tone: 'amber' },
     hamstrings: { x: thighMid[0] - 4, y: thighMid[1] + 2, r: 16, tone: 'amber' },
     glutes: { x: pose.hip[0] - 4, y: pose.hip[1] + 2, r: 16, tone: 'cyan' },
     calves: { x: calfMid[0] - 3, y: calfMid[1], r: 14, tone: 'amber' },
     core: { x: core[0], y: core[1], r: 18, tone: 'cyan' },
-    wrists: { x: pose.hand[0], y: pose.hand[1], r: 13, tone: 'cyan' },
+    wrists: { x: pose.hand[0], y: pose.hand[1], r: 14, tone: 'cyan' },
   };
 
   return keys
@@ -382,20 +461,52 @@ function getFrontMuscleAnchors(
   const rLat = lerpPt(pose.rightShoulder, pose.rightHip, 0.36);
   const lBicep = lerpPt(pose.leftShoulder, pose.leftElbow, 0.52);
   const rBicep = lerpPt(pose.rightShoulder, pose.rightElbow, 0.52);
-  const upperBack: Point2D = [
+  const lForearm = lerpPt(pose.leftElbow, pose.leftHand, 0.52);
+  const rForearm = lerpPt(pose.rightElbow, pose.rightHand, 0.52);
+  const chestMid: Point2D = [
     (pose.leftShoulder[0] + pose.rightShoulder[0]) * 0.5,
     (pose.leftShoulder[1] + pose.rightShoulder[1]) * 0.5 + 8,
   ];
+  const trapsMid: Point2D = [
+    (pose.leftShoulder[0] + pose.rightShoulder[0]) * 0.5,
+    (pose.leftShoulder[1] + pose.rightShoulder[1]) * 0.5 - 3,
+  ];
+  const coreMid: Point2D = [
+    (pose.leftHip[0] + pose.rightHip[0]) * 0.5,
+    lerp(pose.leftShoulder[1], pose.leftHip[1], 0.62),
+  ];
+  const innerThighMid: Point2D = [
+    (pose.leftKnee[0] + pose.rightKnee[0]) * 0.5,
+    (pose.leftHip[1] + pose.leftKnee[1]) * 0.5 + 3,
+  ];
+  const quadMid: Point2D = [
+    pose.leftKnee[0] + 8,
+    (pose.leftHip[1] + pose.leftKnee[1]) * 0.5,
+  ];
+  const glutesMid: Point2D = [
+    (pose.leftHip[0] + pose.rightHip[0]) * 0.5,
+    (pose.leftHip[1] + pose.rightHip[1]) * 0.5,
+  ];
 
   const map: Partial<Record<MuscleAnchorKey, { x: number; y: number; r: number; tone: 'amber' | 'cyan' }>> = {
+    chest: { x: chestMid[0], y: chestMid[1], r: 18, tone: 'amber' },
+    traps: { x: trapsMid[0], y: trapsMid[1], r: 18, tone: 'amber' },
     leftShoulder: { x: pose.leftShoulder[0] - 2, y: pose.leftShoulder[1], r: 15, tone: 'amber' },
     rightShoulder: { x: pose.rightShoulder[0] + 2, y: pose.rightShoulder[1], r: 15, tone: 'amber' },
     triceps: { x: (lBicep[0] + rBicep[0]) * 0.5, y: lBicep[1], r: 14, tone: 'cyan' },
     leftLat: { x: lLat[0] - 2, y: lLat[1], r: 15, tone: 'cyan' },
     rightLat: { x: rLat[0] + 2, y: rLat[1], r: 15, tone: 'cyan' },
-    upperBack: { x: upperBack[0], y: upperBack[1], r: 18, tone: 'amber' },
+    upperBack: { x: chestMid[0], y: chestMid[1], r: 18, tone: 'amber' },
     leftBicep: { x: lBicep[0], y: lBicep[1], r: 13, tone: 'amber' },
     rightBicep: { x: rBicep[0], y: rBicep[1], r: 13, tone: 'amber' },
+    leftForearm: { x: lForearm[0], y: lForearm[1], r: 13, tone: 'cyan' },
+    rightForearm: { x: rForearm[0], y: rForearm[1], r: 13, tone: 'cyan' },
+    wrists: { x: pose.rightHand[0], y: pose.rightHand[1], r: 12, tone: 'amber' },
+    core: { x: coreMid[0], y: coreMid[1], r: 17, tone: 'cyan' },
+    obliques: { x: pose.leftHip[0] - 4, y: coreMid[1], r: 16, tone: 'amber' },
+    innerThighs: { x: innerThighMid[0], y: innerThighMid[1], r: 18, tone: 'amber' },
+    quads: { x: quadMid[0], y: quadMid[1], r: 15, tone: 'cyan' },
+    glutes: { x: glutesMid[0], y: glutesMid[1], r: 16, tone: 'cyan' },
   };
 
   return keys
@@ -411,13 +522,14 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
   exerciseName,
   cues = [],
   musclesLabel = '',
+  gearBadgeLabel = '',
   defaultPlaying = true,
   compact = false,
   primaryColor = '#F59E0B',
   secondaryColor = '#06B6D4',
 }: StrengthFormAnimationProps) {
   const uid = useId().replace(/:/g, '');
-  const spec = STRENGTH_ANIMATIONS[exerciseId] || STRENGTH_ANIMATIONS['push-ups'];
+  const spec = resolveStrengthAnimationSpec(exerciseId);
 
   const [isPlaying, setIsPlaying] = useState(defaultPlaying);
   const [speed, setSpeed] = useState<1 | 0.5>(1);
@@ -427,7 +539,6 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const lastTickRef = useRef<number | null>(null);
 
-  // Pause animation loop automatically when scrolled offscreen to save mobile battery
   useEffect(() => {
     const el = containerRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return undefined;
@@ -507,6 +618,19 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
   const gradCyan = `strCyan_${uid}`;
   const gradFloor = `strFloor_${uid}`;
   const arrowId = `strArrow_${uid}`;
+  const tier = spec.weightTier || 'pair';
+
+  const defaultGearTag =
+    gearBadgeLabel ||
+    (spec.dumbbell === 'none'
+      ? ''
+      : tier === 'heavy'
+        ? '13 kg Heavy'
+        : tier === 'light'
+          ? '5 kg Light'
+          : tier === 'plate'
+            ? '2 kg Plates'
+            : '6.5 kg × 2');
 
   return (
     <div ref={containerRef} className="space-y-2.5">
@@ -571,13 +695,7 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
             <line x1="12" y1={FLOOR_Y + 8} x2="268" y2={FLOOR_Y + 8} />
             <line x1="6" y1={FLOOR_Y + 17} x2="274" y2={FLOOR_Y + 17} />
             {[46, 92, 140, 188, 234].map((x) => (
-              <line
-                key={x}
-                x1={x}
-                y1={FLOOR_Y}
-                x2={140 + (x - 140) * 1.18}
-                y2={162}
-              />
+              <line key={x} x1={x} y1={FLOOR_Y} x2={140 + (x - 140) * 1.18} y2={162} />
             ))}
           </g>
           <ellipse cx="140" cy={FLOOR_Y} rx="102" ry="8" fill={`url(#${gradFloor})`} />
@@ -585,36 +703,38 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
 
           {/* Floor Exercise Mat Prop */}
           {spec.mat && (
-            <g>
-              <rect
-                x="44"
-                y={FLOOR_Y - 2.5}
-                width="192"
-                height="5"
-                rx="2.5"
-                fill="#1e293b"
-                stroke="#06B6D4"
-                strokeOpacity="0.45"
-                strokeWidth="0.9"
-              />
-            </g>
+            <rect
+              x="40"
+              y={FLOOR_Y - 2.5}
+              width="200"
+              height="5"
+              rx="2.5"
+              fill="#1e293b"
+              stroke={secondaryColor}
+              strokeOpacity="0.48"
+              strokeWidth="0.9"
+            />
           )}
 
-          {/* Sturdy Chair Prop */}
+          {/* Sturdy Chair / Bench Prop */}
           {spec.chair && (
             <g>
-              {/* Chair backrest */}
-              <rect
-                x={spec.chair.backSide === 'left' ? spec.chair.x : spec.chair.x + spec.chair.width - 5}
-                y={spec.chair.seatY - 38}
-                width="5.5"
-                height="40"
-                rx="2.5"
-                fill="#334155"
-                stroke="#64748b"
-                strokeWidth="0.8"
-              />
-              {/* Chair legs */}
+              {spec.chair.backSide !== 'none' && (
+                <rect
+                  x={
+                    spec.chair.backSide === 'left'
+                      ? spec.chair.x
+                      : spec.chair.x + spec.chair.width - 5
+                  }
+                  y={spec.chair.seatY - 38}
+                  width="5.5"
+                  height="40"
+                  rx="2.5"
+                  fill="#334155"
+                  stroke="#64748b"
+                  strokeWidth="0.8"
+                />
+              )}
               <line
                 x1={spec.chair.x + 4}
                 y1={spec.chair.seatY + 3}
@@ -633,7 +753,6 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
                 strokeWidth="3.5"
                 strokeLinecap="round"
               />
-              {/* Cross brace */}
               <line
                 x1={spec.chair.x + 4}
                 y1={(spec.chair.seatY + FLOOR_Y) * 0.56}
@@ -642,7 +761,6 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
                 stroke="#334155"
                 strokeWidth="2"
               />
-              {/* Seat pad */}
               <rect
                 x={spec.chair.x - 1}
                 y={spec.chair.seatY - 2}
@@ -660,10 +778,8 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
           {/* Overhead Pull-up Bar Prop */}
           {spec.pullupBar && (
             <g>
-              {/* Vertical support uprights */}
               <rect x="44" y="10" width="5" height={FLOOR_Y - 10} fill="#1e293b" stroke="#334155" strokeWidth="0.8" />
               <rect x="231" y="10" width="5" height={FLOOR_Y - 10} fill="#1e293b" stroke="#334155" strokeWidth="0.8" />
-              {/* Horizontal steel pull-up bar */}
               <rect
                 x="42"
                 y={spec.pullupBar.y - 3}
@@ -674,7 +790,6 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
                 stroke="#94a3b8"
                 strokeWidth="0.9"
               />
-              {/* Knurled grip sleeves (Amber highlight for wide/narrow placement) */}
               {spec.pullupBar.grip === 'wide' ? (
                 <>
                   <rect x="82" y={spec.pullupBar.y - 3.6} width="20" height="7.2" rx="2" fill="#0f172a" stroke="#F59E0B" strokeWidth="0.9" />
@@ -686,6 +801,38 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
                   <rect x="151" y={spec.pullupBar.y - 3.6} width="18" height="7.2" rx="2" fill="#0f172a" stroke="#06B6D4" strokeWidth="0.9" />
                 </>
               )}
+            </g>
+          )}
+
+          {/* Concentric Neon Breathing Halo (Day 4 Box Breathing Recovery) */}
+          {spec.breathingOrb && (
+            <g opacity="0.88">
+              <circle
+                cx="140"
+                cy="86"
+                r={30 + tempo.frameT * 20}
+                fill="none"
+                stroke={secondaryColor}
+                strokeWidth="1.6"
+                strokeOpacity="0.55"
+              />
+              <circle
+                cx="140"
+                cy="86"
+                r={20 + tempo.frameT * 14}
+                fill="none"
+                stroke={primaryColor}
+                strokeWidth="1.4"
+                strokeDasharray="4 4"
+                strokeOpacity="0.7"
+              />
+              <circle
+                cx="140"
+                cy="86"
+                r={12 + tempo.frameT * 9}
+                fill={secondaryColor}
+                fillOpacity="0.14"
+              />
             </g>
           )}
 
@@ -703,7 +850,7 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
             />
           )}
 
-          {/* Alignment Guides (Plank spine, RDL flat back, Leg Raise low back contact) */}
+          {/* Alignment Guides */}
           {profilePose && spec.alignmentGuide === 'bodyLine' && (
             <line
               x1={profilePose.shoulder[0]}
@@ -742,27 +889,30 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
             />
           )}
 
-          {/* Core Stability / Breathing Ring (Plank & Rest Stretching) */}
-          {profilePose && spec.coreStabilityRing && (
+          {/* Core Stability Ring (Plank / Suitcase Carry) */}
+          {spec.coreStabilityRing && (profilePose || frontPose) && (
             <g opacity="0.8">
               <circle
-                cx={lerp(profilePose.shoulder[0], profilePose.hip[0], 0.52)}
-                cy={lerp(profilePose.shoulder[1], profilePose.hip[1], 0.52)}
-                r={22 + tempo.frameT * 5}
+                cx={
+                  profilePose
+                    ? lerp(profilePose.shoulder[0], profilePose.hip[0], 0.52)
+                    : frontPose
+                      ? (frontPose.leftHip[0] + frontPose.rightHip[0]) * 0.5
+                      : 140
+                }
+                cy={
+                  profilePose
+                    ? lerp(profilePose.shoulder[1], profilePose.hip[1], 0.52)
+                    : frontPose
+                      ? lerp(frontPose.leftShoulder[1], frontPose.leftHip[1], 0.62)
+                      : 84
+                }
+                r={21 + (tempo.frameT % 1) * 5}
                 fill="none"
                 stroke="#06B6D4"
                 strokeWidth="1.4"
                 strokeDasharray="5 4"
-                strokeOpacity="0.6"
-              />
-              <circle
-                cx={lerp(profilePose.shoulder[0], profilePose.hip[0], 0.52)}
-                cy={lerp(profilePose.shoulder[1], profilePose.hip[1], 0.52)}
-                r={15 + tempo.frameT * 3}
-                fill="none"
-                stroke="#F59E0B"
-                strokeWidth="1.1"
-                strokeOpacity="0.45"
+                strokeOpacity="0.62"
               />
             </g>
           )}
@@ -770,7 +920,7 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
           {/* ==================== PROFILE ATHLETE RIG ==================== */}
           {profilePose && (
             <g>
-              {/* Far-side / Back Limbs */}
+              {/* Far-side Limbs */}
               <g fill="#334155" stroke="#1e293b" strokeWidth="0.65" opacity="0.86">
                 <path d={buildCapsuleLimb(profilePose.hip, profilePose.backKnee, 6.2, 4.1, 0.7)} />
                 <path d={buildCapsuleLimb(profilePose.backKnee, profilePose.backFoot, 4.1, 2.5, 0.8)} />
@@ -779,12 +929,28 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
                 <path d={buildCapsuleLimb(profilePose.backElbow, profilePose.backHand, 3.4, 2.3, 0.35)} />
               </g>
 
-              {/* Back-hand Dumbbell when dual */}
+              {/* Far-hand Dumbbell when bilateral */}
               {spec.dumbbell === 'both-horizontal' && (
-                <DumbbellProp x={profilePose.backHand[0]} y={profilePose.backHand[1]} orientation="horizontal" scale={0.92} dimmed accentColor={primaryColor} />
+                <DumbbellProp
+                  x={profilePose.backHand[0]}
+                  y={profilePose.backHand[1]}
+                  orientation="horizontal"
+                  scale={0.92}
+                  tier={tier}
+                  dimmed
+                  accentColor={primaryColor}
+                />
               )}
               {spec.dumbbell === 'both-vertical' && (
-                <DumbbellProp x={profilePose.backHand[0]} y={profilePose.backHand[1]} orientation="vertical" scale={0.92} dimmed accentColor={primaryColor} />
+                <DumbbellProp
+                  x={profilePose.backHand[0]}
+                  y={profilePose.backHand[1]}
+                  orientation="vertical"
+                  scale={0.92}
+                  tier={tier}
+                  dimmed
+                  accentColor={primaryColor}
+                />
               )}
 
               {/* Torso, Neck & Head */}
@@ -801,7 +967,7 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
                 />
               </g>
 
-              {/* Foreground / Near Limbs */}
+              {/* Near Limbs */}
               <g fill={`url(#${gradLimb})`} stroke="#f8fafc" strokeOpacity="0.28" strokeWidth="0.65">
                 <path d={buildCapsuleLimb(profilePose.hip, profilePose.knee, 6.8, 4.5, 0.9)} />
                 <path d={buildCapsuleLimb(profilePose.knee, profilePose.foot, 4.5, 2.7, 1.0)} />
@@ -822,9 +988,15 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
                 <circle cx={profilePose.knee[0]} cy={profilePose.knee[1]} r="2" />
               </g>
 
-              {/* Foreground Dumbbell Props */}
+              {/* Near-side Dumbbell / Weight Plate Props */}
               {(spec.dumbbell === 'both-horizontal' || spec.dumbbell === 'front-horizontal') && (
-                <DumbbellProp x={profilePose.hand[0]} y={profilePose.hand[1]} orientation="horizontal" accentColor={primaryColor} />
+                <DumbbellProp
+                  x={profilePose.hand[0]}
+                  y={profilePose.hand[1]}
+                  orientation="horizontal"
+                  tier={tier}
+                  accentColor={primaryColor}
+                />
               )}
               {(spec.dumbbell === 'both-vertical' ||
                 spec.dumbbell === 'front-vertical' ||
@@ -834,7 +1006,23 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
                   x={profilePose.hand[0]}
                   y={profilePose.hand[1]}
                   orientation="vertical"
-                  scale={spec.dumbbell === 'goblet-vertical' ? 1.05 : 1}
+                  tier={tier}
+                  accentColor={primaryColor}
+                />
+              )}
+              {spec.dumbbell === 'hip-horizontal' && (
+                <DumbbellProp
+                  x={profilePose.hip[0]}
+                  y={profilePose.hip[1] - 7}
+                  orientation="horizontal"
+                  tier="heavy"
+                  accentColor={primaryColor}
+                />
+              )}
+              {spec.dumbbell === 'plate-front' && (
+                <WeightPlateProp
+                  x={profilePose.hand[0] + 4}
+                  y={profilePose.hand[1]}
                   accentColor={primaryColor}
                 />
               )}
@@ -854,7 +1042,7 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
                 <ellipse cx={frontPose.rightFoot[0] + 2} cy={frontPose.rightFoot[1]} rx="5" ry="2.2" />
               </g>
 
-              {/* Athletic V-Taper Torso & Head */}
+              {/* Athletic Torso & Head */}
               <g stroke="#1e293b" strokeWidth="0.75">
                 <path
                   d={buildFrontTorso(
@@ -883,7 +1071,7 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
                 <path d={buildCapsuleLimb(frontPose.rightElbow, frontPose.rightHand, 3.6, 2.5, 0.4)} />
               </g>
 
-              {/* Bilateral Joint Pivot Markers */}
+              {/* Joint Pivot Markers */}
               <g fill="#0f172a" stroke="#94a3b8" strokeWidth="0.7" opacity="0.75">
                 <circle cx={frontPose.leftShoulder[0]} cy={frontPose.leftShoulder[1]} r="2" />
                 <circle cx={frontPose.rightShoulder[0]} cy={frontPose.rightShoulder[1]} r="2" />
@@ -891,17 +1079,84 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
                 <circle cx={frontPose.rightElbow[0]} cy={frontPose.rightElbow[1]} r="1.8" />
               </g>
 
-              {/* Bilateral 6.5 kg Dumbbells */}
+              {/* Front-view Dumbbells & Plates */}
               {spec.dumbbell === 'both-horizontal' && (
                 <>
-                  <DumbbellProp x={frontPose.leftHand[0]} y={frontPose.leftHand[1]} orientation="horizontal" accentColor={primaryColor} />
-                  <DumbbellProp x={frontPose.rightHand[0]} y={frontPose.rightHand[1]} orientation="horizontal" accentColor={primaryColor} />
+                  <DumbbellProp
+                    x={frontPose.leftHand[0]}
+                    y={frontPose.leftHand[1]}
+                    orientation="horizontal"
+                    tier={tier}
+                    accentColor={primaryColor}
+                  />
+                  <DumbbellProp
+                    x={frontPose.rightHand[0]}
+                    y={frontPose.rightHand[1]}
+                    orientation="horizontal"
+                    tier={tier}
+                    accentColor={primaryColor}
+                  />
                 </>
               )}
               {spec.dumbbell === 'both-vertical' && (
                 <>
-                  <DumbbellProp x={frontPose.leftHand[0]} y={frontPose.leftHand[1]} orientation="vertical" accentColor={primaryColor} />
-                  <DumbbellProp x={frontPose.rightHand[0]} y={frontPose.rightHand[1]} orientation="vertical" accentColor={primaryColor} />
+                  <DumbbellProp
+                    x={frontPose.leftHand[0]}
+                    y={frontPose.leftHand[1]}
+                    orientation="vertical"
+                    tier={tier}
+                    accentColor={primaryColor}
+                  />
+                  <DumbbellProp
+                    x={frontPose.rightHand[0]}
+                    y={frontPose.rightHand[1]}
+                    orientation="vertical"
+                    tier={tier}
+                    accentColor={primaryColor}
+                  />
+                </>
+              )}
+              {spec.dumbbell === 'right-horizontal' && (
+                <DumbbellProp
+                  x={frontPose.rightHand[0]}
+                  y={frontPose.rightHand[1]}
+                  orientation="horizontal"
+                  tier={tier}
+                  accentColor={primaryColor}
+                />
+              )}
+              {spec.dumbbell === 'right-vertical' && (
+                <DumbbellProp
+                  x={frontPose.rightHand[0]}
+                  y={frontPose.rightHand[1]}
+                  orientation="vertical"
+                  tier={tier}
+                  accentColor={primaryColor}
+                />
+              )}
+              {spec.dumbbell === 'center-vertical' && (
+                <DumbbellProp
+                  x={(frontPose.leftHand[0] + frontPose.rightHand[0]) * 0.5}
+                  y={(frontPose.leftHand[1] + frontPose.rightHand[1]) * 0.5 + 4}
+                  orientation="vertical"
+                  tier="heavy"
+                  accentColor={primaryColor}
+                />
+              )}
+              {spec.dumbbell === 'plate-pinch-both' && (
+                <>
+                  <WeightPlateProp
+                    x={frontPose.leftHand[0]}
+                    y={frontPose.leftHand[1]}
+                    doubleStack
+                    accentColor={primaryColor}
+                  />
+                  <WeightPlateProp
+                    x={frontPose.rightHand[0]}
+                    y={frontPose.rightHand[1]}
+                    doubleStack
+                    accentColor={primaryColor}
+                  />
                 </>
               )}
             </g>
@@ -961,15 +1216,19 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
           </button>
         </div>
 
-        {/* Bottom-Left Target Muscle Tag & Equipment Pill */}
-        {musclesLabel && (
+        {/* Bottom-Left Target Muscle Tag & Dynamic Gear Pill */}
+        {(musclesLabel || defaultGearTag) && (
           <div className="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between gap-2 pointer-events-none">
-            <span className="text-[10px] font-medium text-zinc-300/90 bg-slate-950/90 border border-white/10 px-2 py-0.5 rounded-md truncate">
-              {musclesLabel}
-            </span>
-            {spec.dumbbell !== 'none' && (
+            {musclesLabel ? (
+              <span className="text-[10px] font-medium text-zinc-300/90 bg-slate-950/90 border border-white/10 px-2 py-0.5 rounded-md truncate">
+                {musclesLabel}
+              </span>
+            ) : (
+              <span />
+            )}
+            {defaultGearTag && (
               <span className="text-[9px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-950/90 border border-amber-500/40 text-amber-300 shrink-0">
-                6.5 kg DB
+                {defaultGearTag}
               </span>
             )}
           </div>

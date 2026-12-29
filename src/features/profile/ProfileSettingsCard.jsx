@@ -1,17 +1,21 @@
 import {
+  Clock,
   FileJson,
   Globe,
   HelpCircle,
+  Layers,
   Mic,
   MicOff,
   Palette,
   Play,
+  Sun,
   Vibrate,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { ACCENT_THEMES } from '../../lib/themeConfig';
 import { SUPPORTED_LANGUAGES } from '../../lib/i18n';
+import { TRAINING_SPLIT_MODES } from '../strength/strengthData';
 import { useLanguage } from '../i18n/LanguageContext';
 import { triggerSetHaptic } from '../../lib/haptics';
 import { playGoChime, unlockAudio } from '../workout/audioCues';
@@ -34,6 +38,10 @@ export function ProfileSettingsCard({
   const soundEnabled = appProfile?.sound_enabled !== false;
   const hapticsEnabled = appProfile?.haptics_enabled !== false;
   const voiceEnabled = appProfile?.voice_coach_enabled !== false;
+  const splitMode =
+    appProfile?.training_split_mode === TRAINING_SPLIT_MODES.COMBINED
+      ? TRAINING_SPLIT_MODES.COMBINED
+      : TRAINING_SPLIT_MODES.SPLIT_AM_PM;
   const voiceSupported = isVoiceCoachSupported();
 
   const handleSelectTheme = async (theme) => {
@@ -275,6 +283,67 @@ export function ProfileSettingsCard({
               {voiceEnabled ? t('settings.on') : t('settings.off')}
             </button>
           </div>
+        </div>
+      </div>
+
+      {/* Training Split Preference (AM/PM Split vs Combined) */}
+      <div className="pt-3 border-t border-white/10 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-zinc-200">
+            <div className="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-400/35 text-amber-300 flex items-center justify-center">
+              <Clock size={14} strokeWidth={2} />
+            </div>
+            <span>{t('split.sectionTitle')}</span>
+          </div>
+          <span className="text-[10px] font-mono text-zinc-400">
+            {splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
+              ? t('split.amPmShort')
+              : t('split.combinedShort')}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              triggerSetHaptic();
+              await onUpdateAppProfile({ training_split_mode: TRAINING_SPLIT_MODES.SPLIT_AM_PM });
+              showToast({
+                type: 'success',
+                title: t('split.amPmShort'),
+                message: t('split.amPmDesc'),
+              });
+            }}
+            className={`min-h-[40px] px-2.5 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-bold transition-all ${
+              splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
+                ? 'bg-cyan-500/18 border-cyan-400/60 text-cyan-100 shadow-[0_0_12px_rgba(6,182,212,0.2)]'
+                : 'bg-[#070C14]/80 border-white/[0.08] text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <Sun size={13} />
+            <span className="truncate">{t('split.amPmShort')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={async () => {
+              triggerSetHaptic();
+              await onUpdateAppProfile({ training_split_mode: TRAINING_SPLIT_MODES.COMBINED });
+              showToast({
+                type: 'success',
+                title: t('split.combinedShort'),
+                message: t('split.combinedDesc'),
+              });
+            }}
+            className={`min-h-[40px] px-2.5 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-bold transition-all ${
+              splitMode === TRAINING_SPLIT_MODES.COMBINED
+                ? 'bg-amber-500/18 border-amber-400/60 text-amber-100 shadow-[0_0_12px_rgba(245,158,11,0.2)]'
+                : 'bg-[#070C14]/80 border-white/[0.08] text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <Layers size={13} />
+            <span className="truncate">{t('split.combinedShort')}</span>
+          </button>
         </div>
       </div>
 

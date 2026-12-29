@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
   Hand,
@@ -247,9 +248,9 @@ export function WristReadinessModal({
     setWarmupRunning(true);
   };
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-[85] bg-black/82 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-[9999] bg-black/84 backdrop-blur-md flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Pre-Workout Wrist Readiness Check"
@@ -435,4 +436,9 @@ export function WristReadinessModal({
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(modalContent, document.body);
+  }
+  return modalContent;
 }

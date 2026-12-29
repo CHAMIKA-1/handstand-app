@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Flame, Target, Trophy } from 'lucide-react';
+import { Flame, Target } from 'lucide-react';
 import { UserAvatar } from '../../components/profile/AthleteAvatars';
 import { AthleteRankPill } from '../../components/profile/AthleteRankCard';
-import { StreakFreezePill } from '../../components/gamification/StreakFreezePill';
+import { StreakFreezePill } from '../../components/gamification/StreakFreezeModal';
 import { toLocalDateString } from '../progression/progression';
 import { useLanguage } from '../i18n/LanguageContext';
 
@@ -41,7 +41,6 @@ export function HomeGreetingHeader({
   expressLogs = [],
   xpState = null,
   freezeState = null,
-  onOpenLeaderboard,
   onOpenFreeze,
 }) {
   const { t } = useLanguage();
@@ -79,7 +78,7 @@ export function HomeGreetingHeader({
 
   return (
     <div className="pro-card rounded-2xl p-3.5 space-y-3 border-white/12">
-      {/* Top Greeting Row */}
+      {/* Compact Greeting Row (Avatar, Greeting, Rank, Streak Pill) */}
       <div className="flex items-start justify-between gap-2.5">
         <Link to="/profile" className="flex items-center gap-2.5 min-w-0 group">
           <UserAvatar
@@ -110,28 +109,14 @@ export function HomeGreetingHeader({
           </div>
         </Link>
 
-        {/* Right Controls: Leaderboard Trophy + Active Streak Pill */}
-        <div className="shrink-0 flex items-center gap-1.5">
-          {onOpenLeaderboard && (
-            <button
-              type="button"
-              onClick={onOpenLeaderboard}
-              aria-label={t('greeting.leaderboard')}
-              title={t('greeting.leaderboard')}
-              className="w-8 h-8 rounded-xl bg-amber-500/14 border border-amber-400/40 text-amber-300 hover:bg-amber-500/24 hover:border-amber-300 flex items-center justify-center transition-all active:scale-95 shadow-[0_0_12px_rgba(245,158,11,0.18)]"
-            >
-              <Trophy size={14} strokeWidth={2.2} />
-            </button>
-          )}
-
-          <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-orange-500/12 border border-orange-500/30 text-orange-300 tabular-nums">
-            <Flame size={14} strokeWidth={2} className="text-orange-400 fill-orange-400/80" />
-            <span className="text-xs font-mono font-extrabold">{streak}d</span>
-          </div>
+        {/* Clean Streak Badge */}
+        <div className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-orange-500/12 border border-orange-500/30 text-orange-300 tabular-nums">
+          <Flame size={14} strokeWidth={2} className="text-orange-400 fill-orange-400/80" />
+          <span className="text-xs font-mono font-extrabold">{streak}d</span>
         </div>
       </div>
 
-      {/* Weekly Streak Freeze Quick Pill Row */}
+      {/* Streak Freeze Pill + Live XP */}
       {freezeState && onOpenFreeze && (
         <div className="flex items-center justify-between gap-2">
           <StreakFreezePill freezeState={freezeState} onClick={onOpenFreeze} compact />

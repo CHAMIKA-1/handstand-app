@@ -1,12 +1,13 @@
+import { createPortal } from 'react-dom';
 import { Download, Smartphone, Share, PlusSquare, X } from 'lucide-react';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 
 export function IOSInstallModal({ open, onClose }) {
   if (!open) return null;
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
+      className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Install on iPhone or iPad"
@@ -54,6 +55,11 @@ export function IOSInstallModal({ open, onClose }) {
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(modalContent, document.body);
+  }
+  return modalContent;
 }
 
 export function PWAInstallBanner() {

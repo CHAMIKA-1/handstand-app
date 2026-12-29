@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useProgression } from '../progression/useProgression';
@@ -10,7 +11,9 @@ import {
   fetchDailyRoutineHistory,
   fetchStrengthCycleState,
   fetchStrengthWorkoutLogs,
+  resetStrengthOnlyForUser,
 } from '../strength/strengthRepo';
+import { fetchStrengthProgression } from '../strength/strengthProgressionRepo';
 import { computeUserAchievements } from '../achievements/achievementsEngine';
 import { computeAthleteXpAndRank } from '../gamification/xpRankEngine';
 import {
@@ -20,21 +23,15 @@ import {
 } from '../gamification/streakFreeze';
 import { AchievementBadgesGrid } from '../../components/profile/AchievementBadgesGrid';
 import { AthleteRankCard } from '../../components/profile/AthleteRankCard';
-import { StreakFreezePill } from '../../components/gamification/StreakFreezePill';
+import { StreakFreezePill } from '../../components/gamification/StreakFreezeModal';
 import { ProfileIdentityCard } from './ProfileIdentityCard';
 import { ProfileSettingsCard } from './ProfileSettingsCard';
 import { useLanguage } from '../i18n/LanguageContext';
-
-const HelpSafetyModal = lazy(() => import('../../components/onboarding/HelpSafetyModal'));
-const LeaderboardModal = lazy(() => import('../../components/leaderboard/LeaderboardModal'));
-const FitnessWrappedModal = lazy(() => import('../../components/analytics/FitnessWrappedModal'));
-const StreakFreezeModal = lazy(() => import('../../components/gamification/StreakFreezeModal'));
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { useToast } from '../../components/common/ToastContext';
 import { BrandLogo } from '../navigation/BrandLogo';
 import { IOSInstallModal } from '../navigation/PWAInstallBanner';
 import { isAdminUser } from '../admin/adminAuth';
-import { canAccessStrength } from '../strength/strengthAuth';
 import {
   Compass,
   Download,
@@ -45,25 +42,48 @@ import {
   ChevronRight,
   Info,
   Dumbbell,
-  Sparkles,
   RotateCcw,
   Loader2,
   TriangleAlert,
   X,
   Trophy,
-  Users,
 } from 'lucide-react';
 
+const HelpSafetyModal = lazy(() => import('../../components/onboarding/HelpSafetyModal'));
+const StreakFreezeModal = lazy(() => import('../../components/gamification/StreakFreezeModal'));
+
 function ResetProgressModal({ open, mode = 'handstand', resetting, onConfirm, onClose }) {
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
+
   if (!open) return null;
   const isFullReset = mode === 'full';
+  const isStrengthReset = mode === 'strength';
 
-  return (
+  const modalTitle = isFullReset
+    ? 'Full Fresh Start (Reset All)?'
+    : isStrengthReset
+      ? 'Reset Strength to Level 1 Day 1?'
+      : 'Reset Handstand to Day 1?';
+
+  const modalSubtitle = isFullReset
+    ? 'Handstand + Strength + Routine + Bulk'
+    : isStrengthReset
+      ? '6-Level Strength Program Only'
+      : 'Handstand Program Only';
+
+  const modalContent = (
     <div
-      className="fixed inset-0 z-[75] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-[9999] bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-label={isFullReset ? 'Full Fresh Start Confirmation' : 'Reset Handstand Progress Confirmation'}
+      aria-label={modalTitle}
     >
       <div className="relative w-full max-w-sm pro-card rounded-3xl p-5 border border-rose-500/45 space-y-4 celebration-modal-in">
         <button
@@ -81,12 +101,8 @@ function ResetProgressModal({ open, mode = 'handstand', resetting, onConfirm, on
             <TriangleAlert size={22} strokeWidth={2} />
           </div>
           <div>
-            <h3 className="text-base font-black text-zinc-50 leading-tight">
-              {isFullReset ? 'Full Fresh Start (Reset All)?' : 'Reset Handstand to Day 1?'}
-            </h3>
-            <p className="text-[11px] font-mono text-rose-300 mt-0.5">
-              {isFullReset ? 'Handstand + Strength + Routine + Bulk' : 'Handstand Program Only'}
-            </p>
+            <h3 className="text-base font-black text-zinc-50 leading-tight">{modalTitle}</h3>
+            <p className="text-[11px] font-mono text-rose-300 mt-0.5">{modalSubtitle}</p>
           </div>
         </div>
 
@@ -95,12 +111,15 @@ function ResetProgressModal({ open, mode = 'handstand', resetting, onConfirm, on
             <p className="font-bold text-rose-200">What WILL reset:</p>
             {isFullReset ? (
               <p className="text-zinc-300">
-                Wipes BOTH your <strong>6-Month Handstand</strong> progress (Day 1, 0 logs, 0 holds, 0 streak, phase tests) AND your <strong>Strength Cycle</strong> (Day 1 Push, 0 sessions), <strong>Daily Routine</strong> habits, and <strong>Bulk Progress / Weight logs</strong> in Supabase &amp; this device.
+                Wipes BOTH your <strong>6-Month Handstand</strong> progress (Day 1, 0 logs, 0 holds, 0 streak, phase tests) AND your <strong>6-Level Strength</strong> progression (Level 1 Day 1, 0 sessions), <strong>Daily Routine</strong> habits, and <strong>Bulk Weight logs</strong>.
+              </p>
+            ) : isStrengthReset ? (
+              <p className="text-zinc-300">
+                Your <strong>6-Level Strength Program</strong> returns to <strong>Level 1, Day 1 — Push</strong> (unlocked day = 1, Strength sessions &amp; progression cleared).
               </p>
             ) : (
               <p className="text-zinc-300">
-                Your 6-Month Handstand program returns to <strong>Phase 1, Week 1, Day 1</strong>{' '}
-                (<code className="text-rose-200">unlockedDay = 1</code>, completed days cleared, Handstand streak set to 0).
+                Your <strong>6-Month Handstand</strong> program returns to <strong>Phase 1, Week 1, Day 1</strong> (completed days cleared, Handstand streak set to 0).
               </p>
             )}
           </div>
@@ -109,12 +128,15 @@ function ResetProgressModal({ open, mode = 'handstand', resetting, onConfirm, on
             <p className="font-bold text-emerald-300">What stays 100% SAFE &amp; UNTOUCHED:</p>
             {isFullReset ? (
               <p className="text-zinc-300">
-                You will stay <strong>signed in</strong> with your profile photo, display name, fitness goal, theme settings, and account intact—ready for a clean Day 1 launch.
+                You stay <strong>signed in</strong> with your profile photo, display name, My Gear weights, theme settings, Private Vault photos, and account intact.
+              </p>
+            ) : isStrengthReset ? (
+              <p className="text-zinc-300">
+                Your <strong>6-Month Handstand</strong> progress, <strong>My Gear</strong> weights, <strong>Daily Routine</strong>, <strong>Bulk Weight logs</strong>, and Private Vault remain untouched.
               </p>
             ) : (
               <p className="text-zinc-300">
-                Your <strong>Strength 4-Day Cycle</strong>, <strong>Daily Routine &amp; Custom Habits</strong>,{' '}
-                <strong>Bulk Progress &amp; Body Weight logs</strong>, photo/theme, and Admin settings will NOT be affected.
+                Your <strong>6-Level Strength</strong> progress, <strong>My Gear</strong>, <strong>Daily Routine</strong>, <strong>Bulk Weight logs</strong>, and profile settings will NOT be affected.
               </p>
             )}
           </div>
@@ -144,7 +166,13 @@ function ResetProgressModal({ open, mode = 'handstand', resetting, onConfirm, on
             ) : (
               <>
                 <RotateCcw size={14} />
-                <span>{isFullReset ? 'Reset Everything' : 'Yes, Reset Day 1'}</span>
+                <span>
+                  {isFullReset
+                    ? 'Reset Everything'
+                    : isStrengthReset
+                      ? 'Reset Strength'
+                      : 'Reset Handstand'}
+                </span>
               </>
             )}
           </button>
@@ -152,6 +180,11 @@ function ResetProgressModal({ open, mode = 'handstand', resetting, onConfirm, on
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(modalContent, document.body);
+  }
+  return modalContent;
 }
 
 export function ProfileScreen() {
@@ -187,37 +220,46 @@ export function ProfileScreen() {
   const [resetModalMode, setResetModalMode] = useState(null);
   const [resetting, setResetting] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
-  const [wrappedOpen, setWrappedOpen] = useState(false);
   const [freezeOpen, setFreezeOpen] = useState(false);
   const [activatingFreeze, setActivatingFreeze] = useState(false);
 
-  // Telemetry for dynamic 8 Achievement Badges + XP Rank + Leaderboard
   const [badgeData, setBadgeData] = useState({
     holds: [],
     strengthLogs: [],
     routineHistory: [],
     expressLogs: [],
+    strengthUnlockedDay: 1,
+    strengthLevel: 1,
   });
 
   useEffect(() => {
     let active = true;
     const loadBadgeStats = () => {
       if (!user?.id) {
-        setBadgeData({ holds: [], strengthLogs: [], routineHistory: [], expressLogs: [] });
+        setBadgeData({
+          holds: [],
+          strengthLogs: [],
+          routineHistory: [],
+          expressLogs: [],
+          strengthUnlockedDay: 1,
+          strengthLevel: 1,
+        });
         return;
       }
       Promise.all([
         getFreestandingHolds(user.id).catch(() => []),
-        fetchStrengthWorkoutLogs(user.id, 100).catch(() => []),
+        fetchStrengthWorkoutLogs(user.id, 120).catch(() => []),
         fetchDailyRoutineHistory(user.id, 60).catch(() => ({ history: [] })),
-      ]).then(([holds, strengthLogs, routineRes]) => {
+        fetchStrengthProgression(user.id).catch(() => null),
+      ]).then(([holds, strengthLogs, routineRes, strProg]) => {
         if (!active) return;
         setBadgeData({
           holds: Array.isArray(holds) ? holds : [],
           strengthLogs: Array.isArray(strengthLogs) ? strengthLogs : [],
           routineHistory: Array.isArray(routineRes?.history) ? routineRes.history : [],
           expressLogs: getExpressWorkoutLogs(user.id),
+          strengthUnlockedDay: Number(strProg?.unlocked_day) || 1,
+          strengthLevel: Number(strProg?.current_level) || 1,
         });
       });
     };
@@ -226,12 +268,14 @@ export function ProfileScreen() {
     if (typeof window !== 'undefined') {
       window.addEventListener('handstand-progression-updated', loadBadgeStats);
       window.addEventListener('strength-data-reset', loadBadgeStats);
+      window.addEventListener('strength-progression-updated', loadBadgeStats);
     }
     return () => {
       active = false;
       if (typeof window !== 'undefined') {
         window.removeEventListener('handstand-progression-updated', loadBadgeStats);
         window.removeEventListener('strength-data-reset', loadBadgeStats);
+        window.removeEventListener('strength-progression-updated', loadBadgeStats);
       }
     };
   }, [user?.id]);
@@ -314,19 +358,39 @@ export function ProfileScreen() {
   const currentDay = unlockedDay || 1;
   const currentWeek = getDayInfo(currentDay)?.week || 1;
   const isAdmin = isAdminUser(user, profile, session);
-  const canOpenStrength = canAccessStrength(user, session);
 
   const handleConfirmReset = async () => {
     setResetting(true);
     try {
       if (resetModalMode === 'full') {
         await resetEverythingToDayOne();
-        setBadgeData({ holds: [], strengthLogs: [], routineHistory: [], expressLogs: [] });
+        setBadgeData({
+          holds: [],
+          strengthLogs: [],
+          routineHistory: [],
+          expressLogs: [],
+          strengthUnlockedDay: 1,
+          strengthLevel: 1,
+        });
         setResetModalMode(null);
         showToast({
           type: 'success',
           title: 'Full Fresh Start Complete',
-          message: 'Handstand, Strength Cycle, Daily Routine & Bulk Progress reset to Day 1.',
+          message: 'Handstand, Strength Levels, Daily Routine & Bulk Progress reset to Day 1.',
+        });
+      } else if (resetModalMode === 'strength') {
+        await resetStrengthOnlyForUser(user?.id);
+        setBadgeData((prev) => ({
+          ...prev,
+          strengthLogs: [],
+          strengthUnlockedDay: 1,
+          strengthLevel: 1,
+        }));
+        setResetModalMode(null);
+        showToast({
+          type: 'success',
+          title: 'Strength Reset to Level 1 Day 1',
+          message: 'Handstand, Daily Routine & Bulk Progress stayed untouched.',
         });
       } else {
         await resetHandstandToDayOne();
@@ -351,23 +415,33 @@ export function ProfileScreen() {
   const handleExportJson = async () => {
     if (!user?.id) return;
     try {
-      const [checkins, holds, cycleState, strengthLogs, routineRes, weightLogs] =
-        await Promise.all([
-          getWorkoutCheckins(user.id, 200).catch(() => []),
-          getFreestandingHolds(user.id).catch(() => []),
-          fetchStrengthCycleState(user.id).catch(() => null),
-          fetchStrengthWorkoutLogs(user.id, 200).catch(() => []),
-          fetchDailyRoutineHistory(user.id, 120).catch(() => ({ history: [] })),
-          fetchBodyWeightLogs(user.id).catch(() => []),
-        ]);
+      const [
+        checkins,
+        holds,
+        cycleState,
+        strengthProg,
+        strengthLogs,
+        routineRes,
+        weightLogs,
+      ] = await Promise.all([
+        getWorkoutCheckins(user.id, 200).catch(() => []),
+        getFreestandingHolds(user.id).catch(() => []),
+        fetchStrengthCycleState(user.id).catch(() => null),
+        fetchStrengthProgression(user.id).catch(() => null),
+        fetchStrengthWorkoutLogs(user.id, 200).catch(() => []),
+        fetchDailyRoutineHistory(user.id, 120).catch(() => ({ history: [] })),
+        fetchBodyWeightLogs(user.id).catch(() => []),
+      ]);
 
       const exportBundle = {
         exportedAt: new Date().toISOString(),
-        app: '6 Month Handstand & Strength PWA',
+        app: '6 Month Handstand & Strength PWA (V5)',
         athlete: {
           displayName: appProfile?.display_name,
           fitnessGoal: appProfile?.fitness_goal,
           email: userEmail,
+          strengthGear: appProfile?.strength_gear,
+          trainingSplitMode: appProfile?.training_split_mode,
         },
         handstand: {
           progression,
@@ -378,6 +452,7 @@ export function ProfileScreen() {
           freestandingHolds: holds,
         },
         strengthAndRoutine: {
+          strengthProgression: strengthProg,
           cycleState,
           workoutLogs: strengthLogs,
           dailyRoutineHistory: routineRes?.history || [],
@@ -416,8 +491,8 @@ export function ProfileScreen() {
   };
 
   return (
-    <div className="space-y-4">
-      {/* Profile Identity Card (Photo Upload, 8 Avatars, Name/Goal, Cloud Sync Pill) */}
+    <div className="space-y-4 pb-6">
+      {/* 1. Profile Identity Card (Avatar/Crop/Name/Goal) */}
       <ProfileIdentityCard
         userEmail={userEmail}
         currentPhase={currentPhase}
@@ -430,104 +505,17 @@ export function ProfileScreen() {
         onRemoveAvatar={removeAvatar}
       />
 
-      {/* Athlete Rank & XP Progress Card */}
+      {/* 2. Athlete Rank & XP Card */}
       <AthleteRankCard xpState={xpState} />
 
-      {/* Opt-In Community Leaderboard Launcher */}
-      <button
-        type="button"
-        onClick={() => setLeaderboardOpen(true)}
-        className="w-full text-left relative overflow-hidden rounded-2xl p-4 bg-gradient-to-r from-amber-500/18 via-[#0E1624] to-violet-500/18 border border-amber-400/45 shadow-[0_0_24px_rgba(245,158,11,0.14)] flex items-center justify-between gap-3 hover:border-amber-300 transition-all group"
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-yellow-300 via-amber-400 to-orange-500 text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(250,204,21,0.4)]">
-            <Trophy size={20} strokeWidth={2.2} />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">
-              <Users size={10} />
-              <span>{appProfile?.leaderboard_opted_in ? 'Opted In • Live' : 'Privacy Opt-In'}</span>
-            </div>
-            <h3 className="text-sm font-extrabold text-zinc-50 truncate">
-              {t('leaderboard.title')}
-            </h3>
-            <p className="text-[11px] text-zinc-300/85 truncate">
-              {t('leaderboard.subtitle')}
-            </p>
-          </div>
-        </div>
-        <ChevronRight
-          size={18}
-          className="text-amber-300 shrink-0 group-hover:translate-x-1 transition-transform"
-        />
-      </button>
-
-      {/* Monthly Fitness Wrapped Launcher */}
-      <button
-        type="button"
-        onClick={() => setWrappedOpen(true)}
-        className="w-full text-left relative overflow-hidden rounded-2xl p-4 bg-gradient-to-r from-fuchsia-500/18 via-[#101222] to-cyan-500/18 border border-fuchsia-400/45 shadow-[0_0_24px_rgba(217,70,239,0.16)] flex items-center justify-between gap-3 hover:border-fuchsia-300 transition-all group"
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-fuchsia-400 via-violet-500 to-cyan-400 text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(217,70,239,0.4)]">
-            <Sparkles size={20} strokeWidth={2.3} />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-fuchsia-300">
-              <span>Monthly Story Recap</span>
-            </div>
-            <h3 className="text-sm font-extrabold text-zinc-50 truncate">
-              {t('v4.wrappedTitle')}
-            </h3>
-            <p className="text-[11px] text-zinc-300/85 truncate">
-              {t('v4.wrappedSub')}
-            </p>
-          </div>
-        </div>
-        <ChevronRight
-          size={18}
-          className="text-fuchsia-300 shrink-0 group-hover:translate-x-1 transition-transform"
-        />
-      </button>
-
-      {/* Quick Shortcut to Strength & Daily Routine */}
-      {canOpenStrength && (
-        <Link
-          to="/strength"
-          className="relative overflow-hidden rounded-2xl p-4 bg-gradient-to-r from-[#F97316]/20 via-[#0E1624] to-[#06B6D4]/20 border border-[#F59E0B]/50 shadow-[0_0_24px_rgba(245,158,11,0.18)] flex items-center justify-between gap-3 hover:border-[#F59E0B] transition-all group"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#F97316] to-[#F59E0B] text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(245,158,11,0.45)]">
-              <Dumbbell size={20} strokeWidth={2.2} />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-[#F59E0B]">
-                <Sparkles size={10} />
-                <span>4-Day Cycle &amp; Habits</span>
-              </div>
-              <h3 className="text-sm font-extrabold text-zinc-50 truncate">
-                Open Strength &amp; Routine
-              </h3>
-              <p className="text-[11px] text-zinc-300/85 truncate">
-                Strength Workouts • Daily Timeline • Bulk Progress
-              </p>
-            </div>
-          </div>
-          <ChevronRight
-            size={18}
-            className="text-[#F59E0B] shrink-0 group-hover:translate-x-1 transition-transform"
-          />
-        </Link>
-      )}
-
-      {/* 8 Dynamic Achievement Badges */}
+      {/* 3. 8 Dynamic Achievement Badges */}
       <AchievementBadgesGrid
         badges={achievements.badges}
         unlockedCount={achievements.unlockedCount}
         totalCount={achievements.totalCount}
       />
 
-      {/* Accent Theme, Sound/Haptics, Help & JSON Export */}
+      {/* 4. Settings (Language, Theme, Sound/Haptics/Voice, AM/PM Split, Help & JSON Export) */}
       <ProfileSettingsCard
         appProfile={appProfile}
         onUpdateAppProfile={updateAppProfile}
@@ -535,7 +523,7 @@ export function ProfileScreen() {
         onExportJson={handleExportJson}
       />
 
-      {/* Progress & Reset Section */}
+      {/* 5. Progress & Reset Section (Handstand / Strength / Full Fresh Start) */}
       <div className="pro-card rounded-2xl p-4 space-y-3 border-emerald-500/25">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-neon text-xs font-mono font-bold uppercase tracking-wider">
@@ -545,21 +533,21 @@ export function ProfileScreen() {
             <span>Progress &amp; Reset</span>
           </div>
           <span className="text-[11px] font-mono text-zinc-400 tabular-nums">
-            Day {currentDay} / 182
+            HS D{currentDay}/182 • STR D{badgeData.strengthUnlockedDay}/168
           </span>
         </div>
 
         <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
           <div className="rounded-xl bg-[#070C14]/85 border border-white/10 p-2.5">
-            <p className="text-[10px] text-zinc-400">Phase / Wk</p>
+            <p className="text-[10px] text-zinc-400">Handstand</p>
             <p className="text-xs font-mono font-bold text-cyan-300 mt-0.5">
-              P{currentPhase} • W{currentWeek}
+              P{currentPhase} • D{currentDay}
             </p>
           </div>
           <div className="rounded-xl bg-[#070C14]/85 border border-white/10 p-2.5">
-            <p className="text-[10px] text-zinc-400">Completed</p>
-            <p className="text-xs font-mono font-bold text-neon mt-0.5">
-              {completedDays.length} days
+            <p className="text-[10px] text-zinc-400">Strength</p>
+            <p className="text-xs font-mono font-bold text-amber-300 mt-0.5">
+              L{badgeData.strengthLevel} • D{badgeData.strengthUnlockedDay}
             </p>
           </div>
           <div className="rounded-xl bg-[#070C14]/85 border border-white/10 p-2.5">
@@ -582,22 +570,31 @@ export function ProfileScreen() {
           />
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-2 pt-1">
-          <Link
-            to="/placement"
-            className="flex-1 min-h-[40px] px-3 rounded-xl bg-cyan-500/10 border border-cyan-500/35 text-cyan-300 hover:bg-cyan-500/20 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
-          >
-            <Compass size={14} strokeWidth={2} />
-            <span>Optional Placement Test</span>
-          </Link>
+        <Link
+          to="/placement"
+          className="w-full min-h-[40px] px-3 rounded-xl bg-cyan-500/10 border border-cyan-500/35 text-cyan-300 hover:bg-cyan-500/20 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+        >
+          <Compass size={14} strokeWidth={2} />
+          <span>Optional Handstand Placement Test</span>
+        </Link>
 
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => setResetModalMode('handstand')}
-            className="flex-1 min-h-[40px] px-3 rounded-xl bg-rose-950/35 border border-rose-500/35 text-rose-200 hover:bg-rose-950/65 hover:border-rose-400/65 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+            className="min-h-[40px] px-2.5 rounded-xl bg-rose-950/35 border border-rose-500/35 text-rose-200 hover:bg-rose-950/65 hover:border-rose-400/65 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all"
           >
-            <RotateCcw size={14} strokeWidth={2} />
-            <span>Reset Handstand Only</span>
+            <RotateCcw size={13} strokeWidth={2} />
+            <span>Reset Handstand</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setResetModalMode('strength')}
+            className="min-h-[40px] px-2.5 rounded-xl bg-amber-950/35 border border-amber-500/35 text-amber-200 hover:bg-amber-950/65 hover:border-amber-400/65 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all"
+          >
+            <Dumbbell size={13} strokeWidth={2} />
+            <span>Reset Strength</span>
           </button>
         </div>
 
@@ -696,7 +693,7 @@ export function ProfileScreen() {
           <span>About Application</span>
         </div>
         <div className="flex items-center justify-between gap-3">
-          <BrandLogo size={44} showWordmark={true} subtitle="Version 4.0 • Handstand & Strength" />
+          <BrandLogo size={44} showWordmark={true} subtitle="Version 5.0 • Handstand & 6-Level Strength" />
         </div>
       </div>
 
@@ -741,19 +738,6 @@ export function ProfileScreen() {
         onConfirm={handleConfirmReset}
         onClose={() => setResetModalMode(null)}
       />
-      {leaderboardOpen && (
-        <Suspense fallback={null}>
-          <LeaderboardModal
-            open={true}
-            onClose={() => setLeaderboardOpen(false)}
-            userId={user?.id}
-            appProfile={appProfile}
-            updateAppProfile={updateAppProfile}
-            xpState={xpState}
-            currentStreak={progression?.current_streak || 0}
-          />
-        </Suspense>
-      )}
       {freezeOpen && (
         <Suspense fallback={null}>
           <StreakFreezeModal
@@ -767,25 +751,8 @@ export function ProfileScreen() {
           />
         </Suspense>
       )}
-      {wrappedOpen && (
-        <Suspense fallback={null}>
-          <FitnessWrappedModal
-            open={true}
-            onClose={() => setWrappedOpen(false)}
-            appProfile={appProfile}
-            progression={progression}
-            completedDays={completedDays}
-            workoutLogs={workoutLogs}
-            strengthLogs={badgeData.strengthLogs}
-            routineHistory={badgeData.routineHistory}
-            holds={badgeData.holds}
-            expressLogs={badgeData.expressLogs}
-          />
-        </Suspense>
-      )}
     </div>
   );
 }
-
 
 export default ProfileScreen;

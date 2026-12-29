@@ -83,6 +83,7 @@ export function BulkProgressTab({
   totalSessions = 0,
   onAddWeight,
   onDeleteWeight,
+  showVaultShortcut = true,
 }) {
   const { t } = useLanguage();
   const [weightInput, setWeightInput] = useState('');
@@ -424,14 +425,7 @@ export function BulkProgressTab({
         </div>
 
         <div className="grid grid-cols-2 gap-2">
-          {[
-            personalBests.pullUps,
-            personalBests.chinUps,
-            personalBests.pushUps,
-            personalBests.plank,
-            personalBests.floorPress,
-            personalBests.gobletSquat,
-          ].map((pb) => (
+          {Object.values(personalBests).map((pb) => (
             <div
               key={pb.label}
               className="rounded-xl bg-[#070C14]/90 border border-white/[0.08] p-2.5"
@@ -452,31 +446,33 @@ export function BulkProgressTab({
         </div>
       </div>
 
-      {/* Private On-Device Progress Vault Card */}
-      <button
-        type="button"
-        onClick={() => setVaultOpen(true)}
-        className="w-full text-left strength-card rounded-2xl p-4 border border-emerald-400/40 bg-gradient-to-r from-emerald-500/14 via-[#0B1420] to-cyan-500/12 flex items-center justify-between gap-3 hover:border-emerald-300 transition-all group"
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-400 text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_14px_rgba(16,185,129,0.35)]">
-            <Lock size={18} strokeWidth={2.3} />
+      {/* Private On-Device Progress Vault Card (hidden when Vault lives in Tools tab) */}
+      {showVaultShortcut && (
+        <button
+          type="button"
+          onClick={() => setVaultOpen(true)}
+          className="w-full text-left strength-card rounded-2xl p-4 border border-emerald-400/40 bg-gradient-to-r from-emerald-500/14 via-[#0B1420] to-cyan-500/12 flex items-center justify-between gap-3 hover:border-emerald-300 transition-all group"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-400 text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_14px_rgba(16,185,129,0.35)]">
+              <Lock size={18} strokeWidth={2.3} />
+            </div>
+            <div className="min-w-0">
+              <span className="inline-flex items-center gap-1 text-[9px] font-mono font-bold uppercase tracking-wider text-emerald-300">
+                {t('v4.vaultBadge')}
+              </span>
+              <h3 className="text-sm font-extrabold text-zinc-50 truncate">
+                {t('v4.vaultTitle')}
+              </h3>
+              <p className="text-[11px] text-zinc-400 truncate">{t('v4.vaultSub')}</p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <span className="inline-flex items-center gap-1 text-[9px] font-mono font-bold uppercase tracking-wider text-emerald-300">
-              {t('v4.vaultBadge')}
-            </span>
-            <h3 className="text-sm font-extrabold text-zinc-50 truncate">
-              {t('v4.vaultTitle')}
-            </h3>
-            <p className="text-[11px] text-zinc-400 truncate">{t('v4.vaultSub')}</p>
-          </div>
-        </div>
-        <ChevronRight
-          size={17}
-          className="text-emerald-300 shrink-0 group-hover:translate-x-0.5 transition-transform"
-        />
-      </button>
+          <ChevronRight
+            size={17}
+            className="text-emerald-300 shrink-0 group-hover:translate-x-0.5 transition-transform"
+          />
+        </button>
+      )}
 
       {/* Recent Body Weight History List with Delete */}
       <div className="strength-card rounded-2xl p-4 border border-white/10 space-y-2.5">

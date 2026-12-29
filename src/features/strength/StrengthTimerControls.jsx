@@ -262,16 +262,23 @@ export function InlineBlockTimer({
 /**
  * Dedicated 45s / 60s Plank Hold Countdown Timer with audio beep + wake lock.
  */
-export function PlankHoldTimer({ onHoldCompleted }) {
-  const [preset, setPreset] = useState(45);
+export function PlankHoldTimer({
+  onHoldCompleted,
+  title = 'Hold Timer • Wake Lock',
+  presets = [45, 60],
+  defaultSeconds = 45,
+}) {
+  const safePresets = Array.isArray(presets) && presets.length > 0 ? presets : [45, 60];
+  const initialSec = safePresets.includes(defaultSeconds) ? defaultSeconds : safePresets[0];
+  const [preset, setPreset] = useState(initialSec);
   const [phase, setPhase] = useState('idle'); // 'idle' | 'prep' | 'running' | 'paused' | 'done'
   const [prepLeft, setPrepLeft] = useState(0);
   const [goBanner, setGoBanner] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(45);
+  const [timeLeft, setTimeLeft] = useState(initialSec);
   const [voiceOn, setVoiceOn] = useState(() => getVoiceCoachEnabled());
 
   const endAtRef = useRef(0);
-  const remainingMsRef = useRef(45000);
+  const remainingMsRef = useRef(initialSec * 1000);
   const lastPrepRef = useRef(-1);
   const lastBeepRef = useRef(-1);
   const halfwayRef = useRef(false);
@@ -437,10 +444,10 @@ export function PlankHoldTimer({ onHoldCompleted }) {
         <div>
           <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1">
             <Sparkles size={11} />
-            <span>Plank Hold Timer • Wake Lock</span>
+            <span>{title}</span>
           </p>
           <div className="flex items-center gap-1.5 mt-1.5">
-            {[45, 60].map((sec) => (
+            {safePresets.map((sec) => (
               <button
                 key={sec}
                 type="button"

@@ -7,8 +7,10 @@ const prefetched = new Set();
 
 const ROUTE_IMPORTERS = {
   '/roadmap': () => import('../features/roadmap/RoadmapScreen'),
-  '/health': () => import('../features/health/HealthScreen'),
   '/strength': () => import('../features/strength/StrengthScreen'),
+  '/daily': () => import('../features/daily/DailyScreen'),
+  '/health': () => import('../features/daily/DailyScreen'),
+  '/tools': () => import('../features/tools/ToolsScreen'),
   '/profile': () => import('../features/profile/ProfileScreen'),
 };
 

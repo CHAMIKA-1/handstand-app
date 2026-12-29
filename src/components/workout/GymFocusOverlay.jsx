@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Check,
   ChevronLeft,
@@ -369,9 +370,9 @@ export function GymFocusOverlay({
   const dashOffset = circ - (pct / 100) * circ;
   const isCritical = timerRunning && prepLeft === 0 && timeLeft <= 3 && timeLeft > 0;
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-[80] bg-black text-zinc-50 flex flex-col justify-between px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] select-none overflow-y-auto"
+      className="fixed inset-0 z-[9999] bg-black text-zinc-50 flex flex-col justify-between px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] select-none overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="OLED Gym Focus Mode"
@@ -733,6 +734,11 @@ export function GymFocusOverlay({
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(modalContent, document.body);
+  }
+  return modalContent;
 }
 
 

@@ -25,7 +25,8 @@ DECLARE
     'post_workout_checkins',
     'freestanding_holds',
     'body_metrics',
-    -- 4-Day Strength, Daily Routine & Bulk Progress Tables
+    -- 6-Level Strength, Daily Routine & Bulk Progress Tables
+    'strength_progression',
     'strength_cycle_state',
     'strength_workout_logs',
     'daily_routine_logs',

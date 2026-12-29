@@ -1,72 +1,66 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useLocation } from 'react-router-dom';
-import { CalendarCheck2, ChevronRight, Dumbbell, HeartPulse, Scale, Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
+import { Dumbbell, Layers, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import { useUserAppProfile } from '../profile/UserAppProfileContext';
 import { useLanguage } from '../i18n/LanguageContext';
 import { syncLeaderboardIfOptedIn } from '../leaderboard/leaderboardRepo';
-import { toLocalDateString } from '../progression/progression';
 import { canAccessStrength } from './strengthAuth';
 import { getDayTheme } from './dayThemes';
-import { getLocalWorkoutLogs as getLocalHandstandLogs } from '../../lib/localStore';
-import { computeMuscleRecovery } from '../recovery/muscleRecoveryEngine';
 import {
-  addBodyWeightLog,
-  computeRoutineStreak,
-  createEmptyRoutineLog,
-  defaultRoutinePreferences,
-  deleteBodyWeightLog,
-  fetchBodyWeightLogs,
+  TOTAL_STRENGTH_DAYS,
+  getCycleDayForStrengthDay,
+  getLevelForStrengthDay,
+  normalizeStrengthGear,
+} from './strengthData';
+import {
   fetchDailyRoutineHistory,
-  fetchRoutinePreferences,
-  fetchStrengthCycleState,
   fetchStrengthWorkoutLogs,
-  saveRoutinePreferences,
-  saveTodayRoutineLog,
   syncPendingStrengthData,
-  toggleRoutineItem,
-  updateStrengthCycleState,
 } from './strengthRepo';
+import {
+  applyExperiencedStrengthStart,
+  buildDefaultStrengthProgression,
+  fetchStrengthProgression,
+} from './strengthProgressionRepo';
 import { StrengthWorkoutTab } from './StrengthWorkoutTab';
-import { DailyRoutineTab } from './DailyRoutineTab';
-import { BulkProgressTab } from './BulkProgressTab';
+import { StrengthLevelsTab } from './StrengthLevelsTab';
+import { MyGearTab } from './MyGearTab';
 import { StrengthSkeleton } from '../../components/common/SkeletonCard';
+import { useToast } from '../../components/common/ToastContext';
 
 const SUB_TABS = [
-  { id: 'strength', labelKey: 'strength.tabStrength', icon: Dumbbell },
-  { id: 'routine', labelKey: 'strength.tabRoutine', icon: CalendarCheck2 },
-  { id: 'bulk', labelKey: 'strength.tabBulk', icon: Scale },
+  { id: 'today', labelKey: 'strength.subToday', icon: Dumbbell },
+  { id: 'levels', labelKey: 'strength.subLevels', icon: Layers },
+  { id: 'gear', labelKey: 'strength.subGear', icon: SlidersHorizontal },
 ];
 
 export function StrengthScreen() {
   const { user, session } = useAuth();
-  const { appProfile } = useUserAppProfile();
+  const { appProfile, updateAppProfile } = useUserAppProfile();
   const { t } = useLanguage();
+  const { showToast } = useToast();
   const location = useLocation();
   const isAllowed = canAccessStrength(user, session);
   const userId = user?.id || session?.user?.id || '';
 
-  const [activeTab, setActiveTab] = useState('strength');
-  const [viewedCycleDay, setViewedCycleDay] = useState(1);
-  const [cycleState, setCycleState] = useState(null);
-  const [workoutLogs, setWorkoutLogs] = useState([]);
-  const [todayRoutineLog, setTodayRoutineLog] = useState(() =>
-    createEmptyRoutineLog(userId)
+  const [activeTab, setActiveTab] = useState('today');
+  const [strengthProgression, setStrengthProgression] = useState(() =>
+    buildDefaultStrengthProgression(userId)
   );
-  const [routinePrefs, setRoutinePrefs] = useState(() => defaultRoutinePreferences());
-  const [routineStreak, setRoutineStreak] = useState(0);
-  const [weightLogs, setWeightLogs] = useState([]);
+  const [selectedProgramDay, setSelectedProgramDay] = useState(1);
+  const [viewedCycleDay, setViewedCycleDay] = useState(1);
+  const [workoutLogs, setWorkoutLogs] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Immediately reset in-memory state when switching accounts on the same device
+  const gearConfig = normalizeStrengthGear(appProfile?.strength_gear);
+
+  // Immediately clear in-memory state when switching accounts
   useEffect(() => {
-    setCycleState(null);
-    setWorkoutLogs([]);
-    setTodayRoutineLog(createEmptyRoutineLog(userId));
-    setRoutinePrefs(defaultRoutinePreferences());
-    setRoutineStreak(0);
-    setWeightLogs([]);
+    setStrengthProgression(buildDefaultStrengthProgression(userId));
+    setSelectedProgramDay(1);
     setViewedCycleDay(1);
+    setWorkoutLogs([]);
     setLoading(Boolean(userId && isAllowed));
   }, [userId, isAllowed]);
 
@@ -77,136 +71,87 @@ export function StrengthScreen() {
     }
     try {
       await syncPendingStrengthData(userId);
-      const [cycle, wLogs, routineRes, prefs, weights] = await Promise.all([
-        fetchStrengthCycleState(userId),
-        fetchStrengthWorkoutLogs(userId),
-        fetchDailyRoutineHistory(userId),
-        fetchRoutinePreferences(userId, user || session?.user),
-        fetchBodyWeightLogs(userId),
+      const [prog, wLogs] = await Promise.all([
+        fetchStrengthProgression(userId),
+        fetchStrengthWorkoutLogs(userId, 120),
       ]);
-
-      setCycleState(cycle);
-      setViewedCycleDay(cycle?.current_day || 1);
-      setWorkoutLogs(wLogs);
-      setTodayRoutineLog(routineRes.todayLog);
-      setRoutinePrefs(prefs);
-      setRoutineStreak(computeRoutineStreak(routineRes.history));
-      setWeightLogs(weights);
+      setStrengthProgression(prog);
+      const unlocked = Number(prog?.unlocked_day) || 1;
+      setSelectedProgramDay(unlocked);
+      setViewedCycleDay(getCycleDayForStrengthDay(unlocked));
+      setWorkoutLogs(Array.isArray(wLogs) ? wLogs : []);
     } finally {
       setLoading(false);
     }
-  }, [userId, isAllowed, user, session?.user]);
+  }, [userId, isAllowed]);
 
   useEffect(() => {
     loadAll();
   }, [loadAll]);
 
-  // Automatically sync offline changes when browser reconnects & refresh on full reset
+  // Listen for online reconnect, progression updates, and account resets
   useEffect(() => {
     if (!userId || !isAllowed || typeof window === 'undefined') return undefined;
     const handleOnline = () => {
       syncPendingStrengthData(userId).then(() => loadAll());
     };
-    const handleReset = () => {
-      loadAll();
-    };
+    const handleSync = () => loadAll();
     window.addEventListener('online', handleOnline);
-    window.addEventListener('strength-data-reset', handleReset);
+    window.addEventListener('strength-data-reset', handleSync);
+    window.addEventListener('strength-progression-updated', handleSync);
     return () => {
       window.removeEventListener('online', handleOnline);
-      window.removeEventListener('strength-data-reset', handleReset);
+      window.removeEventListener('strength-data-reset', handleSync);
+      window.removeEventListener('strength-progression-updated', handleSync);
     };
   }, [userId, isAllowed, loadAll]);
 
-  // Reset daily routine checklist cleanly when a new local calendar date begins
-  useEffect(() => {
-    if (!userId || !isAllowed || typeof window === 'undefined') return undefined;
-    const id = window.setInterval(() => {
-      const currentDate = toLocalDateString();
-      if (todayRoutineLog?.log_date && todayRoutineLog.log_date !== currentDate) {
-        loadAll();
-      }
-    }, 60000);
-    return () => window.clearInterval(id);
-  }, [userId, isAllowed, todayRoutineLog?.log_date, loadAll]);
-
-  const recoverySummary = useMemo(() => {
-    const hsLogs = userId ? getLocalHandstandLogs(userId) : [];
-    return computeMuscleRecovery({
-      handstandLogs: hsLogs,
-      strengthLogs: workoutLogs,
-    });
-  }, [userId, workoutLogs]);
-
-  // Redirect unauthenticated visitors to /login
   if (!isAllowed) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  const activeTheme = getDayTheme(viewedCycleDay || cycleState?.current_day || 1);
+  const activeTheme = getDayTheme(viewedCycleDay || 1);
+  const unlockedDay = Number(strengthProgression?.unlocked_day) || 1;
+  const activeLevel = getLevelForStrengthDay(unlockedDay);
 
   const handleWorkoutCompleted = async (result) => {
-    setCycleState(result.cycleState);
-    const updatedLogs = [result.log, ...workoutLogs];
-    setWorkoutLogs(updatedLogs);
-    if (result.routineLog) {
-      setTodayRoutineLog(result.routineLog);
+    if (result?.progression) {
+      setStrengthProgression(result.progression);
     }
-    const routineRes = await fetchDailyRoutineHistory(userId);
-    setRoutineStreak(computeRoutineStreak(routineRes.history));
+    const updatedLogs = result?.log ? [result.log, ...workoutLogs] : workoutLogs;
+    setWorkoutLogs(updatedLogs);
+
+    const routineRes = await fetchDailyRoutineHistory(userId).catch(() => ({ history: [] }));
     syncLeaderboardIfOptedIn(userId, appProfile, {
       strengthLogs: updatedLogs,
       routineHistory: routineRes.history,
     }).catch(() => {});
   };
 
-  const handleSwitchCycleDay = async (dayNumber) => {
-    if (!userId) return;
-    const updated = await updateStrengthCycleState(userId, { current_day: dayNumber });
-    setCycleState(updated);
+  const handleSelectProgramDay = (dayNum) => {
+    setSelectedProgramDay(dayNum);
+    setViewedCycleDay(getCycleDayForStrengthDay(dayNum));
+    setActiveTab('today');
   };
 
-  const handleToggleRoutine = async (itemId) => {
+  const handleStartLevelTwo = async () => {
     if (!userId) return;
-    const updated = await toggleRoutineItem(userId, itemId, undefined, routinePrefs);
-    setTodayRoutineLog(updated);
-    const routineRes = await fetchDailyRoutineHistory(userId);
-    setRoutineStreak(computeRoutineStreak(routineRes.history));
-  };
-
-  const handleSaveRoutinePrefs = async (nextPrefs) => {
-    if (!userId) return;
-    const savedPrefs = await saveRoutinePreferences(userId, nextPrefs);
-    setRoutinePrefs(savedPrefs);
-    // Recalculate today's completion percent against the newly customized routine
-    const updatedLog = await saveTodayRoutineLog(
-      userId,
-      todayRoutineLog?.completed_items || {},
-      new Date(),
-      savedPrefs
-    );
-    setTodayRoutineLog(updatedLog);
-    const routineRes = await fetchDailyRoutineHistory(userId);
-    setRoutineStreak(computeRoutineStreak(routineRes.history));
-  };
-
-  const handleAddWeight = async (payload) => {
-    if (!userId) return;
-    const { logs } = await addBodyWeightLog(userId, payload);
-    setWeightLogs(logs);
-  };
-
-  const handleDeleteWeight = async (logId) => {
-    if (!userId) return;
-    const updated = await deleteBodyWeightLog(userId, logId);
-    setWeightLogs(updated);
+    const updated = await applyExperiencedStrengthStart(userId, 29);
+    setStrengthProgression(updated);
+    setSelectedProgramDay(29);
+    setViewedCycleDay(getCycleDayForStrengthDay(29));
+    showToast({
+      type: 'success',
+      title: 'Level 2 Unlocked (Day 29)',
+      message: 'Hypertrophy Volume is now your active Strength starting point.',
+    });
   };
 
   return (
-    <div className="space-y-4">
-      {/* Top Header */}
+    <div className="space-y-4 pb-6">
+      {/* Crisp Commercial Header */}
       <div className="flex items-center justify-between gap-2 px-0.5">
-        <div>
+        <div className="min-w-0">
           <div
             className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-widest"
             style={{ color: activeTheme.primaryHex }}
@@ -214,19 +159,19 @@ export function StrengthScreen() {
             <Sparkles size={11} />
             <span>{t('strength.eyebrow')}</span>
           </div>
-          <h1 className="text-lg font-black tracking-tight text-zinc-50 leading-tight">
+          <h1 className="text-lg font-black tracking-tight text-zinc-50 leading-tight truncate">
             {t('strength.title')}
           </h1>
         </div>
 
         <span
-          className={`px-2.5 py-1 rounded-full border text-[10px] font-mono font-black ${activeTheme.badgeClass}`}
+          className={`px-2.5 py-1 rounded-full border text-[10px] font-mono font-black shrink-0 tabular-nums ${activeTheme.badgeClass}`}
         >
-          Day {cycleState?.current_day || 1}/4
+          L{activeLevel.level} • D{unlockedDay}/{TOTAL_STRENGTH_DAYS}
         </span>
       </div>
 
-      {/* Smooth Obsidian Segmented Top Switcher */}
+      {/* 3-Tab Segmented Sub-Navigation: Today | Levels | My Gear */}
       <div
         role="tablist"
         aria-label="Strength module sections"
@@ -259,73 +204,41 @@ export function StrengthScreen() {
         })}
       </div>
 
-      {/* Sub-view Body */}
+      {/* Sub-tab Body */}
       {loading ? (
         <StrengthSkeleton />
-      ) : activeTab === 'strength' ? (
-        <div className="space-y-4">
-          {/* Compact Muscle Recovery Quick-View Strip */}
-          <Link
-            to="/health"
-            className="strength-card rounded-2xl px-3.5 py-2.5 border border-cyan-500/25 flex items-center justify-between gap-2.5 hover:border-cyan-400/60 transition-all group"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 flex items-center justify-center shrink-0">
-                <HeartPulse size={15} strokeWidth={2} />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-zinc-100 flex items-center gap-1.5">
-                  <span>{t('strength.bodyRecovery')}</span>
-                  <span className="font-mono text-emerald-300 tabular-nums">
-                    {recoverySummary.overallReadinessPct}%
-                  </span>
-                </p>
-                <p className="text-[10px] font-mono text-zinc-400 truncate">
-                  {recoverySummary.fatiguedCount > 0
-                    ? `${recoverySummary.fatiguedCount} fatigued • ${recoverySummary.recoveringCount} recovering • Tap for map`
-                    : recoverySummary.recoveringCount > 0
-                      ? `${recoverySummary.recoveringCount} recovering • ${recoverySummary.freshCount} fresh • Tap for map`
-                      : 'All 9 muscle groups fresh • View recovery map'}
-                </p>
-              </div>
-            </div>
-            <ChevronRight
-              size={15}
-              className="text-cyan-400 shrink-0 group-hover:translate-x-0.5 transition-transform"
-            />
-          </Link>
-
-          <StrengthWorkoutTab
-            userId={userId}
-            cycleState={cycleState}
-            workoutLogs={workoutLogs}
-            onWorkoutCompleted={handleWorkoutCompleted}
-            onSwitchCycleDay={handleSwitchCycleDay}
-            onSelectedDayChange={setViewedCycleDay}
-          />
-        </div>
-      ) : activeTab === 'routine' ? (
-        <DailyRoutineTab
-          todayLog={todayRoutineLog}
-          streak={routineStreak}
-          routinePrefs={routinePrefs}
-          onToggleItem={handleToggleRoutine}
-          onSaveRoutinePrefs={handleSaveRoutinePrefs}
-          onJumpToStrength={() => setActiveTab('strength')}
+      ) : activeTab === 'today' ? (
+        <StrengthWorkoutTab
+          userId={userId}
+          programDay={selectedProgramDay}
+          strengthProgression={strengthProgression}
+          gearConfig={gearConfig}
+          workoutLogs={workoutLogs}
+          onWorkoutCompleted={handleWorkoutCompleted}
+          onReturnToActiveDay={() => {
+            const nextDay = Number(strengthProgression?.unlocked_day) || 1;
+            setSelectedProgramDay(nextDay);
+            setViewedCycleDay(getCycleDayForStrengthDay(nextDay));
+          }}
+          onOpenGearTab={() => setActiveTab('gear')}
+          onOpenLevelsTab={() => setActiveTab('levels')}
+          onSelectedCycleChange={setViewedCycleDay}
+        />
+      ) : activeTab === 'levels' ? (
+        <StrengthLevelsTab
+          progression={strengthProgression}
+          selectedProgramDay={selectedProgramDay}
+          onSelectDay={handleSelectProgramDay}
+          onStartLevelTwo={handleStartLevelTwo}
         />
       ) : (
-        <BulkProgressTab
-          userId={userId}
-          weightLogs={weightLogs}
-          workoutLogs={workoutLogs}
-          totalSessions={cycleState?.total_completed_sessions || workoutLogs.length}
-          onAddWeight={handleAddWeight}
-          onDeleteWeight={handleDeleteWeight}
+        <MyGearTab
+          appProfile={appProfile}
+          onUpdateAppProfile={updateAppProfile}
         />
       )}
     </div>
   );
 }
-
 
 export default StrengthScreen;

@@ -4,6 +4,11 @@ import { getSoundEnabled, setSoundEnabled } from '../workout/audioCues';
 import { getHapticsEnabled, setHapticsEnabled } from '../../lib/haptics';
 import { getVoiceCoachEnabled, setVoiceCoachEnabled } from '../../lib/voiceCoach';
 import { getStoredLanguage, setStoredLanguage } from '../../lib/i18n';
+import {
+  DEFAULT_STRENGTH_GEAR,
+  TRAINING_SPLIT_MODES,
+  normalizeStrengthGear,
+} from '../strength/strengthData';
 
 function profileKey(userId) {
   return `user_app_profile_v1_${String(userId || 'anonymous')}`;
@@ -67,6 +72,8 @@ export function buildDefaultAppProfile(user, legacyProfile = null) {
     streak_freezes_remaining: 1,
     last_freeze_week: null,
     frozen_dates: [],
+    strength_gear: { ...DEFAULT_STRENGTH_GEAR },
+    training_split_mode: TRAINING_SPLIT_MODES.SPLIT_AM_PM,
     onboarding_seen: false,
     updated_at: null,
   };
@@ -95,16 +102,37 @@ export async function fetchUserAppProfile(user, legacyProfile = null) {
     if (data) {
       const remoteTs = new Date(data.updated_at || 0).getTime();
       const localTs = new Date(mergedLocal.updated_at || 0).getTime();
-      const winning =
+      const winningBase =
         remoteTs >= localTs || !mergedLocal.updated_at
           ? { ...fallback, ...data, user_id: userId }
           : mergedLocal;
+      // Preserve locally saved V5 gear/split if remote table doesn't have those columns yet
+      const winning = {
+        ...winningBase,
+        strength_gear: normalizeStrengthGear(
+          data.strength_gear || mergedLocal.strength_gear || DEFAULT_STRENGTH_GEAR
+        ),
+        training_split_mode:
+          data.training_split_mode ||
+          mergedLocal.training_split_mode ||
+          TRAINING_SPLIT_MODES.SPLIT_AM_PM,
+      };
       writeLocal(userId, winning);
       return winning;
     }
-    return mergedLocal;
+    return {
+      ...mergedLocal,
+      strength_gear: normalizeStrengthGear(mergedLocal.strength_gear),
+      training_split_mode:
+        mergedLocal.training_split_mode || TRAINING_SPLIT_MODES.SPLIT_AM_PM,
+    };
   } catch {
-    return mergedLocal;
+    return {
+      ...mergedLocal,
+      strength_gear: normalizeStrengthGear(mergedLocal.strength_gear),
+      training_split_mode:
+        mergedLocal.training_split_mode || TRAINING_SPLIT_MODES.SPLIT_AM_PM,
+    };
   }
 }
 
@@ -114,6 +142,16 @@ export async function saveUserAppProfile(userId, patch, currentProfile = {}) {
     ...currentProfile,
     ...patch,
     user_id: userId,
+    strength_gear: normalizeStrengthGear(
+      patch.strength_gear !== undefined
+        ? patch.strength_gear
+        : currentProfile.strength_gear
+    ),
+    training_split_mode:
+      patch.training_split_mode === TRAINING_SPLIT_MODES.COMBINED ||
+      patch.training_split_mode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
+        ? patch.training_split_mode
+        : currentProfile.training_split_mode || TRAINING_SPLIT_MODES.SPLIT_AM_PM,
     updated_at: new Date().toISOString(),
   };
 
@@ -180,7 +218,17 @@ export async function saveUserAppProfile(userId, patch, currentProfile = {}) {
         .catch(() => {});
     }
 
-    const finalObj = data ? { ...next, ...data } : next;
+    const finalObj = data
+      ? {
+          ...next,
+          ...data,
+          strength_gear: normalizeStrengthGear(
+            data.strength_gear || next.strength_gear
+          ),
+          training_split_mode:
+            data.training_split_mode || next.training_split_mode,
+        }
+      : next;
     writeLocal(userId, finalObj);
     return finalObj;
   } catch {
