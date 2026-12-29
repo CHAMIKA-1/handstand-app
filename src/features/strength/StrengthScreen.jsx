@@ -187,7 +187,7 @@ export function StrengthScreen() {
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveTab(tab.id)}
-              className={`min-h-[42px] rounded-xl px-2 py-1.5 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all duration-200 ${
+              className={`btn-spring min-h-[42px] rounded-xl px-2 py-1.5 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all duration-200 ${
                 isActive
                   ? 'bg-gradient-to-r from-[#F97316]/25 via-[#F59E0B]/20 to-[#06B6D4]/25 border border-[#F59E0B]/65 text-zinc-50 shadow-[0_0_18px_rgba(245,158,11,0.24)]'
                   : 'border border-transparent text-zinc-400 hover:text-zinc-100'
@@ -208,34 +208,40 @@ export function StrengthScreen() {
       {loading ? (
         <StrengthSkeleton />
       ) : activeTab === 'today' ? (
-        <StrengthWorkoutTab
-          userId={userId}
-          programDay={selectedProgramDay}
-          strengthProgression={strengthProgression}
-          gearConfig={gearConfig}
-          workoutLogs={workoutLogs}
-          onWorkoutCompleted={handleWorkoutCompleted}
-          onReturnToActiveDay={() => {
-            const nextDay = Number(strengthProgression?.unlocked_day) || 1;
-            setSelectedProgramDay(nextDay);
-            setViewedCycleDay(getCycleDayForStrengthDay(nextDay));
-          }}
-          onOpenGearTab={() => setActiveTab('gear')}
-          onOpenLevelsTab={() => setActiveTab('levels')}
-          onSelectedCycleChange={setViewedCycleDay}
-        />
+        <div key="today" className="animate-tab-enter">
+          <StrengthWorkoutTab
+            userId={userId}
+            programDay={selectedProgramDay}
+            strengthProgression={strengthProgression}
+            gearConfig={gearConfig}
+            workoutLogs={workoutLogs}
+            onWorkoutCompleted={handleWorkoutCompleted}
+            onReturnToActiveDay={() => {
+              const nextDay = Number(strengthProgression?.unlocked_day) || 1;
+              setSelectedProgramDay(nextDay);
+              setViewedCycleDay(getCycleDayForStrengthDay(nextDay));
+            }}
+            onOpenGearTab={() => setActiveTab('gear')}
+            onOpenLevelsTab={() => setActiveTab('levels')}
+            onSelectedCycleChange={setViewedCycleDay}
+          />
+        </div>
       ) : activeTab === 'levels' ? (
-        <StrengthLevelsTab
-          progression={strengthProgression}
-          selectedProgramDay={selectedProgramDay}
-          onSelectDay={handleSelectProgramDay}
-          onStartLevelTwo={handleStartLevelTwo}
-        />
+        <div key="levels" className="animate-tab-enter">
+          <StrengthLevelsTab
+            progression={strengthProgression}
+            selectedProgramDay={selectedProgramDay}
+            onSelectDay={handleSelectProgramDay}
+            onStartLevelTwo={handleStartLevelTwo}
+          />
+        </div>
       ) : (
-        <MyGearTab
-          appProfile={appProfile}
-          onUpdateAppProfile={updateAppProfile}
-        />
+        <div key="gear" className="animate-tab-enter">
+          <MyGearTab
+            appProfile={appProfile}
+            onUpdateAppProfile={updateAppProfile}
+          />
+        </div>
       )}
     </div>
   );

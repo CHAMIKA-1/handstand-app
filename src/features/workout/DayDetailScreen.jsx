@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Award,
@@ -29,7 +29,8 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { syncLeaderboardIfOptedIn } from '../leaderboard/leaderboardRepo';
 import { getFreestandingHolds } from '../health/trackingRepo';
 import { ProAthleteAnimation } from './ProAthleteAnimation';
-import { HandstandHoldTimer, HandstandRestTimer } from './HandstandHoldTimer';
+import { HandstandHoldTimer } from './HandstandHoldTimer';
+import { FloatingRestBar } from '../../components/workout/FloatingRestBar';
 import { HandstandUnlockModal } from './HandstandUnlockModal';
 import {
   WristReadinessBadge,
@@ -40,6 +41,10 @@ import { playStartCue, playCompletionTone, unlockAudio, getSoundEnabled } from '
 import { triggerSetHaptic, triggerCelebrateHaptic } from '../../lib/haptics';
 
 const GymFocusOverlay = lazy(() => import('../../components/workout/GymFocusOverlay'));
+const GuidedWorkoutPlayerModal = lazy(() =>
+  import('../../components/workout/GuidedWorkoutPlayerModal')
+);
+const FormVideoModal = lazy(() => import('../../components/common/FormVideoModal'));
 const FormCheckCameraModal = lazy(() => import('../../components/camera/FormCheckCameraModal'));
 
 const SECTION_BADGES = {
@@ -75,6 +80,7 @@ function loadDraftSets(userId, dayNum, blocks) {
 
 export function DayDetailScreen() {
   const { dayNumber } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { appProfile } = useUserAppProfile();
@@ -110,10 +116,24 @@ export function DayDetailScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [unlockModal, setUnlockModal] = useState(null);
   const [bestHoldSec, setBestHoldSec] = useState(0);
+  const [guidedOpen, setGuidedOpen] = useState(false);
+  const [formModal, setFormModal] = useState(null);
   const [focusOpen, setFocusOpen] = useState(false);
   const [formCamOpen, setFormCamOpen] = useState(false);
   const [wristStatus, setWristStatus] = useState(() => getTodayWristReadiness(user?.id));
   const [wristModalOpen, setWristModalOpen] = useState(false);
+
+  // Auto-open Guided Workout Player when launched with ?guided=1 from TodayCard
+  useEffect(() => {
+    if (!dayInfo || dayInfo.type === 'rest') return;
+    if (searchParams.get('guided') === '1') {
+      const st = getDayStatus(dayNum, progression, new Date(), { phaseTestResults });
+      if (st !== 'locked') {
+        setGuidedOpen(true);
+      }
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams, dayInfo, dayNum, progression, phaseTestResults]);
 
   // Show Pre-Workout Wrist Readiness Check once per calendar day on non-rest, unlocked days
   useEffect(() => {
@@ -173,6 +193,44 @@ export function DayDetailScreen() {
     });
     return { totalSets: total, doneSets: done };
   }, [blocks, checkedSets]);
+
+  const guidedItems = useMemo(
+    () =>
+      blocks.map((block, bIdx) => {
+        const ex = exercisesData.find((e) => e.id === block.exerciseId);
+        const count = Math.max(1, Number(block.sets) || 1);
+        const isHold = Number(block.holdSeconds) > 0;
+        const targetLabel = isHold
+          ? `${count} × ${block.holdSeconds}s hold`
+          : block.reps
+            ? `${count} × ${block.reps} reps`
+            : `${count} sets`;
+        return {
+          slotKey: `${block.exerciseId}_${bIdx}`,
+          id: block.exerciseId,
+          name: ex?.name || block.exerciseId,
+          animationType: 'handstand',
+          totalSets: count,
+          sets: Array.from({ length: count }, (_, i) => ({
+            setNumber: i + 1,
+            reps: isHold ? Number(block.holdSeconds) : Number(block.reps) || 10,
+            weightKg: 0,
+            completed: Boolean(checkedSets[bIdx]?.[i]),
+          })),
+          repsLabel: targetLabel,
+          gearBadge: isHold ? `${block.holdSeconds}s Hold` : block.reps ? `${block.reps} Reps` : block.section,
+          lastHint: isHold && bestHoldSec > 0 ? `Best Hold: ${bestHoldSec.toFixed(1)}s` : '',
+          isTimed: isHold,
+          holdSeconds: Number(block.holdSeconds) || 0,
+          restSeconds: Number(block.restSeconds) || 60,
+          primaryColor: '#39FF14',
+          secondaryColor: '#06B6D4',
+          cue: ex?.cues?.[0] || block.note || '',
+          canSwap: false,
+        };
+      }),
+    [blocks, checkedSets, bestHoldSec]
+  );
 
   const focusItems = useMemo(
     () =>
@@ -407,35 +465,50 @@ export function DayDetailScreen() {
           )}
         </div>
 
-        {/* OLED Gym Focus Mode + Auto-Guided Fullscreen Player + Form Check Cam shortcuts */}
+        {/* Prominent Primary Start Guided Workout CTA + Focus Mode / Auto Timer / Cam */}
         {!isLocked && !isRest && !isTest && (
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="space-y-2">
             <button
               type="button"
-              onClick={() => setFocusOpen(true)}
-              className="min-h-[40px] px-2 rounded-xl bg-gradient-to-r from-[#22C55E]/20 to-[#06B6D4]/20 border border-neon/50 text-neon hover:brightness-110 font-extrabold text-[11px] flex items-center justify-center gap-1 transition-all"
+              onClick={() => {
+                unlockAudio();
+                triggerSetHaptic();
+                setGuidedOpen(true);
+              }}
+              className="w-full min-h-[48px] px-4 rounded-xl bg-gradient-to-r from-[#22C55E] via-[#39FF14] to-[#06B6D4] text-zinc-950 font-black text-sm flex items-center justify-center gap-2 shadow-[0_0_24px_rgba(57,255,20,0.32)] btn-spring"
             >
-              <Maximize2 size={12} strokeWidth={2.2} />
-              <span className="truncate">{t('workout.focusMode')}</span>
+              <Play size={16} fill="currentColor" />
+              <span>{t('v6.startGuidedWorkout')}</span>
             </button>
 
-            <Link
-              to={`/day/${dayInfo.day}/active`}
-              onClick={playStartCue}
-              className="min-h-[40px] px-2 rounded-xl bg-[#070C14]/90 border border-cyan-500/35 text-cyan-300 hover:bg-cyan-950/40 font-bold text-[11px] flex items-center justify-center gap-1 transition-all"
-            >
-              <Play size={12} fill="currentColor" />
-              <span className="truncate">Auto Timer</span>
-            </Link>
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setFocusOpen(true)}
+                className="min-h-[38px] px-2 rounded-xl bg-[#070C14]/90 border border-neon/40 text-neon hover:brightness-110 font-extrabold text-[11px] flex items-center justify-center gap-1 transition-all btn-spring"
+              >
+                <Maximize2 size={12} strokeWidth={2.2} />
+                <span className="truncate">{t('workout.focusMode')}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setFormCamOpen(true)}
-              className="min-h-[40px] px-2 rounded-xl bg-[#070C14]/90 border border-white/15 text-zinc-200 hover:border-cyan-400/50 hover:text-cyan-200 font-bold text-[11px] flex items-center justify-center gap-1 transition-all"
-            >
-              <Video size={12} strokeWidth={2.1} />
-              <span className="truncate">{t('v4.formCam')}</span>
-            </button>
+              <Link
+                to={`/day/${dayInfo.day}/active`}
+                onClick={playStartCue}
+                className="min-h-[38px] px-2 rounded-xl bg-[#070C14]/90 border border-cyan-500/35 text-cyan-300 hover:bg-cyan-950/40 font-bold text-[11px] flex items-center justify-center gap-1 transition-all btn-spring"
+              >
+                <Play size={12} fill="currentColor" />
+                <span className="truncate">Auto Timer</span>
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => setFormCamOpen(true)}
+                className="min-h-[38px] px-2 rounded-xl bg-[#070C14]/90 border border-white/15 text-zinc-200 hover:border-cyan-400/50 hover:text-cyan-200 font-bold text-[11px] flex items-center justify-center gap-1 transition-all btn-spring"
+              >
+                <Video size={12} strokeWidth={2.1} />
+                <span className="truncate">{t('v4.formCam')}</span>
+              </button>
+            </div>
           </div>
         )}
 
@@ -529,6 +602,19 @@ export function DayDetailScreen() {
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormModal({
+                        id: block.exerciseId,
+                        name: exerciseName,
+                      })
+                    }
+                    className="min-h-[28px] px-2 rounded-lg bg-cyan-500/12 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-500/20 text-[10px] font-bold flex items-center gap-1 btn-spring"
+                  >
+                    <Video size={11} />
+                    <span>{t('v6.watchForm')}</span>
+                  </button>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
                       blockAllDone
@@ -708,14 +794,54 @@ export function DayDetailScreen() {
         )}
       </div>
 
-      {/* Floating Rest Timer */}
-      <HandstandRestTimer
-        open={restState.open}
+      {/* Auto-Start Glassmorphic Floating Rest Pill directly above BottomTabBar (z-40) */}
+      <FloatingRestBar
+        open={restState.open && !guidedOpen}
         triggerKey={restState.triggerKey}
         initialSeconds={restState.seconds}
         contextLabel={restState.label}
+        primaryColor="#39FF14"
+        secondaryColor="#06B6D4"
         onClose={() => setRestState((prev) => ({ ...prev, open: false }))}
       />
+
+      {/* Full-Screen Guided Workout Player Modal (z-[9999]) */}
+      {guidedOpen && (
+        <Suspense fallback={null}>
+          <GuidedWorkoutPlayerModal
+            open={true}
+            mode="handstand"
+            sessionTitle={`Day ${dayInfo.day} • ${dayInfo.title}`}
+            levelBadge={`Phase ${dayInfo.phase} • Week ${dayInfo.week} • Day ${dayInfo.day}/182`}
+            items={guidedItems}
+            onUpdateSet={(blockIdx, setIdx, patch) => {
+              const block = blocks[blockIdx];
+              if (!block || patch.completed === undefined) return;
+              const count = Math.max(1, Number(block.sets) || 1);
+              const arr = Array.from({ length: count }, (_, i) => Boolean(checkedSets[blockIdx]?.[i]));
+              arr[setIdx] = Boolean(patch.completed);
+              setCheckedSets((prev) => ({ ...prev, [blockIdx]: arr }));
+            }}
+            onCompleteWorkout={handleCompleteSession}
+            onClose={() => setGuidedOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* 1-Tap Watch Form & Real YouTube Demo Modal (z-[9999]) */}
+      {formModal && (
+        <Suspense fallback={null}>
+          <FormVideoModal
+            open={true}
+            onClose={() => setFormModal(null)}
+            exerciseId={formModal.id}
+            exerciseName={formModal.name}
+            animationType="handstand"
+            primaryColor="#39FF14"
+            secondaryColor="#06B6D4"
+          />
+        </Suspense>
+      )}
 
       {/* Celebratory Unlock / Practice Complete Modal */}
       <HandstandUnlockModal

@@ -351,6 +351,9 @@ export async function completeStrengthWorkout(
   const prefs = getLocalRoutinePreferences(userId);
   const routineLog = await toggleRoutineItem(userId, 'main-strength-workout', true, prefs);
 
+  // Persist per-user "Last Time" exercise performance memory (reps & weight)
+  saveLastExerciseMemory(userId, exercisesJson, workoutDate);
+
   clearWorkoutDraft(userId, cycleDay);
 
   if (typeof window !== 'undefined') {
@@ -362,6 +365,54 @@ export async function completeStrengthWorkout(
     cycleState: nextCycleState,
     routineLog,
   };
+}
+
+/**
+ * Per-user "Last Time" exercise performance memory (`user.id`-scoped LocalStorage).
+ */
+export function getLocalLastExerciseMemory(userId) {
+  if (!userId) return {};
+  const data = readJson(userKey('last_perf_v6', userId), {});
+  return data && typeof data === 'object' ? data : {};
+}
+
+export function saveLastExerciseMemory(userId, exercisesJson = [], workoutDate = '') {
+  if (!userId || !Array.isArray(exercisesJson)) return {};
+  const current = getLocalLastExerciseMemory(userId);
+  const next = { ...current };
+
+  for (const ex of exercisesJson) {
+    if (!ex?.id) continue;
+    const doneSets = (Array.isArray(ex.sets) ? ex.sets : []).filter((s) => s.completed);
+    if (doneSets.length === 0) continue;
+    const bestReps = Math.round(
+      doneSets.reduce((sum, s) => sum + (Number(s.reps) || 0), 0) / doneSets.length
+    );
+    const maxWeight = Math.max(...doneSets.map((s) => Number(s.weightKg) || 0));
+    next[ex.id] = {
+      sets: doneSets.length,
+      reps: bestReps,
+      weightKg: maxWeight,
+      isTimed: Boolean(ex.isTimed),
+      date: workoutDate || toLocalDateString(),
+    };
+  }
+
+  writeJson(userKey('last_perf_v6', userId), next);
+  return next;
+}
+
+export function formatLastPerfBadge(entry) {
+  if (!entry) return '';
+  if (entry.isTimed) {
+    return `Last: ${entry.reps}s × ${entry.sets}`;
+  }
+  if (Number(entry.weightKg) > 0) {
+    const w = Number(entry.weightKg);
+    const wStr = Number.isInteger(w) ? String(w) : w.toFixed(1).replace(/\.0$/, '');
+    return `Last: ${wStr} kg × ${entry.reps}`;
+  }
+  return `Last: ${entry.reps} BW × ${entry.sets}`;
 }
 
 export function getWorkoutDraft(userId, cycleDay) {
@@ -837,6 +888,7 @@ export async function resetStrengthOnlyForUser(userId) {
   [
     userKey('cycle_state', uid),
     userKey('workout_logs', uid),
+    userKey('last_perf_v6', uid),
     draftKey(uid, 1),
     draftKey(uid, 2),
     draftKey(uid, 3),
@@ -879,6 +931,7 @@ export async function resetAllStrengthDataForUser(userId) {
   [
     userKey('cycle_state', uid),
     userKey('workout_logs', uid),
+    userKey('last_perf_v6', uid),
     userKey('daily_routine_logs', uid),
     userKey('body_weight_logs', uid),
     userKey('pending_sync', uid),

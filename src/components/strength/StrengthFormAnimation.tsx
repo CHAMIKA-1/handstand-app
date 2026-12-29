@@ -17,6 +17,8 @@ export interface StrengthFormAnimationProps {
   musclesLabel?: string;
   gearBadgeLabel?: string;
   defaultPlaying?: boolean;
+  defaultSpeed?: 1 | 0.5;
+  slowTempo?: boolean;
   compact?: boolean;
   primaryColor?: string;
   secondaryColor?: string;
@@ -39,7 +41,8 @@ function easeInOutCubic(t: number): number {
 
 function computeTempoState(
   progress: number,
-  spec: StrengthExerciseAnimationSpec
+  spec: StrengthExerciseAnimationSpec,
+  slowTempo = false
 ): { frameT: number; phaseText: string; isPeak: boolean; phaseKind: 'active' | 'peak' | 'return' } {
   const p = ((progress % 1) + 1) % 1;
 
@@ -71,6 +74,40 @@ function computeTempoState(
   }
 
   if (spec.tempoMode === 'eccentric-first') {
+    if (slowTempo) {
+      // Levels 3+: visually extended 3-second slow eccentric descent + 1s pause + crisp drive
+      if (p < 0.56) {
+        return {
+          frameT: easeInOutCubic(p / 0.56),
+          phaseText: `3s ${spec.phases.active}`,
+          isPeak: false,
+          phaseKind: 'return',
+        };
+      }
+      if (p < 0.7) {
+        return {
+          frameT: 1,
+          phaseText: `1s ${spec.phases.peak}`,
+          isPeak: true,
+          phaseKind: 'peak',
+        };
+      }
+      if (p < 0.94) {
+        return {
+          frameT: 1 - easeInOutCubic((p - 0.7) / 0.24),
+          phaseText: spec.phases.returnPhase,
+          isPeak: false,
+          phaseKind: 'active',
+        };
+      }
+      return {
+        frameT: 0,
+        phaseText: spec.phases.returnPhase,
+        isPeak: false,
+        phaseKind: 'active',
+      };
+    }
+
     if (p < 0.42) {
       return {
         frameT: easeInOutCubic(p / 0.42),
@@ -104,6 +141,40 @@ function computeTempoState(
   }
 
   // Default: 'concentric-first'
+  if (slowTempo) {
+    // Levels 3+: crisp concentric lift, 1s peak squeeze, extended 3s controlled negative
+    if (p < 0.28) {
+      return {
+        frameT: easeInOutCubic(p / 0.28),
+        phaseText: spec.phases.active,
+        isPeak: false,
+        phaseKind: 'active',
+      };
+    }
+    if (p < 0.4) {
+      return {
+        frameT: 1,
+        phaseText: `1s ${spec.phases.peak}`,
+        isPeak: true,
+        phaseKind: 'peak',
+      };
+    }
+    if (p < 0.94) {
+      return {
+        frameT: 1 - easeInOutCubic((p - 0.4) / 0.54),
+        phaseText: `3s ${spec.phases.returnPhase}`,
+        isPeak: false,
+        phaseKind: 'return',
+      };
+    }
+    return {
+      frameT: 0,
+      phaseText: spec.phases.returnPhase,
+      isPeak: false,
+      phaseKind: 'return',
+    };
+  }
+
   if (p < 0.36) {
     return {
       frameT: easeInOutCubic(p / 0.36),
@@ -524,6 +595,8 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
   musclesLabel = '',
   gearBadgeLabel = '',
   defaultPlaying = true,
+  defaultSpeed = 1,
+  slowTempo = false,
   compact = false,
   primaryColor = '#F59E0B',
   secondaryColor = '#06B6D4',
@@ -532,12 +605,16 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
   const spec = resolveStrengthAnimationSpec(exerciseId);
 
   const [isPlaying, setIsPlaying] = useState(defaultPlaying);
-  const [speed, setSpeed] = useState<1 | 0.5>(1);
+  const [speed, setSpeed] = useState<1 | 0.5>(defaultSpeed === 0.5 ? 0.5 : 1);
   const [isVisible, setIsVisible] = useState(true);
   const [progress, setProgress] = useState(0);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const lastTickRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setSpeed(defaultSpeed === 0.5 ? 0.5 : 1);
+  }, [defaultSpeed, exerciseId]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -564,7 +641,11 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
       return undefined;
     }
 
-    const effectiveCycleMs = spec.cycleMs / speed;
+    const tempoMultiplier =
+      slowTempo && (spec.tempoMode === 'concentric-first' || spec.tempoMode === 'eccentric-first')
+        ? 1.38
+        : 1;
+    const effectiveCycleMs = (spec.cycleMs * tempoMultiplier) / speed;
     let rafId = 0;
 
     const tick = (now: number) => {
@@ -580,9 +661,9 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [isPlaying, isVisible, speed, spec.cycleMs]);
+  }, [isPlaying, isVisible, speed, spec.cycleMs, spec.tempoMode, slowTempo]);
 
-  const tempo = computeTempoState(progress, spec);
+  const tempo = computeTempoState(progress, spec, slowTempo);
   const isFront = spec.view === 'front';
 
   const profilePose = !isFront
@@ -644,20 +725,23 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
         >
           <defs>
             <linearGradient id={gradTorso} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#e2e8f0" />
-              <stop offset="100%" stopColor="#64748b" />
+              <stop offset="0%" stopColor="#f1f5f9" />
+              <stop offset="55%" stopColor="#94a3b8" />
+              <stop offset="100%" stopColor="#475569" />
             </linearGradient>
             <linearGradient id={gradLimb} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#f8fafc" />
+              <stop offset="0%" stopColor="#ffffff" />
+              <stop offset="65%" stopColor="#cbd5e1" />
               <stop offset="100%" stopColor="#94a3b8" />
             </linearGradient>
+            {/* Primary crimson-red muscle highlight pulse + secondary cyan accent */}
             <radialGradient id={gradAmber} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor={primaryColor} stopOpacity={tempo.isPeak ? '0.94' : '0.68'} />
-              <stop offset="60%" stopColor={primaryColor} stopOpacity="0.26" />
-              <stop offset="100%" stopColor={primaryColor} stopOpacity="0" />
+              <stop offset="0%" stopColor="#F43F5E" stopOpacity={tempo.isPeak ? '0.94' : '0.72'} />
+              <stop offset="58%" stopColor={primaryColor} stopOpacity="0.28" />
+              <stop offset="100%" stopColor="#F43F5E" stopOpacity="0" />
             </radialGradient>
             <radialGradient id={gradCyan} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor={secondaryColor} stopOpacity={tempo.isPeak ? '0.92' : '0.65'} />
+              <stop offset="0%" stopColor={secondaryColor} stopOpacity={tempo.isPeak ? '0.92' : '0.68'} />
               <stop offset="60%" stopColor={secondaryColor} stopOpacity="0.24" />
               <stop offset="100%" stopColor={secondaryColor} stopOpacity="0" />
             </radialGradient>
@@ -836,17 +920,18 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
             </g>
           )}
 
-          {/* Subtle Motion Guide Arc */}
+          {/* Animated Directional Motion Arrow */}
           {spec.motionArc && (
             <path
               d={spec.motionArc}
               fill="none"
               stroke={secondaryColor}
-              strokeOpacity="0.82"
-              strokeWidth="1.6"
-              strokeDasharray="3.5 3"
+              strokeOpacity="0.9"
+              strokeWidth="1.8"
               strokeLinecap="round"
               markerEnd={`url(#${arrowId})`}
+              className="athlete-motion-arrow"
+              style={{ animationPlayState: isPlaying && isVisible ? 'running' : 'paused' }}
             />
           )}
 
@@ -920,8 +1005,8 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
           {/* ==================== PROFILE ATHLETE RIG ==================== */}
           {profilePose && (
             <g>
-              {/* Far-side Limbs */}
-              <g fill="#334155" stroke="#1e293b" strokeWidth="0.65" opacity="0.86">
+              {/* Far-side Limbs (deep shaded anatomical depth separation) */}
+              <g fill="#1e293b" stroke="#0f172a" strokeWidth="0.8" opacity="0.68">
                 <path d={buildCapsuleLimb(profilePose.hip, profilePose.backKnee, 6.2, 4.1, 0.7)} />
                 <path d={buildCapsuleLimb(profilePose.backKnee, profilePose.backFoot, 4.1, 2.5, 0.8)} />
                 <path d={buildFootCap(profilePose.backKnee, profilePose.backFoot)} />
@@ -967,8 +1052,8 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
                 />
               </g>
 
-              {/* Near Limbs */}
-              <g fill={`url(#${gradLimb})`} stroke="#f8fafc" strokeOpacity="0.28" strokeWidth="0.65">
+              {/* Near Limbs (crisp foreground highlight) */}
+              <g fill={`url(#${gradLimb})`} stroke="#ffffff" strokeOpacity="0.38" strokeWidth="0.7">
                 <path d={buildCapsuleLimb(profilePose.hip, profilePose.knee, 6.8, 4.5, 0.9)} />
                 <path d={buildCapsuleLimb(profilePose.knee, profilePose.foot, 4.5, 2.7, 1.0)} />
                 {spec.calfToeAnchor ? (

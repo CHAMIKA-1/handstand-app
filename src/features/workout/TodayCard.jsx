@@ -168,13 +168,23 @@ export function TodayCard({
             </Link>
           </div>
         ) : (
-          <Link
-            to={`/day/${dayInfo.day}`}
-            className="w-full min-h-[50px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#22C55E] via-[#39FF14] to-[#06B6D4] text-zinc-950 font-black text-sm flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] transition-all shadow-[0_0_24px_rgba(57,255,20,0.32)]"
-          >
-            <Play size={16} fill="currentColor" />
-            <span>{t('workout.startDayWorkout', { day: dayInfo.day })}</span>
-          </Link>
+          <div className="space-y-2">
+            <Link
+              to={`/day/${dayInfo.day}?guided=1`}
+              className="w-full min-h-[50px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#22C55E] via-[#39FF14] to-[#06B6D4] text-zinc-950 font-black text-sm flex items-center justify-center gap-2 hover:brightness-105 btn-spring shadow-[0_0_24px_rgba(57,255,20,0.32)]"
+            >
+              <Play size={16} fill="currentColor" />
+              <span>{t('v6.startGuidedWorkout')} • Day {dayInfo.day}</span>
+            </Link>
+
+            <Link
+              to={`/day/${dayInfo.day}`}
+              className="w-full min-h-[38px] px-4 rounded-xl bg-[#070C14]/85 border border-white/15 text-zinc-200 hover:border-emerald-400/50 text-xs font-bold flex items-center justify-center gap-1.5 btn-spring"
+            >
+              <Dumbbell size={13} className="text-emerald-300" />
+              <span>{t('v6.viewExerciseList')} (Day {dayInfo.day})</span>
+            </Link>
+          </div>
         )}
 
         {onOpenFreestanding && (

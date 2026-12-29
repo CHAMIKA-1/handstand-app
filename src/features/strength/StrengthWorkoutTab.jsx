@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ArrowLeftRight,
   Award,
   Check,
   CheckCircle2,
@@ -11,11 +12,16 @@ import {
   Flame,
   Gauge,
   HeartPulse,
+  History,
   LockOpen,
   Maximize2,
+  Minus,
+  Play,
+  Plus,
   RotateCcw,
   ShieldAlert,
   Sparkles,
+  Video,
   Wind,
   X,
 } from 'lucide-react';
@@ -27,9 +33,12 @@ import {
   getStrengthDayPlan,
   normalizeStrengthGear,
 } from './strengthData';
+import { buildHydratedSwapExercise } from './exerciseSwaps';
 import { getDayTheme } from './dayThemes';
 import {
   completeStrengthWorkout,
+  formatLastPerfBadge,
+  getLocalLastExerciseMemory,
 } from './strengthRepo';
 import {
   clearProgramDayDraft,
@@ -40,8 +49,8 @@ import {
 import {
   InlineBlockTimer,
   PlankHoldTimer,
-  FloatingRestTimer,
 } from './StrengthTimerControls';
+import { FloatingRestBar } from '../../components/workout/FloatingRestBar';
 import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
 import { triggerConfettiBurst } from '../../components/common/ConfettiBurst';
 import { computeLiveStrengthSessionVolume } from '../analytics/fitnessWrappedEngine';
@@ -51,7 +60,14 @@ import { playCompletionTone, unlockAudio, getSoundEnabled } from '../workout/aud
 import { triggerSetHaptic, triggerCelebrateHaptic } from '../../lib/haptics';
 
 const GymFocusOverlay = lazy(() => import('../../components/workout/GymFocusOverlay'));
-const BreathingVisualizerModal = lazy(() => import('../../components/wellness/BreathingVisualizerModal'));
+const GuidedWorkoutPlayerModal = lazy(() =>
+  import('../../components/workout/GuidedWorkoutPlayerModal')
+);
+const FormVideoModal = lazy(() => import('../../components/common/FormVideoModal'));
+const ExerciseSwapSheet = lazy(() => import('../../components/strength/ExerciseSwapSheet'));
+const BreathingVisualizerModal = lazy(() =>
+  import('../../components/wellness/BreathingVisualizerModal')
+);
 
 const BURST_PARTICLES = [
   { tx: '-88px', ty: '-72px', color: '#F97316', size: 9 },
@@ -66,20 +82,23 @@ const BURST_PARTICLES = [
   { tx: '0px', ty: '92px', color: '#F59E0B', size: 7 },
 ];
 
-function buildInitialSets(dayPlan, savedDraft) {
+function buildSetsForExercise(ex, draftSets) {
+  if (Array.isArray(draftSets) && draftSets.length === ex.sets) {
+    return draftSets;
+  }
+  return Array.from({ length: ex.sets }, (_, idx) => ({
+    setNumber: idx + 1,
+    reps: ex.defaultReps,
+    weightKg: ex.defaultWeightKg,
+    completed: false,
+  }));
+}
+
+function buildInitialSets(exercises, savedDraft) {
   const map = {};
-  for (const ex of dayPlan.exercises) {
-    const draftSets = savedDraft?.[ex.id];
-    if (Array.isArray(draftSets) && draftSets.length === ex.sets) {
-      map[ex.id] = draftSets;
-    } else {
-      map[ex.id] = Array.from({ length: ex.sets }, (_, idx) => ({
-        setNumber: idx + 1,
-        reps: ex.defaultReps,
-        weightKg: ex.defaultWeightKg,
-        completed: false,
-      }));
-    }
+  for (const ex of exercises) {
+    const slotKey = ex.slotKey || ex.id;
+    map[slotKey] = buildSetsForExercise(ex, savedDraft?.[slotKey] || savedDraft?.[ex.id]);
   }
   return map;
 }
@@ -106,7 +125,6 @@ function StrengthUnlockModal({ summary, onClose, onGoToNextDay, onOpenBreathing 
       aria-label="Strength Day Unlocked Summary"
     >
       <div className="relative w-full max-w-sm max-h-[90dvh] overflow-y-auto strength-card rounded-3xl p-5 border border-white/15 celebration-modal-in">
-        {/* Radial burst particles */}
         <div className="pointer-events-none absolute left-1/2 top-20 -translate-x-1/2 -translate-y-1/2">
           {BURST_PARTICLES.map((p, idx) => (
             <span
@@ -178,7 +196,6 @@ function StrengthUnlockModal({ summary, onClose, onGoToNextDay, onOpenBreathing 
             )}
           </div>
 
-          {/* Summary KPI Grid */}
           <div className="grid grid-cols-3 gap-2 pt-1 tabular-nums">
             <div className="rounded-xl bg-[#070C16]/90 border border-white/10 p-2.5">
               <p className="text-[9px] font-mono uppercase text-zinc-500">Sets</p>
@@ -239,7 +256,7 @@ function StrengthUnlockModal({ summary, onClose, onGoToNextDay, onOpenBreathing 
             <button
               type="button"
               onClick={summary.isReplay || summary.endlessMasteryUnlocked ? onClose : onGoToNextDay}
-              className={`w-full min-h-[44px] rounded-xl font-extrabold text-sm transition-all active:scale-[0.98] ${theme.gradientBtn}`}
+              className={`w-full min-h-[44px] rounded-xl font-extrabold text-sm transition-all btn-spring ${theme.gradientBtn}`}
             >
               {summary.isReplay
                 ? 'Done'
@@ -259,8 +276,16 @@ function StrengthUnlockModal({ summary, onClose, onGoToNextDay, onOpenBreathing 
   return modalContent;
 }
 
-function buildLastSessionMap(workoutLogs = []) {
+function buildLastSessionMap(userId, workoutLogs = []) {
   const map = {};
+  // 1. Fast per-user LocalStorage memory
+  const localMem = getLocalLastExerciseMemory(userId);
+  Object.entries(localMem).forEach(([exId, entry]) => {
+    const label = formatLastPerfBadge(entry);
+    if (label) map[exId] = label;
+  });
+
+  // 2. Supplement from synced Supabase workout logs
   for (const session of workoutLogs || []) {
     const exercises = Array.isArray(session.exercises_json) ? session.exercises_json : [];
     for (const ex of exercises) {
@@ -271,11 +296,12 @@ function buildLastSessionMap(workoutLogs = []) {
         doneSets.reduce((sum, s) => sum + (Number(s.reps) || 0), 0) / doneSets.length
       );
       const maxWeight = Math.max(...doneSets.map((s) => Number(s.weightKg) || 0));
-      map[ex.id] = ex.isTimed
-        ? `Last: ${doneSets.length}×${avgReps}s`
-        : maxWeight > 0
-          ? `Last: ${doneSets.length}×${avgReps} @ ${formatKg(maxWeight)}kg`
-          : `Last: ${doneSets.length}×${avgReps} BW`;
+      map[ex.id] = formatLastPerfBadge({
+        sets: doneSets.length,
+        reps: avgReps,
+        weightKg: maxWeight,
+        isTimed: ex.isTimed,
+      });
     }
   }
   return map;
@@ -315,11 +341,43 @@ export function StrengthWorkoutTab({
     [programDay, normalizedGear]
   );
   const dayTheme = useMemo(() => getDayTheme(dayPlan.cycleDay), [dayPlan.cycleDay]);
-  const lastSessionHints = useMemo(() => buildLastSessionMap(workoutLogs), [workoutLogs]);
-  const todayDateStr = toLocalDateString();
+  const isSlowTempo = dayPlan.level >= 3 && !dayPlan.isRestDay;
 
-  const [setsByExercise, setSetsByExercise] = useState(() =>
-    buildInitialSets(dayPlan, getProgramDayDraft(userId, programDay, todayDateStr))
+  // Per-session 1-tap Exercise Swaps map: { [originalExerciseId]: swappedExerciseId }
+  const [swappedMap, setSwappedMap] = useState({});
+
+  // Hydrated exercises with active swaps applied (preserving slotKey for clean set tracking)
+  const activeExercises = useMemo(() => {
+    return dayPlan.exercises.map((origEx) => {
+      const swapTargetId = swappedMap[origEx.id];
+      if (!swapTargetId || swapTargetId === origEx.id) {
+        return { ...origEx, slotKey: origEx.id, originalExercise: origEx, isSwapped: false };
+      }
+      const hydrated = buildHydratedSwapExercise(
+        swapTargetId,
+        origEx,
+        normalizedGear,
+        dayPlan.level
+      );
+      return {
+        ...hydrated,
+        slotKey: origEx.id,
+        originalExercise: origEx,
+        isSwapped: true,
+      };
+    });
+  }, [dayPlan.exercises, dayPlan.level, swappedMap, normalizedGear]);
+
+  const lastSessionHints = useMemo(
+    () => buildLastSessionMap(userId, workoutLogs),
+    [userId, workoutLogs]
+  );
+
+  const [setsBySlot, setSetsBySlot] = useState(() =>
+    buildInitialSets(
+      dayPlan.exercises.map((e) => ({ ...e, slotKey: e.id })),
+      getProgramDayDraft(userId, programDay, toLocalDateString())
+    )
   );
   const [expandedAnimMap, setExpandedAnimMap] = useState(() => {
     const initial = {};
@@ -327,14 +385,18 @@ export function StrengthWorkoutTab({
     return initial;
   });
 
-  // Floating Smart Rest Timer
+  // Auto-start Floating Rest Bar state
   const [restOpen, setRestOpen] = useState(false);
   const [restTriggerKey, setRestTriggerKey] = useState(0);
   const [restContext, setRestContext] = useState('Rest Between Sets');
 
+  // Modals & Overlays (all lazy-loaded & portaled at z-[9999])
   const [submitting, setSubmitting] = useState(false);
   const [unlockSummary, setUnlockSummary] = useState(null);
+  const [guidedOpen, setGuidedOpen] = useState(false);
   const [focusOpen, setFocusOpen] = useState(false);
+  const [formModal, setFormModal] = useState(null); // { id, name, gearBadge }
+  const [swapSlot, setSwapSlot] = useState(null); // originalExercise object
   const [breatheModal, setBreatheModal] = useState({ open: false, mode: 'box' });
 
   const sessionStartRef = useRef(Date.now());
@@ -342,79 +404,112 @@ export function StrengthWorkoutTab({
   normalizedGearRef.current = normalizedGear;
   const prevGearKeyRef = useRef(JSON.stringify(normalizedGear));
 
-  const liveVolume = useMemo(
-    () => computeLiveStrengthSessionVolume(dayPlan.exercises, setsByExercise),
-    [dayPlan.exercises, setsByExercise]
-  );
+  // Build volume map keyed by active exercise id for live tonnage computation
+  const liveVolume = useMemo(() => {
+    const mappedSets = {};
+    for (const ex of activeExercises) {
+      mappedSets[ex.id] = setsBySlot[ex.slotKey] || [];
+    }
+    return computeLiveStrengthSessionVolume(activeExercises, mappedSets);
+  }, [activeExercises, setsBySlot]);
 
-  // Sync cycle day theme up to parent header
   useEffect(() => {
     onSelectedCycleChange?.(dayPlan.cycleDay);
   }, [dayPlan.cycleDay, onSelectedCycleChange]);
 
-  // Reload draft whenever selected programDay or userId changes
+  // Reload draft & reset swaps whenever programDay or userId changes
   useEffect(() => {
     const nextPlan = getStrengthDayPlan(programDay, normalizedGearRef.current);
-    setSetsByExercise(
-      buildInitialSets(nextPlan, getProgramDayDraft(userId, programDay, toLocalDateString()))
+    setSwappedMap({});
+    setSetsBySlot(
+      buildInitialSets(
+        nextPlan.exercises.map((e) => ({ ...e, slotKey: e.id })),
+        getProgramDayDraft(userId, programDay, toLocalDateString())
+      )
     );
     const nextOpen = {};
     for (const ex of nextPlan.exercises) nextOpen[ex.id] = true;
     setExpandedAnimMap(nextOpen);
+    setRestOpen(false);
     sessionStartRef.current = Date.now();
   }, [programDay, userId]);
 
-  // When user updates My Gear weights, smoothly update uncompleted sets to reflect new gear!
+  // Update uncompleted set weights cleanly when user changes My Gear
   useEffect(() => {
     const nextKey = JSON.stringify(normalizedGear);
     if (prevGearKeyRef.current === nextKey) return;
     prevGearKeyRef.current = nextKey;
-    setSetsByExercise((prev) => {
+    setSetsBySlot((prev) => {
       const updated = { ...prev };
-      for (const ex of dayPlan.exercises) {
-        const list = prev[ex.id];
+      for (const ex of activeExercises) {
+        const list = prev[ex.slotKey];
         if (!Array.isArray(list)) continue;
-        updated[ex.id] = list.map((s) =>
+        updated[ex.slotKey] = list.map((s) =>
           s.completed ? s : { ...s, weightKg: ex.defaultWeightKg }
         );
       }
       return updated;
     });
-  }, [normalizedGear, dayPlan.exercises]);
+  }, [normalizedGear, activeExercises]);
 
-  // Auto-save per-day draft locally
+  // Persist per-day draft automatically
   useEffect(() => {
     if (!userId) return;
-    saveProgramDayDraft(userId, programDay, setsByExercise, toLocalDateString());
-  }, [userId, programDay, setsByExercise]);
+    saveProgramDayDraft(userId, programDay, setsBySlot, toLocalDateString());
+  }, [userId, programDay, setsBySlot]);
 
   const { totalSets, completedSets } = useMemo(() => {
     let total = 0;
     let done = 0;
-    for (const ex of dayPlan.exercises) {
-      const list = setsByExercise[ex.id] || [];
+    for (const ex of activeExercises) {
+      const list = setsBySlot[ex.slotKey] || [];
       total += list.length;
       done += list.filter((s) => s.completed).length;
     }
     return { totalSets: total, completedSets: done };
-  }, [dayPlan.exercises, setsByExercise]);
+  }, [activeExercises, setsBySlot]);
 
-  const updateSetField = (exerciseId, setIndex, field, value) => {
-    setSetsByExercise((prev) => {
-      const list = [...(prev[exerciseId] || [])];
+  const updateSetPatch = (slotKey, setIndex, patch) => {
+    setSetsBySlot((prev) => {
+      const list = [...(prev[slotKey] || [])];
       if (!list[setIndex]) return prev;
-      list[setIndex] = { ...list[setIndex], [field]: value };
-      return { ...prev, [exerciseId]: list };
+      list[setIndex] = { ...list[setIndex], ...patch };
+      return { ...prev, [slotKey]: list };
+    });
+  };
+
+  const adjustSetReps = (slotKey, setIndex, delta) => {
+    triggerSetHaptic();
+    setSetsBySlot((prev) => {
+      const list = [...(prev[slotKey] || [])];
+      if (!list[setIndex]) return prev;
+      const nextVal = Math.max(1, Math.min(600, (Number(list[setIndex].reps) || 0) + delta));
+      list[setIndex] = { ...list[setIndex], reps: nextVal };
+      return { ...prev, [slotKey]: list };
+    });
+  };
+
+  const adjustSetWeight = (slotKey, setIndex, delta) => {
+    triggerSetHaptic();
+    setSetsBySlot((prev) => {
+      const list = [...(prev[slotKey] || [])];
+      if (!list[setIndex]) return prev;
+      const nextVal = Math.max(
+        0,
+        Math.min(300, Math.round(((Number(list[setIndex].weightKg) || 0) + delta) * 2) / 2)
+      );
+      list[setIndex] = { ...list[setIndex], weightKg: nextVal };
+      return { ...prev, [slotKey]: list };
     });
   };
 
   const toggleSetComplete = (exercise, setIndex) => {
-    const list = setsByExercise[exercise.id] || [];
+    const list = setsBySlot[exercise.slotKey] || [];
     const current = list[setIndex];
     if (!current) return;
     const nextCompleted = !current.completed;
 
-    updateSetField(exercise.id, setIndex, 'completed', nextCompleted);
+    updateSetPatch(exercise.slotKey, setIndex, { completed: nextCompleted });
 
     if (nextCompleted) {
       triggerSetHaptic();
@@ -427,8 +522,8 @@ export function StrengthWorkoutTab({
   };
 
   const handleTimedHoldFinished = (exercise, secondsHeld) => {
-    setSetsByExercise((prev) => {
-      const list = [...(prev[exercise.id] || [])];
+    setSetsBySlot((prev) => {
+      const list = [...(prev[exercise.slotKey] || [])];
       const nextUnfinished = list.findIndex((s) => !s.completed);
       if (nextUnfinished >= 0) {
         list[nextUnfinished] = {
@@ -437,13 +532,61 @@ export function StrengthWorkoutTab({
           completed: true,
         };
       }
-      return { ...prev, [exercise.id]: list };
+      return { ...prev, [exercise.slotKey]: list };
     });
     if (!dayPlan.isRestDay) {
       setRestContext(`${exercise.name} ${secondsHeld}s completed`);
       setRestOpen(true);
       setRestTriggerKey((k) => k + 1);
     }
+  };
+
+  const handleApplySwap = (origEx, targetId) => {
+    setSwappedMap((prev) => ({ ...prev, [origEx.id]: targetId }));
+    const nextHydrated = buildHydratedSwapExercise(
+      targetId,
+      origEx,
+      normalizedGear,
+      dayPlan.level
+    );
+    setSetsBySlot((prev) => {
+      const curList = prev[origEx.id] || [];
+      return {
+        ...prev,
+        [origEx.id]: curList.map((s) =>
+          s.completed
+            ? s
+            : {
+                ...s,
+                reps: nextHydrated.defaultReps,
+                weightKg: nextHydrated.defaultWeightKg,
+              }
+        ),
+      };
+    });
+  };
+
+  const handleResetSwap = (origEx) => {
+    setSwappedMap((prev) => {
+      const copy = { ...prev };
+      delete copy[origEx.id];
+      return copy;
+    });
+    setSetsBySlot((prev) => {
+      const curList = prev[origEx.id] || [];
+      return {
+        ...prev,
+        [origEx.id]: curList.map((s) =>
+          s.completed
+            ? s
+            : {
+                ...s,
+                reps: origEx.defaultReps,
+                weightKg: origEx.defaultWeightKg,
+              }
+        ),
+      };
+    });
   };
 
   const handleCompleteWorkout = async () => {
@@ -455,9 +598,9 @@ export function StrengthWorkoutTab({
       let totalReps = 0;
       let doneSetsCount = 0;
 
-      const exercisesJson = dayPlan.exercises.map((ex) => {
+      const exercisesJson = activeExercises.map((ex) => {
         const mult = Number(ex.weightMultiplier) || 1;
-        const mappedSets = (setsByExercise[ex.id] || []).map((s) => {
+        const mappedSets = (setsBySlot[ex.slotKey] || []).map((s) => {
           const isDone = dayPlan.isRestDay ? true : Boolean(s.completed);
           const repsVal = Number(s.reps) || 0;
           const weightVal = Number(s.weightKg) || 0;
@@ -490,10 +633,7 @@ export function StrengthWorkoutTab({
         Math.round((Date.now() - sessionStartRef.current) / 60000)
       );
 
-      // 1. Advance sequential Strength progression (or safe Replay Mode)
       const progRes = await completeStrengthProgramDay(userId, dayPlan.programDay);
-
-      // 2. Log workout session to strength_workout_logs + auto-check Daily Routine
       const logRes = await completeStrengthWorkout(userId, {
         cycleDay: dayPlan.cycleDay,
         dayTitle: dayPlan.dayTitle,
@@ -510,6 +650,7 @@ export function StrengthWorkoutTab({
         colors: [dayTheme.primaryHex, dayTheme.secondaryHex, '#39FF14', '#FACC15', '#F8FAFC'],
       });
       setRestOpen(false);
+      setGuidedOpen(false);
 
       setUnlockSummary({
         completedDay: dayPlan.programDay,
@@ -537,14 +678,49 @@ export function StrengthWorkoutTab({
     }
   };
 
-  const toggleAnim = (id) => {
-    setExpandedAnimMap((prev) => ({ ...prev, [id]: !prev[id] }));
+  const toggleAnim = (slotKey) => {
+    setExpandedAnimMap((prev) => ({ ...prev, [slotKey]: !prev[slotKey] }));
   };
+
+  const guidedItems = useMemo(
+    () =>
+      activeExercises.map((ex) => ({
+        slotKey: ex.slotKey,
+        id: ex.id,
+        name: ex.name,
+        animationType: 'strength',
+        totalSets: ex.sets,
+        sets: setsBySlot[ex.slotKey] || [],
+        repsLabel: ex.repsLabel,
+        defaultReps: ex.defaultReps,
+        defaultWeightKg: ex.defaultWeightKg,
+        gearBadge: ex.gearBadge,
+        animGearBadge: ex.animGearBadge,
+        lastHint: lastSessionHints[ex.id] || '',
+        isTimed: ex.isTimed,
+        holdSeconds: ex.isTimed ? Number(ex.defaultReps) || 30 : 0,
+        restSeconds: dayPlan.restSeconds || 75,
+        primaryColor: dayTheme.primaryHex,
+        secondaryColor: dayTheme.secondaryHex,
+        cue: ex.shortCue || ex.cues?.[0] || '',
+        muscles: ex.muscles,
+        canSwap: !dayPlan.isRestDay,
+      })),
+    [
+      activeExercises,
+      setsBySlot,
+      lastSessionHints,
+      dayPlan.restSeconds,
+      dayPlan.isRestDay,
+      dayTheme.primaryHex,
+      dayTheme.secondaryHex,
+    ]
+  );
 
   const focusItems = useMemo(
     () =>
-      dayPlan.exercises.map((ex) => {
-        const list = setsByExercise[ex.id] || [];
+      activeExercises.map((ex) => {
+        const list = setsBySlot[ex.slotKey] || [];
         return {
           id: ex.id,
           name: ex.name,
@@ -559,12 +735,16 @@ export function StrengthWorkoutTab({
           cue: ex.shortCue || ex.cues?.[0] || '',
         };
       }),
-    [dayPlan.exercises, dayPlan.restSeconds, setsByExercise, dayTheme.primaryHex, dayTheme.secondaryHex]
+    [activeExercises, dayPlan.restSeconds, setsBySlot, dayTheme.primaryHex, dayTheme.secondaryHex]
   );
 
+  const playerLevelBadge = dayPlan.tempoBadge
+    ? `Lv.${dayPlan.level} • ${dayPlan.tempoBadge}`
+    : `Lv.${dayPlan.level} • ${dayPlan.levelName}`;
+
   return (
-    <div className="space-y-4">
-      {/* Replay Mode Banner when inspecting an earlier completed day */}
+    <div className="space-y-4 animate-tab-enter">
+      {/* Replay Mode Banner */}
       {isReplayMode && (
         <div className="rounded-2xl px-3.5 py-2.5 bg-cyan-500/14 border border-cyan-400/45 flex items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 min-w-0">
@@ -577,7 +757,7 @@ export function StrengthWorkoutTab({
             <button
               type="button"
               onClick={onReturnToActiveDay}
-              className="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 text-[10px] font-mono font-bold shrink-0"
+              className="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 text-[10px] font-mono font-bold shrink-0 btn-spring"
             >
               Day {unlockedDay} →
             </button>
@@ -591,12 +771,11 @@ export function StrengthWorkoutTab({
       >
         <div className={`pointer-events-none absolute inset-0 ${dayTheme.headerAura}`} />
 
-        {/* Level + Cycle Meta Row */}
         <div className="relative flex items-center justify-between gap-2 flex-wrap">
           <button
             type="button"
             onClick={onOpenLevelsTab}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-black ${dayTheme.badgeClass}`}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-black btn-spring ${dayTheme.badgeClass}`}
           >
             <Dumbbell size={11} />
             <span>
@@ -612,7 +791,6 @@ export function StrengthWorkoutTab({
           </span>
         </div>
 
-        {/* Active Day Title & Focus Mode CTA */}
         <div className="relative flex items-end justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-base font-black text-zinc-50 leading-snug">
@@ -621,26 +799,43 @@ export function StrengthWorkoutTab({
             <p className="text-[11px] text-zinc-300/90 mt-0.5">{dayPlan.subtitle}</p>
           </div>
 
+          <div className="text-right tabular-nums shrink-0">
+            <p
+              className="text-sm font-mono font-black"
+              style={{ color: dayTheme.primaryHex }}
+            >
+              {completedSets}/{totalSets}
+            </p>
+            <p className="text-[10px] text-zinc-500">Sets</p>
+          </div>
+        </div>
+
+        {/* Prominent Primary CTA: Start Guided Workout + Compact OLED Focus Mode */}
+        <div className="relative flex items-center gap-2 pt-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              unlockAudio();
+              triggerSetHaptic();
+              setGuidedOpen(true);
+            }}
+            className={`flex-1 min-h-[46px] px-4 rounded-xl font-black text-sm flex items-center justify-center gap-2 btn-spring ${dayTheme.gradientBtn}`}
+          >
+            <Play size={16} fill="currentColor" />
+            <span>{t('v6.startGuidedWorkout')}</span>
+          </button>
+
           {!dayPlan.isRestDay && (
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setFocusOpen(true)}
-                className="min-h-[34px] px-2.5 rounded-xl bg-black/75 border border-white/20 text-zinc-100 hover:border-white/45 text-[11px] font-bold flex items-center gap-1.5 transition-all"
-              >
-                <Maximize2 size={12} strokeWidth={2.2} />
-                <span>{t('workout.focusMode')}</span>
-              </button>
-              <div className="text-right tabular-nums">
-                <p
-                  className="text-xs font-mono font-black"
-                  style={{ color: dayTheme.primaryHex }}
-                >
-                  {completedSets}/{totalSets}
-                </p>
-                <p className="text-[10px] text-zinc-500">Sets</p>
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={() => setFocusOpen(true)}
+              aria-label={t('workout.focusMode')}
+              title={t('workout.focusMode')}
+              className="min-h-[46px] px-3 rounded-xl bg-black/75 border border-white/20 text-zinc-100 hover:border-white/45 text-xs font-bold flex items-center gap-1.5 shrink-0 btn-spring"
+            >
+              <Maximize2 size={14} strokeWidth={2.2} />
+              <span className="hidden sm:inline">{t('workout.focusMode')}</span>
+            </button>
           )}
         </div>
 
@@ -686,7 +881,7 @@ export function StrengthWorkoutTab({
         )}
       </div>
 
-      {/* CYCLE DAY 4: ACTIVE RECOVERY & MOBILITY (4 DEDICATED DRILLS) */}
+      {/* CYCLE DAY 4: ACTIVE RECOVERY & MOBILITY (4 DRILLS) */}
       {dayPlan.isRestDay ? (
         <div className="space-y-4">
           <div className="rounded-2xl p-4 bg-gradient-to-br from-emerald-950/75 via-[#0B161C] to-teal-950/60 border border-emerald-400/50 shadow-[0_0_24px_rgba(16,185,129,0.18)] space-y-2.5">
@@ -706,13 +901,13 @@ export function StrengthWorkoutTab({
           </div>
 
           <div className="space-y-4">
-            {dayPlan.exercises.map((drill, idx) => {
-              const sets = setsByExercise[drill.id] || [];
+            {activeExercises.map((drill, idx) => {
+              const sets = setsBySlot[drill.slotKey] || [];
               const doneCount = sets.filter((s) => s.completed).length;
-              const isExpanded = Boolean(expandedAnimMap[drill.id]);
+              const isExpanded = Boolean(expandedAnimMap[drill.slotKey]);
               return (
                 <div
-                  key={drill.id}
+                  key={drill.slotKey}
                   className="strength-card rounded-2xl p-4 space-y-3 border border-emerald-400/30"
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -736,14 +931,30 @@ export function StrengthWorkoutTab({
                       <p className="text-[11px] text-zinc-400 mt-1">{drill.shortCue}</p>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => toggleAnim(drill.id)}
-                      aria-label={isExpanded ? 'Hide animation' : 'Show animation'}
-                      className="w-7 h-7 rounded-lg bg-zinc-900 border border-white/10 text-zinc-400 hover:text-zinc-100 flex items-center justify-center shrink-0"
-                    >
-                      {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormModal({
+                            id: drill.id,
+                            name: drill.name,
+                            gearBadge: 'Recovery',
+                          })
+                        }
+                        className="min-h-[28px] px-2 rounded-lg bg-cyan-500/12 border border-cyan-400/40 text-cyan-200 text-[10px] font-bold flex items-center gap-1 btn-spring"
+                      >
+                        <Video size={11} />
+                        <span>{t('v6.watchForm')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleAnim(drill.slotKey)}
+                        aria-label={isExpanded ? 'Hide animation' : 'Show animation'}
+                        className="w-7 h-7 rounded-lg bg-zinc-900 border border-white/10 text-zinc-400 hover:text-zinc-100 flex items-center justify-center shrink-0"
+                      >
+                        {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                      </button>
+                    </div>
                   </div>
 
                   {isExpanded && (
@@ -762,7 +973,7 @@ export function StrengthWorkoutTab({
                     <button
                       type="button"
                       onClick={() => setBreatheModal({ open: true, mode: 'box' })}
-                      className="w-full min-h-[44px] rounded-xl bg-gradient-to-r from-[#06B6D4] via-[#14B8A6] to-[#39FF14] text-zinc-950 font-black text-xs flex items-center justify-center gap-2 shadow-[0_0_18px_rgba(6,182,212,0.3)] active:scale-[0.98] transition-all"
+                      className="w-full min-h-[44px] rounded-xl bg-gradient-to-r from-[#06B6D4] via-[#14B8A6] to-[#39FF14] text-zinc-950 font-black text-xs flex items-center justify-center gap-2 shadow-[0_0_18px_rgba(6,182,212,0.3)] btn-spring"
                     >
                       <Wind size={15} />
                       <span>Launch 4-4-4-4 Box Breathing Visualizer (3 min)</span>
@@ -776,16 +987,15 @@ export function StrengthWorkoutTab({
                     />
                   )}
 
-                  {/* Quick Set Completion Chips */}
                   <div className="flex items-center gap-2 flex-wrap">
                     {sets.map((s, sIdx) => (
                       <button
                         key={s.setNumber}
                         type="button"
                         onClick={() => toggleSetComplete(drill, sIdx)}
-                        className={`min-h-[36px] px-3 rounded-xl border text-xs font-mono font-bold flex items-center gap-1.5 transition-all ${
+                        className={`min-h-[36px] px-3 rounded-xl border text-xs font-mono font-bold flex items-center gap-1.5 transition-all btn-spring ${
                           s.completed
-                            ? dayTheme.checkActive
+                            ? `${dayTheme.checkActive} animate-check-pop`
                             : 'bg-[#080E18] border-white/15 text-zinc-300 hover:border-emerald-400/50'
                         }`}
                       >
@@ -806,7 +1016,6 @@ export function StrengthWorkoutTab({
         </div>
       ) : (
         <>
-          {/* WARM-UP TIMER (5–8 MIN) */}
           <InlineBlockTimer
             title="Warm-up • 6 Mins"
             subtitle="Joint circles, wrist prep, scapular activation & light dynamic reps"
@@ -814,17 +1023,18 @@ export function StrengthWorkoutTab({
             accent={dayPlan.cycleDay === 2 ? 'cyan' : 'amber'}
           />
 
-          {/* 8 TARGETED EXERCISES FOR PUSH / PULL / LEGS */}
+          {/* 8 TARGETED STRENGTH EXERCISES WITH ZERO-KEYBOARD STEPPERS, WATCH FORM & SWAP */}
           <div className="space-y-4">
-            {dayPlan.exercises.map((exercise, exIndex) => {
-              const sets = setsByExercise[exercise.id] || [];
+            {activeExercises.map((exercise, exIndex) => {
+              const sets = setsBySlot[exercise.slotKey] || [];
               const doneCount = sets.filter((s) => s.completed).length;
               const allDone = doneCount === sets.length && sets.length > 0;
-              const isAnimExpanded = Boolean(expandedAnimMap[exercise.id]);
+              const isAnimExpanded = Boolean(expandedAnimMap[exercise.slotKey]);
+              const lastLabel = lastSessionHints[exercise.id];
 
               return (
                 <div
-                  key={exercise.id}
+                  key={exercise.slotKey}
                   className={`strength-card rounded-2xl p-4 space-y-3 border transition-all ${
                     allDone
                       ? 'border-emerald-400/55 shadow-[0_0_24px_rgba(16,185,129,0.16)]'
@@ -845,13 +1055,12 @@ export function StrengthWorkoutTab({
                         >
                           {exercise.sets} × {exercise.repsLabel}
                         </span>
-                        {/* Dynamic Gear Weight Badge */}
                         <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-200">
                           {exercise.gearBadge}
                         </span>
-                        {lastSessionHints[exercise.id] && (
-                          <span className="text-[10px] font-mono font-bold text-cyan-200 bg-cyan-500/12 border border-cyan-400/35 px-2 py-0.5 rounded-full tabular-nums">
-                            {lastSessionHints[exercise.id]}
+                        {exercise.isSwapped && (
+                          <span className="text-[9px] font-mono font-black uppercase px-1.5 py-0.5 rounded-full bg-fuchsia-500/18 border border-fuchsia-400/45 text-fuchsia-200">
+                            Swapped
                           </span>
                         )}
                       </div>
@@ -866,8 +1075,14 @@ export function StrengthWorkoutTab({
                         </p>
                       )}
 
-                      {/* Concise 1-line beginner cue */}
-                      <p className="mt-1 text-[11px] text-zinc-300/90 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1 leading-snug">
+                      {lastLabel && (
+                        <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-mono font-bold text-cyan-200 bg-cyan-500/12 border border-cyan-400/35 px-2 py-0.5 rounded-full tabular-nums">
+                          <History size={10} />
+                          <span>{lastLabel}</span>
+                        </p>
+                      )}
+
+                      <p className="mt-1.5 text-[11px] text-zinc-300/90 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1 leading-snug">
                         {exercise.shortCue}
                       </p>
 
@@ -878,7 +1093,7 @@ export function StrengthWorkoutTab({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1 shrink-0">
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border tabular-nums ${
                           allDone
@@ -890,7 +1105,7 @@ export function StrengthWorkoutTab({
                       </span>
                       <button
                         type="button"
-                        onClick={() => toggleAnim(exercise.id)}
+                        onClick={() => toggleAnim(exercise.slotKey)}
                         aria-label={isAnimExpanded ? 'Hide form guide' : 'Show form guide'}
                         className="w-7 h-7 rounded-lg bg-zinc-900 border border-white/10 text-zinc-400 hover:text-zinc-100 flex items-center justify-center"
                       >
@@ -899,7 +1114,34 @@ export function StrengthWorkoutTab({
                     </div>
                   </div>
 
-                  {/* Dedicated 2D SVG Exercise Form Animation */}
+                  {/* Compact Utility Row: Watch Form + 1-Tap Swap */}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFormModal({
+                          id: exercise.id,
+                          name: exercise.name,
+                          gearBadge: exercise.animGearBadge || exercise.gearBadge,
+                        })
+                      }
+                      className="flex-1 min-h-[34px] px-2.5 rounded-xl bg-cyan-500/12 border border-cyan-400/35 text-cyan-200 hover:bg-cyan-500/20 text-[11px] font-bold flex items-center justify-center gap-1.5 btn-spring"
+                    >
+                      <Video size={13} />
+                      <span>{t('v6.watchForm')}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSwapSlot(exercise.originalExercise)}
+                      className="flex-1 min-h-[34px] px-2.5 rounded-xl bg-amber-500/12 border border-amber-400/35 text-amber-200 hover:bg-amber-500/20 text-[11px] font-bold flex items-center justify-center gap-1.5 btn-spring"
+                    >
+                      <ArrowLeftRight size={13} />
+                      <span>{exercise.isSwapped ? t('v6.swappedBtn') : t('v6.swapExerciseBtn')}</span>
+                    </button>
+                  </div>
+
+                  {/* Dedicated Pro 2D SVG Exercise Form Animation (with Slow Eccentric Tempo on Levels 3+) */}
                   {isAnimExpanded && (
                     <StrengthFormAnimation
                       exerciseId={exercise.id}
@@ -907,12 +1149,13 @@ export function StrengthWorkoutTab({
                       cues={exercise.cues}
                       musclesLabel={exercise.muscles}
                       gearBadgeLabel={exercise.animGearBadge}
+                      slowTempo={isSlowTempo}
                       primaryColor={dayTheme.primaryHex}
                       secondaryColor={dayTheme.secondaryHex}
                     />
                   )}
 
-                  {/* Built-in Hold Timer for Timed Strength Exercises (Pinch Hold & Suitcase Carry) */}
+                  {/* Built-in Hold Timer for Timed Strength Exercises */}
                   {exercise.isTimed && (
                     <PlankHoldTimer
                       title={`${exercise.name} • Hold Timer`}
@@ -922,73 +1165,81 @@ export function StrengthWorkoutTab({
                     />
                   )}
 
-                  {/* Set Logging Table */}
+                  {/* Zero-Keyboard Tactile -/+ Stepper Set Logging Table */}
                   <div className="space-y-1.5 pt-1">
-                    <div className="grid grid-cols-[40px_1fr_1fr_44px] gap-2 px-1 text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                    <div className="grid grid-cols-[28px_1fr_1fr_40px] gap-1.5 px-1 text-[9px] font-mono uppercase tracking-wider text-zinc-500">
                       <span>Set</span>
-                      <span>{exercise.isTimed ? 'Hold (sec)' : 'Reps'}</span>
-                      <span>{exercise.unitHint || 'Weight (kg)'}</span>
+                      <span className="text-center">{exercise.isTimed ? 'Hold (s)' : 'Reps'}</span>
+                      <span className="text-center">{exercise.unitHint || 'kg'}</span>
                       <span className="text-right">Done</span>
                     </div>
 
                     {sets.map((s, sIdx) => (
                       <div
                         key={s.setNumber}
-                        className={`grid grid-cols-[40px_1fr_1fr_44px] gap-2 items-center rounded-xl px-2 py-1.5 border transition-all duration-200 ${
+                        className={`grid grid-cols-[28px_1fr_1fr_40px] gap-1.5 items-center rounded-xl px-2 py-1.5 border transition-all duration-200 ${
                           s.completed
                             ? dayTheme.rowCompleted
                             : 'bg-[#080E18]/90 border-white/[0.08]'
                         }`}
                       >
-                        <span className="text-xs font-mono font-bold text-zinc-400">
+                        <span className="text-[11px] font-mono font-bold text-zinc-400">
                           S{s.setNumber}
                         </span>
 
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min="0"
-                          max="600"
-                          aria-label={`${exercise.name} set ${s.setNumber} ${exercise.isTimed ? 'seconds' : 'reps'}`}
-                          value={s.reps}
-                          onChange={(e) =>
-                            updateSetField(
-                              exercise.id,
-                              sIdx,
-                              'reps',
-                              e.target.value === '' ? '' : Number(e.target.value)
-                            )
-                          }
-                          className="w-full min-h-[34px] rounded-lg bg-zinc-950/90 border border-white/10 px-2.5 text-xs font-mono font-bold text-zinc-100 focus:outline-none focus:border-white/40"
-                        />
+                        {/* Reps / Seconds Zero-Keyboard Stepper */}
+                        <div className="flex items-center justify-between rounded-lg bg-zinc-950/90 border border-white/10 p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => adjustSetReps(exercise.slotKey, sIdx, exercise.isTimed ? -5 : -1)}
+                            aria-label={`Decrease set ${s.setNumber} ${exercise.isTimed ? 'seconds' : 'reps'}`}
+                            className="w-7 h-7 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-300 flex items-center justify-center btn-spring"
+                          >
+                            <Minus size={12} />
+                          </button>
+                          <span className="text-xs font-mono font-black text-zinc-100 tabular-nums px-1">
+                            {s.reps}{exercise.isTimed ? 's' : ''}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => adjustSetReps(exercise.slotKey, sIdx, exercise.isTimed ? 5 : 1)}
+                            aria-label={`Increase set ${s.setNumber} ${exercise.isTimed ? 'seconds' : 'reps'}`}
+                            className="w-7 h-7 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-300 flex items-center justify-center btn-spring"
+                          >
+                            <Plus size={12} />
+                          </button>
+                        </div>
 
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          step="0.5"
-                          min="0"
-                          max="300"
-                          aria-label={`${exercise.name} set ${s.setNumber} weight in kg`}
-                          value={s.weightKg}
-                          placeholder={exercise.defaultWeightKg > 0 ? String(exercise.defaultWeightKg) : 'BW'}
-                          onChange={(e) =>
-                            updateSetField(
-                              exercise.id,
-                              sIdx,
-                              'weightKg',
-                              e.target.value === '' ? '' : Number(e.target.value)
-                            )
-                          }
-                          className="w-full min-h-[34px] rounded-lg bg-zinc-950/90 border border-white/10 px-2.5 text-xs font-mono font-bold text-cyan-200 focus:outline-none focus:border-cyan-400/60"
-                        />
+                        {/* Weight (kg) Zero-Keyboard Stepper */}
+                        <div className="flex items-center justify-between rounded-lg bg-zinc-950/90 border border-white/10 p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => adjustSetWeight(exercise.slotKey, sIdx, -0.5)}
+                            aria-label={`Decrease set ${s.setNumber} weight`}
+                            className="w-7 h-7 rounded-md bg-zinc-900 hover:bg-zinc-800 text-cyan-300 flex items-center justify-center btn-spring"
+                          >
+                            <Minus size={12} />
+                          </button>
+                          <span className="text-xs font-mono font-black text-cyan-200 tabular-nums px-1">
+                            {Number(s.weightKg) > 0 ? formatKg(s.weightKg) : 'BW'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => adjustSetWeight(exercise.slotKey, sIdx, 0.5)}
+                            aria-label={`Increase set ${s.setNumber} weight`}
+                            className="w-7 h-7 rounded-md bg-zinc-900 hover:bg-zinc-800 text-cyan-300 flex items-center justify-center btn-spring"
+                          >
+                            <Plus size={12} />
+                          </button>
+                        </div>
 
                         <button
                           type="button"
                           onClick={() => toggleSetComplete(exercise, sIdx)}
                           aria-label={`Mark ${exercise.name} set ${s.setNumber} complete`}
-                          className={`ml-auto w-9 h-9 rounded-xl border flex items-center justify-center transition-all active:scale-90 ${
+                          className={`ml-auto w-9 h-9 rounded-xl border flex items-center justify-center transition-all btn-spring ${
                             s.completed
-                              ? `${dayTheme.checkActive} set-check-pop`
+                              ? `${dayTheme.checkActive} animate-check-pop`
                               : 'bg-zinc-900 border-white/15 text-zinc-500 hover:border-white/40 hover:text-zinc-200'
                           }`}
                         >
@@ -1002,7 +1253,6 @@ export function StrengthWorkoutTab({
             })}
           </div>
 
-          {/* COOL-DOWN TIMER */}
           <InlineBlockTimer
             title="Cool-down • 5 Mins"
             subtitle="Gentle shoulder stretch, wrist decompression & calm nasal exhales"
@@ -1038,7 +1288,7 @@ export function StrengthWorkoutTab({
           type="button"
           onClick={handleCompleteWorkout}
           disabled={submitting}
-          className={`w-full min-h-[50px] rounded-xl font-black text-sm flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] transition-all disabled:opacity-60 ${dayTheme.gradientBtn}`}
+          className={`w-full min-h-[50px] rounded-xl font-black text-sm flex items-center justify-center gap-2 hover:brightness-105 btn-spring disabled:opacity-60 ${dayTheme.gradientBtn}`}
         >
           <Sparkles size={16} />
           <span>
@@ -1059,9 +1309,9 @@ export function StrengthWorkoutTab({
         </p>
       </div>
 
-      {/* Floating Smart Rest Timer */}
-      <FloatingRestTimer
-        open={restOpen}
+      {/* Auto-Start Glassmorphic Floating Rest Pill directly above BottomTabBar (z-40) */}
+      <FloatingRestBar
+        open={restOpen && !guidedOpen}
         triggerKey={restTriggerKey}
         initialSeconds={dayPlan.restSeconds || 75}
         contextLabel={restContext}
@@ -1084,7 +1334,67 @@ export function StrengthWorkoutTab({
         }}
       />
 
-      {/* Breathing Visualizer Modal (4-4-4-4 Box or 4-7-8 Relax) */}
+      {/* Full-Screen Guided Workout Player Modal (z-[9999]) */}
+      {guidedOpen && (
+        <Suspense fallback={null}>
+          <GuidedWorkoutPlayerModal
+            open={true}
+            mode="strength"
+            sessionTitle={dayPlan.dayTitle}
+            levelBadge={playerLevelBadge}
+            slowTempo={isSlowTempo}
+            items={guidedItems}
+            onUpdateSet={(exIdx, setIdx, patch) => {
+              const ex = activeExercises[exIdx];
+              if (!ex) return;
+              updateSetPatch(ex.slotKey, setIdx, patch);
+            }}
+            onRequestSwap={(exIdx) => {
+              const ex = activeExercises[exIdx];
+              if (ex?.originalExercise) {
+                setSwapSlot(ex.originalExercise);
+              }
+            }}
+            onCompleteWorkout={handleCompleteWorkout}
+            onClose={() => setGuidedOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* 1-Tap Watch Form & Real YouTube Demo Modal (z-[9999]) */}
+      {formModal && (
+        <Suspense fallback={null}>
+          <FormVideoModal
+            open={true}
+            onClose={() => setFormModal(null)}
+            exerciseId={formModal.id}
+            exerciseName={formModal.name}
+            animationType="strength"
+            gearBadgeLabel={formModal.gearBadge}
+            slowTempo={isSlowTempo}
+            primaryColor={dayTheme.primaryHex}
+            secondaryColor={dayTheme.secondaryHex}
+          />
+        </Suspense>
+      )}
+
+      {/* 1-Tap Exercise Swap Bottom Sheet (z-[9999]) */}
+      {swapSlot && (
+        <Suspense fallback={null}>
+          <ExerciseSwapSheet
+            open={true}
+            onClose={() => setSwapSlot(null)}
+            originalExercise={swapSlot}
+            activeExerciseId={swappedMap[swapSlot.id] || swapSlot.id}
+            gearConfig={normalizedGear}
+            levelNumber={dayPlan.level}
+            onSelectSwap={(targetId) => handleApplySwap(swapSlot, targetId)}
+            onResetOriginal={() => handleResetSwap(swapSlot)}
+          />
+        </Suspense>
+      )}
+
+      {/* Breathing Visualizer Modal */}
       {breatheModal.open && (
         <Suspense fallback={null}>
           <BreathingVisualizerModal
@@ -1104,12 +1414,12 @@ export function StrengthWorkoutTab({
             sessionTitle={dayPlan.dayTitle}
             items={focusItems}
             onToggleSet={(exIdx, setIdx, forceVal) => {
-              const ex = dayPlan.exercises[exIdx];
+              const ex = activeExercises[exIdx];
               if (!ex) return;
-              const current = setsByExercise[ex.id]?.[setIdx];
+              const current = setsBySlot[ex.slotKey]?.[setIdx];
               if (!current) return;
               const nextVal = forceVal !== undefined ? Boolean(forceVal) : !current.completed;
-              updateSetField(ex.id, setIdx, 'completed', nextVal);
+              updateSetPatch(ex.slotKey, setIdx, { completed: nextVal });
             }}
             onCompleteWorkout={handleCompleteWorkout}
             onClose={() => setFocusOpen(false)}

@@ -206,7 +206,7 @@ export function ToolsScreen() {
   };
 
   return (
-    <div className="space-y-4 pb-6">
+    <div className="space-y-4 pb-6 animate-tab-enter">
       {/* Pro Tools Hub Header */}
       <div className="px-0.5 space-y-1">
         <div className="flex items-center justify-between gap-2">
@@ -235,7 +235,7 @@ export function ToolsScreen() {
               key={card.id}
               type="button"
               onClick={() => handleOpenTool(card.id)}
-              className={`pro-card rounded-2xl p-4 border bg-gradient-to-br text-left flex flex-col justify-between gap-3.5 min-h-[154px] transition-all duration-200 active:scale-[0.98] group ${card.cardTone}`}
+              className={`btn-spring pro-card rounded-2xl p-4 border bg-gradient-to-br text-left flex flex-col justify-between gap-3.5 min-h-[154px] transition-all duration-200 group ${card.cardTone}`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div

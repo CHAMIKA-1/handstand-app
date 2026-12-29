@@ -240,7 +240,7 @@ export function DailyScreen({ initialSubTab = 'routine' }) {
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveTab(tab.id)}
-              className={`min-h-[42px] rounded-xl px-2 py-1.5 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all duration-200 ${
+              className={`btn-spring min-h-[42px] rounded-xl px-2 py-1.5 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all duration-200 ${
                 isActive
                   ? 'bg-gradient-to-r from-[#06B6D4]/25 via-[#22C55E]/20 to-[#39FF14]/20 border border-cyan-400/60 text-zinc-50 shadow-[0_0_16px_rgba(6,182,212,0.22)]'
                   : 'border border-transparent text-zinc-400 hover:text-zinc-100'
@@ -259,16 +259,18 @@ export function DailyScreen({ initialSubTab = 'routine' }) {
       {loading ? (
         <PageLoadingSkeleton />
       ) : activeTab === 'routine' ? (
-        <DailyRoutineTab
-          todayLog={todayRoutineLog}
-          streak={routineStreak}
-          routinePrefs={routinePrefs}
-          onToggleItem={handleToggleRoutine}
-          onSaveRoutinePrefs={handleSaveRoutinePrefs}
-          onJumpToStrength={() => navigate('/strength')}
-        />
+        <div key="routine" className="animate-tab-enter">
+          <DailyRoutineTab
+            todayLog={todayRoutineLog}
+            streak={routineStreak}
+            routinePrefs={routinePrefs}
+            onToggleItem={handleToggleRoutine}
+            onSaveRoutinePrefs={handleSaveRoutinePrefs}
+            onJumpToStrength={() => navigate('/strength')}
+          />
+        </div>
       ) : activeTab === 'bulk' ? (
-        <div className="space-y-4">
+        <div key="bulk" className="space-y-4 animate-tab-enter">
           <BulkProgressTab
             userId={userId}
             weightLogs={weightLogs}
@@ -291,7 +293,7 @@ export function DailyScreen({ initialSubTab = 'routine' }) {
           <FreestandingProgressChart holds={holds} />
         </div>
       ) : (
-        <div className="space-y-4">
+        <div key="recovery" className="space-y-4 animate-tab-enter">
           <MuscleRecoveryMap
             handstandLogs={workoutLogs}
             strengthLogs={strengthLogs}

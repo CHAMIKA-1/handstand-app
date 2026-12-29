@@ -2,12 +2,16 @@ import { Suspense, lazy, useState, useMemo, useEffect, useCallback } from 'react
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
+  CheckCircle2,
+  ChevronRight,
   Compass,
+  Dumbbell,
   Flame,
   GitBranch,
   Layers,
   ShieldAlert,
   Sun,
+  Target,
   Timer,
 } from 'lucide-react';
 import workoutPlan from '../../data/workoutPlan.json';
@@ -21,7 +25,16 @@ import {
   fetchStrengthWorkoutLogs,
   getLocalWorkoutLogs,
 } from '../strength/strengthRepo';
-import { TRAINING_SPLIT_MODES } from '../strength/strengthData';
+import {
+  DAYS_PER_STRENGTH_LEVEL,
+  TRAINING_SPLIT_MODES,
+  getStrengthDayPlan,
+} from '../strength/strengthData';
+import {
+  buildDefaultStrengthProgression,
+  fetchStrengthProgression,
+  getLocalStrengthProgression,
+} from '../strength/strengthProgressionRepo';
 import { getFreestandingHolds } from '../health/trackingRepo';
 import { computeAthleteXpAndRank } from '../gamification/xpRankEngine';
 import {
@@ -73,6 +86,7 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
     strengthLogs: [],
     routineHistory: [],
     expressLogs: [],
+    strengthProgression: buildDefaultStrengthProgression(''),
   });
 
   useEffect(() => {
@@ -84,27 +98,39 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
 
   const loadExtraStats = useCallback(() => {
     if (!user?.id) {
-      setExtraStats({ holds: [], strengthLogs: [], routineHistory: [], expressLogs: [] });
+      setExtraStats({
+        holds: [],
+        strengthLogs: [],
+        routineHistory: [],
+        expressLogs: [],
+        strengthProgression: buildDefaultStrengthProgression(''),
+      });
       return;
     }
     const localExpress = getExpressWorkoutLogs(user.id);
     const localStrength = getLocalWorkoutLogs(user.id);
+    const localStrengthProg = getLocalStrengthProgression(user.id);
     setExtraStats((prev) => ({
       ...prev,
       strengthLogs: prev.strengthLogs.length ? prev.strengthLogs : localStrength,
       expressLogs: localExpress,
+      strengthProgression: prev.strengthProgression?.user_id === user.id
+        ? prev.strengthProgression
+        : localStrengthProg,
     }));
 
     Promise.all([
       getFreestandingHolds(user.id).catch(() => []),
       fetchStrengthWorkoutLogs(user.id, 120).catch(() => localStrength),
       fetchDailyRoutineHistory(user.id, 90).catch(() => ({ history: [] })),
-    ]).then(([holds, sLogs, routineRes]) => {
+      fetchStrengthProgression(user.id).catch(() => localStrengthProg),
+    ]).then(([holds, sLogs, routineRes, sProg]) => {
       setExtraStats({
         holds: Array.isArray(holds) ? holds : [],
         strengthLogs: Array.isArray(sLogs) ? sLogs : [],
         routineHistory: Array.isArray(routineRes?.history) ? routineRes.history : [],
         expressLogs: getExpressWorkoutLogs(user.id),
+        strengthProgression: sProg || localStrengthProg,
       });
     });
   }, [user?.id]);
@@ -174,7 +200,7 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
   );
 
   const todayStr = toLocalDateString();
-  const trainedToday = useMemo(() => {
+  const { handstandDoneToday, strengthDoneToday, trainedToday } = useMemo(() => {
     const hsToday = (workoutLogs || []).some(
       (l) => (l?.completed_on || (l?.completed_at ? toLocalDateString(l.completed_at) : null)) === todayStr
     );
@@ -184,8 +210,21 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
     const expToday = (extraStats.expressLogs || []).some(
       (l) => (l?.completed_on || (l?.completed_at ? toLocalDateString(l.completed_at) : null)) === todayStr
     );
-    return hsToday || strToday || expToday;
+    return {
+      handstandDoneToday: hsToday || expToday,
+      strengthDoneToday: strToday,
+      trainedToday: hsToday || strToday || expToday,
+    };
   }, [workoutLogs, extraStats.strengthLogs, extraStats.expressLogs, todayStr]);
+
+  const strengthUnlockedDay = Number(extraStats.strengthProgression?.unlocked_day) || 1;
+  const strengthTodayPlan = useMemo(
+    () => getStrengthDayPlan(strengthUnlockedDay),
+    [strengthUnlockedDay]
+  );
+  const strengthLevelPct = Math.round(
+    (strengthTodayPlan.dayInLevel / DAYS_PER_STRENGTH_LEVEL) * 100
+  );
 
   const splitMode =
     appProfile?.training_split_mode === TRAINING_SPLIT_MODES.COMBINED
@@ -282,7 +321,7 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
           role="tab"
           aria-selected={subTab === 'today'}
           onClick={() => setSubTab('today')}
-          className={`min-h-[40px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+          className={`btn-spring min-h-[40px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
             subTab === 'today'
               ? 'bg-gradient-to-r from-[#22C55E] to-[#39FF14] text-zinc-950 shadow-[0_0_16px_rgba(57,255,20,0.28)]'
               : 'text-zinc-400 hover:text-zinc-100'
@@ -300,7 +339,7 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
             setSubTab('roadmap');
             setFreestandingOpen(false);
           }}
-          className={`min-h-[40px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+          className={`btn-spring min-h-[40px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
             subTab === 'roadmap'
               ? 'bg-gradient-to-r from-[#06B6D4] to-[#38BDF8] text-zinc-950 shadow-[0_0_16px_rgba(6,182,212,0.3)]'
               : 'text-zinc-400 hover:text-zinc-100'
@@ -312,11 +351,13 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
       </div>
 
       {subTab === 'roadmap' ? (
-        <Suspense fallback={<PageLoadingSkeleton />}>
-          <RoadmapScreen />
-        </Suspense>
+        <div key="roadmap" className="animate-tab-enter">
+          <Suspense fallback={<PageLoadingSkeleton />}>
+            <RoadmapScreen />
+          </Suspense>
+        </div>
       ) : (
-        <>
+        <div key="today" className="space-y-4 animate-tab-enter">
           {/* Compact Personal Greeting Header (Avatar, Greeting, Streak/Freeze, Mon-Sun Strip) */}
           <HomeGreetingHeader
             appProfile={appProfile}
@@ -329,36 +370,159 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
             onOpenFreeze={() => setFreezeOpen(true)}
           />
 
-          {/* Sleek Subtle AM / PM Split Pill (1-Tap Toggle: Split vs Combined) */}
-          <button
-            type="button"
-            onClick={handleToggleSplitMode}
-            className="w-full px-3.5 py-2 rounded-2xl bg-[#090F1B]/95 border border-white/10 hover:border-cyan-400/45 flex items-center justify-between gap-2 text-left transition-all active:scale-[0.99]"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <span
-                className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+          {/* V6: Compact "Today's Mission" AM/PM Home Hub Card */}
+          <section className="pro-card rounded-2xl p-3.5 border border-white/12 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Target size={13} className="text-cyan-400 shrink-0" />
+                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-200 truncate">
+                  {t('v6.todaysMission')}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleToggleSplitMode}
+                className="btn-spring inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.05] border border-white/12 hover:border-cyan-400/50 text-[10px] font-mono font-bold text-cyan-300 shrink-0"
+                title={
                   splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
-                    ? 'bg-cyan-500/15 border border-cyan-400/40 text-cyan-300'
-                    : 'bg-amber-500/15 border border-amber-400/40 text-amber-300'
-                }`}
+                    ? t('split.amPmDesc')
+                    : t('split.combinedDesc')
+                }
               >
                 {splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM ? (
-                  <Sun size={12} />
+                  <Sun size={11} className="text-cyan-300" />
                 ) : (
-                  <Layers size={12} />
+                  <Layers size={11} className="text-amber-300" />
                 )}
-              </span>
-              <span className="text-[11px] font-bold text-zinc-200 truncate">
-                {splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
-                  ? t('split.amPmPill')
-                  : t('split.combinedPill')}
-              </span>
+                <span>
+                  {splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
+                    ? t('split.amPmShort')
+                    : t('split.combinedShort')}
+                </span>
+              </button>
             </div>
-            <span className="text-[10px] font-mono font-bold text-cyan-300 shrink-0">
-              {t('split.switchLabel')}
-            </span>
-          </button>
+
+            <div className="grid grid-cols-1 gap-2">
+              {/* Row 1: AM / Part 1 — Handstand Target */}
+              <Link
+                to={
+                  currentDayInfo?.type === 'rest' || currentDayInfo?.type === 'test'
+                    ? `/day/${unlockedDay}`
+                    : `/day/${unlockedDay}?guided=1`
+                }
+                className={`btn-spring rounded-xl px-3 py-2.5 border flex items-center justify-between gap-2.5 transition-colors ${
+                  handstandDoneToday
+                    ? 'bg-emerald-500/[0.08] border-emerald-400/35'
+                    : 'bg-white/[0.03] border-white/10 hover:border-emerald-400/45'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                      handstandDoneToday
+                        ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-300'
+                        : 'bg-emerald-500/12 border border-emerald-400/30 text-[#39FF14]'
+                    }`}
+                  >
+                    <Flame size={15} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[9px] font-mono font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300">
+                        {splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
+                          ? t('v6.amTag')
+                          : t('v6.part1Tag')}
+                      </span>
+                      <span className="text-xs font-black text-zinc-100 truncate">
+                        Handstand • Day {unlockedDay}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-zinc-400 truncate mt-0.5">
+                      Phase {currentDayInfo?.phase || 1} — {currentDayInfo?.title || 'Skill Focus'}
+                    </p>
+                  </div>
+                </div>
+
+                {handstandDoneToday ? (
+                  <span className="animate-check-pop inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-mono font-bold shrink-0">
+                    <CheckCircle2 size={12} />
+                    <span>{t('v6.missionDone')}</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-full bg-[#39FF14]/15 border border-[#39FF14]/45 text-[#39FF14] text-[10px] font-mono font-bold shrink-0">
+                    <span>{t('v6.missionStart')}</span>
+                    <ChevronRight size={12} />
+                  </span>
+                )}
+              </Link>
+
+              {/* Row 2: PM / Part 2 — Strength Target + Level Progress */}
+              <Link
+                to="/strength"
+                className={`btn-spring rounded-xl px-3 py-2.5 border flex items-center justify-between gap-2.5 transition-colors ${
+                  strengthDoneToday
+                    ? 'bg-emerald-500/[0.08] border-emerald-400/35'
+                    : 'bg-white/[0.03] border-white/10 hover:border-amber-400/45'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <span
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                      strengthDoneToday
+                        ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-300'
+                        : 'bg-amber-500/12 border border-amber-400/30 text-amber-300'
+                    }`}
+                  >
+                    <Dumbbell size={15} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[9px] font-mono font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 shrink-0">
+                        {splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
+                          ? t('v6.pmTag')
+                          : t('v6.part2Tag')}
+                      </span>
+                      <span className="text-xs font-black text-zinc-100 truncate">
+                        L{strengthTodayPlan.level} • Day {strengthTodayPlan.programDay} ({strengthTodayPlan.name})
+                      </span>
+                    </div>
+                    <div className="mt-1 space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-zinc-400">
+                        <span className="truncate">
+                          {t('v6.missionLevelProgress', {
+                            day: strengthTodayPlan.dayInLevel,
+                            level: strengthTodayPlan.level,
+                          })}
+                        </span>
+                        <span className="text-amber-300/90 font-bold tabular-nums shrink-0">
+                          {strengthLevelPct}%
+                        </span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-zinc-800/90 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-amber-400 to-cyan-400 transition-all duration-300"
+                          style={{ width: `${Math.max(4, strengthLevelPct)}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {strengthDoneToday ? (
+                  <span className="animate-check-pop inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-mono font-bold shrink-0">
+                    <CheckCircle2 size={12} />
+                    <span>{t('v6.missionDone')}</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/45 text-amber-300 text-[10px] font-mono font-bold shrink-0">
+                    <span>{t('v6.missionStart')}</span>
+                    <ChevronRight size={12} />
+                  </span>
+                )}
+              </Link>
+            </div>
+          </section>
 
           {freestandingOpen ? (
             /* Freestanding Hold Quick Timer View */
@@ -443,7 +607,7 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
               </div>
             </>
           )}
-        </>
+        </div>
       )}
 
       {/* Celebratory Unlock Modal when completing Rest Day */}

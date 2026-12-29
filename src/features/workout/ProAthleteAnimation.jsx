@@ -25,6 +25,7 @@ export const ProAthleteAnimation = memo(function ProAthleteAnimation({
   exerciseName,
   isPlaying = true,
   isRest = false,
+  defaultSpeed = 1,
   showControls = true,
 }) {
   const uid = useId().replace(/:/g, '');
@@ -33,7 +34,7 @@ export const ProAthleteAnimation = memo(function ProAthleteAnimation({
   const baseCycleMs = animConfig.cycleMs || 2600;
 
   const [localPlaying, setLocalPlaying] = useState(isPlaying);
-  const [speed, setSpeed] = useState(1); // 1 | 0.5
+  const [speed, setSpeed] = useState(defaultSpeed === 0.5 ? 0.5 : 1); // 1 | 0.5
   const [isVisible, setIsVisible] = useState(true);
   const [progress, setProgress] = useState(0);
 
@@ -43,6 +44,10 @@ export const ProAthleteAnimation = memo(function ProAthleteAnimation({
   useEffect(() => {
     setLocalPlaying(isPlaying);
   }, [isPlaying]);
+
+  useEffect(() => {
+    setSpeed(defaultSpeed === 0.5 ? 0.5 : 1);
+  }, [defaultSpeed, exerciseId]);
 
   useEffect(() => {
     setProgress(0);
@@ -152,21 +157,24 @@ export const ProAthleteAnimation = memo(function ProAthleteAnimation({
       >
         <defs>
           <linearGradient id={torsoGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#e2e8f0" />
-            <stop offset="100%" stopColor="#64748b" />
+            <stop offset="0%" stopColor="#f1f5f9" />
+            <stop offset="55%" stopColor="#94a3b8" />
+            <stop offset="100%" stopColor="#475569" />
           </linearGradient>
           <linearGradient id={limbGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#f8fafc" />
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="65%" stopColor="#cbd5e1" />
             <stop offset="100%" stopColor="#94a3b8" />
           </linearGradient>
+          {/* Vivid crimson-red primary muscle pulse & cyan stabilizer glow */}
           <radialGradient id={neonGradId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#39FF14" stopOpacity="0.72" />
-            <stop offset="65%" stopColor="#39FF14" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#39FF14" stopOpacity="0" />
+            <stop offset="0%" stopColor="#F43F5E" stopOpacity="0.82" />
+            <stop offset="58%" stopColor="#FB7185" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#F43F5E" stopOpacity="0" />
           </radialGradient>
           <radialGradient id={cyanGradId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.72" />
-            <stop offset="65%" stopColor="#22d3ee" stopOpacity="0.22" />
+            <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.78" />
+            <stop offset="60%" stopColor="#22d3ee" stopOpacity="0.24" />
             <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
           </radialGradient>
         </defs>
@@ -180,8 +188,8 @@ export const ProAthleteAnimation = memo(function ProAthleteAnimation({
           playState={playState}
         />
 
-        {/* Far-side / Back Limbs (darker shaded depth layer) */}
-        <g fill="#334155" stroke="#1e293b" strokeWidth="0.65" opacity="0.88">
+        {/* Far-side / Back Limbs (deep shaded anatomical depth separation) */}
+        <g fill="#1e293b" stroke="#0f172a" strokeWidth="0.8" opacity="0.72">
           <path d={backThigh} />
           <path d={backCalf} />
           <path d={backFoot} />
@@ -199,13 +207,13 @@ export const ProAthleteAnimation = memo(function ProAthleteAnimation({
             cy={pose.head[1]}
             r="8.4"
             fill={`url(#${torsoGradId})`}
-            stroke="#cbd5e1"
-            strokeWidth="1"
+            stroke="#e2e8f0"
+            strokeWidth="1.05"
           />
         </g>
 
-        {/* Near-side / Front Limbs (high-contrast foreground studio highlight) */}
-        <g fill={`url(#${limbGradId})`} stroke="#f8fafc" strokeOpacity="0.32" strokeWidth="0.65">
+        {/* Near-side / Front Limbs (bright foreground studio contrast) */}
+        <g fill={`url(#${limbGradId})`} stroke="#ffffff" strokeOpacity="0.4" strokeWidth="0.7">
           <path d={frontThigh} />
           <path d={frontCalf} />
           <path d={frontFoot} />
