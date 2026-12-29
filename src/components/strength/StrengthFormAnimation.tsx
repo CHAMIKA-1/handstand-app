@@ -9,6 +9,8 @@ import {
   type PropWeightTier,
   type StrengthExerciseAnimationSpec,
 } from './strengthAnimationsData';
+import { ProAthleteRigSVG } from '../animations/ProAthleteRigSVG';
+import { hasProRigAnimation } from '../animations/proRigPoses';
 
 export interface StrengthFormAnimationProps {
   exerciseId: string;
@@ -22,6 +24,7 @@ export interface StrengthFormAnimationProps {
   compact?: boolean;
   primaryColor?: string;
   secondaryColor?: string;
+  videoSrc?: string | null;
 }
 
 const FLOOR_Y = 138;
@@ -588,7 +591,7 @@ function getFrontMuscleAnchors(
     .filter((v): v is { key: string; x: number; y: number; r: number; tone: 'amber' | 'cyan' } => Boolean(v));
 }
 
-export const StrengthFormAnimation = memo(function StrengthFormAnimation({
+const LegacyStrengthFormAnimation = memo(function LegacyStrengthFormAnimation({
   exerciseId,
   exerciseName,
   cues = [],
@@ -1333,6 +1336,39 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation({
       )}
     </div>
   );
+});
+
+/**
+ * Unified Strength Form Animation entry point.
+ * Automatically renders the Pro 2-Bone IK Anatomical Rig (`ProAthleteRigSVG`) for
+ * migrated benchmark exercises (inheriting Play/Pause, 1x/0.5x Slow-Mo, Level 3+
+ * `slowTempo`, and My Gear badges), while keeping all other exercises on the legacy renderer.
+ */
+export const StrengthFormAnimation = memo(function StrengthFormAnimation(
+  props: StrengthFormAnimationProps
+) {
+  if (hasProRigAnimation(props.exerciseId) || props.videoSrc) {
+    return (
+      <ProAthleteRigSVG
+        exerciseId={props.exerciseId}
+        exerciseName={props.exerciseName}
+        variant="strength"
+        isPlaying={props.defaultPlaying ?? true}
+        defaultSpeed={props.defaultSpeed ?? 1}
+        slowTempo={props.slowTempo ?? false}
+        showControls={true}
+        cues={props.cues}
+        musclesLabel={props.musclesLabel}
+        gearBadgeLabel={props.gearBadgeLabel}
+        compact={props.compact ?? false}
+        primaryColor={props.primaryColor ?? '#F59E0B'}
+        secondaryColor={props.secondaryColor ?? '#06B6D4'}
+        videoSrc={props.videoSrc ?? null}
+      />
+    );
+  }
+
+  return <LegacyStrengthFormAnimation {...props} />;
 });
 
 export default StrengthFormAnimation;

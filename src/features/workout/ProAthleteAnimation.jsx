@@ -10,6 +10,8 @@ import {
   getAlignmentGuide,
 } from './silhouetteGeometry';
 import { ProAthleteStage } from './ProAthleteStage';
+import { ProAthleteRigSVG } from '../../components/animations/ProAthleteRigSVG';
+import { hasProRigAnimation } from '../../components/animations/proRigPoses';
 
 const DEFAULT_ANIM = {
   cycleMs: 2600,
@@ -20,7 +22,7 @@ const DEFAULT_ANIM = {
   ],
 };
 
-export const ProAthleteAnimation = memo(function ProAthleteAnimation({
+const LegacyProAthleteAnimation = memo(function LegacyProAthleteAnimation({
   exerciseId,
   exerciseName,
   isPlaying = true,
@@ -284,5 +286,47 @@ export const ProAthleteAnimation = memo(function ProAthleteAnimation({
         </div>
       )}
     </div>
+  );
+});
+
+/**
+ * Unified Handstand Form Animation entry point.
+ * Automatically renders the Pro 2-Bone IK Anatomical Rig (`ProAthleteRigSVG`) for
+ * migrated exercises (or custom `videoSrc`), while preserving the legacy renderer
+ * untouched for all remaining exercises until Steps 2–4.
+ */
+export const ProAthleteAnimation = memo(function ProAthleteAnimation({
+  exerciseId,
+  exerciseName,
+  isPlaying = true,
+  isRest = false,
+  defaultSpeed = 1,
+  showControls = true,
+  videoSrc = null,
+}) {
+  if (hasProRigAnimation(exerciseId) || videoSrc) {
+    return (
+      <ProAthleteRigSVG
+        exerciseId={exerciseId}
+        exerciseName={exerciseName}
+        variant="handstand"
+        isPlaying={isPlaying}
+        isRest={isRest}
+        defaultSpeed={defaultSpeed}
+        showControls={showControls}
+        videoSrc={videoSrc}
+      />
+    );
+  }
+
+  return (
+    <LegacyProAthleteAnimation
+      exerciseId={exerciseId}
+      exerciseName={exerciseName}
+      isPlaying={isPlaying}
+      isRest={isRest}
+      defaultSpeed={defaultSpeed}
+      showControls={showControls}
+    />
   );
 });

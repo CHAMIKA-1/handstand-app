@@ -15,6 +15,7 @@ import {
 import { computeHoldStats, isNewPersonalBest } from './freestandingEngine';
 import { FreestandingStopwatchCard } from './FreestandingStopwatchCard';
 import { FreestandingProgressChart } from './FreestandingProgressChart';
+import { ProAthleteAnimation } from './ProAthleteAnimation';
 import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
 import { triggerConfettiBurst } from '../../components/common/ConfettiBurst';
 import { triggerCelebrateHaptic } from '../../lib/haptics';
@@ -173,6 +174,23 @@ export function FreestandingHoldView() {
         onDiscard={() => setMode('idle')}
         onSaveHold={handleSaveHold}
       />
+
+      {/* Pro 2D Anatomical Freestanding Alignment Reference (pauses automatically while holding) */}
+      <div className="pro-card rounded-2xl p-3 space-y-2 border border-white/10">
+        <div className="flex items-center justify-between px-1 text-[10px] font-mono">
+          <span className="font-bold uppercase tracking-wider text-cyan-300">
+            Freestanding Alignment Guide
+          </span>
+          <span className="text-zinc-400">Wrists • Shoulders • Hips • Toes</span>
+        </div>
+        <div className="rounded-xl overflow-hidden border border-white/10 h-48 bg-[#060A10]">
+          <ProAthleteAnimation
+            exerciseId="freestanding_attempts"
+            exerciseName="Freestanding Handstand"
+            isPlaying={mode === 'idle'}
+          />
+        </div>
+      </div>
 
       {/* Form-Check Alignment Camera Launcher */}
       <button
