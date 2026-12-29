@@ -329,17 +329,30 @@ export function LeaderboardModal({
               <p className="text-xs font-mono">{t('leaderboard.loading')}</p>
             </div>
           ) : entries.length === 0 ? (
-            /* Clean Empty State */
-            <div className="rounded-2xl bg-[#070C15] border border-white/10 p-6 text-center space-y-2.5">
+            /* Clean Empty State with Direct 1-Tap Opt-In CTA */
+            <div className="rounded-2xl bg-[#070C15] border border-white/10 p-6 text-center space-y-3">
               <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-500/15 border border-amber-400/40 text-amber-300 flex items-center justify-center">
                 <Users size={22} strokeWidth={2} />
               </div>
-              <h3 className="text-sm font-black text-zinc-100">
-                {t('leaderboard.emptyTitle')}
-              </h3>
-              <p className="text-xs text-zinc-400 leading-relaxed max-w-xs mx-auto">
-                {t('leaderboard.emptyDesc')}
-              </p>
+              <div className="space-y-1">
+                <h3 className="text-sm font-black text-zinc-100">
+                  {t('leaderboard.emptyTitle')}
+                </h3>
+                <p className="text-xs text-zinc-400 leading-relaxed max-w-xs mx-auto">
+                  {t('leaderboard.emptyDesc')}
+                </p>
+              </div>
+              {!optedIn && (
+                <button
+                  type="button"
+                  onClick={handleToggleOptIn}
+                  disabled={toggling}
+                  className="min-h-[40px] px-4 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#FACC15] text-zinc-950 font-black text-xs inline-flex items-center gap-1.5 shadow-[0_0_16px_rgba(245,158,11,0.28)] hover:brightness-105 active:scale-[0.97] transition-all disabled:opacity-60"
+                >
+                  <ShieldCheck size={14} />
+                  <span>{t('v7.emptyLeaderboardCta')}</span>
+                </button>
+              )}
             </div>
           ) : (
             <div className="space-y-4">

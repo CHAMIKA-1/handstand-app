@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Award, CheckCircle2, Flame, LockOpen, Sparkles, Wind, X } from 'lucide-react';
 import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
+import { SessionRecapBanner } from '../../components/workout/SessionRecapBanner';
 import { triggerConfettiBurst } from '../../components/common/ConfettiBurst';
 import { useLanguage } from '../i18n/LanguageContext';
 
@@ -25,6 +26,11 @@ export function HandstandUnlockModal({
   unlockedNextDay,
   streak = 0,
   isReplay = false,
+  setsCompleted = 0,
+  totalSets = 0,
+  musclesTrained = [],
+  prevXp = 0,
+  xpEarned = 100,
   onGoToNextDay,
   onClose,
 }) {
@@ -40,6 +46,11 @@ export function HandstandUnlockModal({
   if (!open) return null;
 
   const isProgramComplete = !isReplay && completedDay >= 182;
+  const sessionGrade = !totalSets || setsCompleted >= totalSets ? 'S' : 'A+';
+  const defaultMuscles =
+    Array.isArray(musclesTrained) && musclesTrained.length > 0
+      ? musclesTrained
+      : ['Wrists', 'Shoulders', 'Core', 'Balance'];
 
   const modalContent = (
     <div
@@ -48,7 +59,7 @@ export function HandstandUnlockModal({
       aria-modal="true"
       aria-label={isReplay ? 'Practice Complete' : 'Day Unlocked'}
     >
-      <div className="relative w-full max-w-sm pro-card rounded-3xl p-5 border border-emerald-400/35 overflow-hidden celebration-modal-in">
+      <div className="relative w-full max-w-sm max-h-[90dvh] overflow-y-auto pro-card rounded-3xl p-5 border border-emerald-400/35 celebration-modal-in">
         {/* Radial burst particles */}
         <div className="pointer-events-none absolute left-1/2 top-20 -translate-x-1/2 -translate-y-1/2">
           {BURST_DOTS.map((p, idx) => (
@@ -134,6 +145,14 @@ export function HandstandUnlockModal({
                   : `Day ${completedDay} is marked complete and your streak has been updated.`}
             </p>
           </div>
+
+          {/* Pro Session Recap: S / A+ Grade, Animated XP Bar & Muscles Trained */}
+          <SessionRecapBanner
+            grade={sessionGrade}
+            xpEarned={xpEarned}
+            prevXp={prevXp}
+            musclesTrained={defaultMuscles}
+          />
 
           {!isReplay && (
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#070C14]/90 border border-white/10 text-xs font-mono font-bold text-orange-300">

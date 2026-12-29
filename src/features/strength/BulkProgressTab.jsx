@@ -293,10 +293,30 @@ export function BulkProgressTab({
         </div>
 
         {chart.points.length === 0 ? (
-          <div className="h-36 rounded-xl bg-[#070C14] border border-white/10 flex items-center justify-center text-center px-5">
-            <p className="text-xs text-zinc-500">
-              Log your first weigh-in above to plot your bulk progression curve.
-            </p>
+          <div className="rounded-xl bg-[#070C14] border border-white/10 p-5 flex flex-col items-center justify-center text-center space-y-2.5">
+            <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-400/35 text-amber-300 flex items-center justify-center">
+              <Scale size={20} strokeWidth={2} />
+            </div>
+            <div className="space-y-0.5 max-w-xs">
+              <p className="text-xs font-black text-zinc-100">{t('v7.emptyBulkTitle')}</p>
+              <p className="text-[11px] text-zinc-400 leading-relaxed">
+                {t('v7.emptyBulkDesc')}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const input = typeof document !== 'undefined' ? document.getElementById('bulk-weight-kg') : null;
+                if (input) {
+                  input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  input.focus();
+                }
+              }}
+              className="min-h-[36px] px-3.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 hover:bg-amber-500/30 text-[11px] font-bold inline-flex items-center gap-1.5 transition-all active:scale-[0.97]"
+            >
+              <Plus size={13} />
+              <span>{t('v7.emptyBulkCta')}</span>
+            </button>
           </div>
         ) : (
           <svg

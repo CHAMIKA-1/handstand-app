@@ -31,6 +31,7 @@ import {
   TOTAL_STRENGTH_DAYS,
   formatKg,
   getStrengthDayPlan,
+  isBodyweightOnlyGear,
   normalizeStrengthGear,
 } from './strengthData';
 import { buildHydratedSwapExercise } from './exerciseSwaps';
@@ -51,6 +52,7 @@ import {
   PlankHoldTimer,
 } from './StrengthTimerControls';
 import { FloatingRestBar } from '../../components/workout/FloatingRestBar';
+import { SessionRecapBanner } from '../../components/workout/SessionRecapBanner';
 import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
 import { triggerConfettiBurst } from '../../components/common/ConfettiBurst';
 import { computeLiveStrengthSessionVolume } from '../analytics/fitnessWrappedEngine';
@@ -103,6 +105,19 @@ function buildInitialSets(exercises, savedDraft) {
   return map;
 }
 
+function getStrengthFocusTags(cycleDay) {
+  switch (Number(cycleDay)) {
+    case 1:
+      return ['Chest', 'Front/Side Delts', 'Triceps', 'Wrists', 'Abs'];
+    case 2:
+      return ['Lats', 'Mid-Back', 'Traps', 'Biceps', 'Grip'];
+    case 3:
+      return ['Quads', 'Glutes', 'Hamstrings', 'Calves', 'Core'];
+    default:
+      return ['Thoracic', 'Wrists', 'Hips', 'Breathwork'];
+  }
+}
+
 function StrengthUnlockModal({ summary, onClose, onGoToNextDay, onOpenBreathing }) {
   useEffect(() => {
     if (!summary || typeof document === 'undefined') return undefined;
@@ -116,6 +131,11 @@ function StrengthUnlockModal({ summary, onClose, onGoToNextDay, onOpenBreathing 
   if (!summary) return null;
   const theme = getDayTheme(summary.cycleDay);
   const nextPlan = getStrengthDayPlan(summary.unlockedNextDay);
+  const sessionGrade = summary.setsCompleted >= summary.totalSets ? 'S' : 'A+';
+  const recapMuscles =
+    Array.isArray(summary.musclesTrained) && summary.musclesTrained.length > 0
+      ? summary.musclesTrained
+      : getStrengthFocusTags(summary.cycleDay);
 
   const modalContent = (
     <div
@@ -195,6 +215,14 @@ function StrengthUnlockModal({ summary, onClose, onGoToNextDay, onOpenBreathing 
               </p>
             )}
           </div>
+
+          {/* Pro Session Recap: S / A+ Grade, Animated XP Bar & Muscles Trained */}
+          <SessionRecapBanner
+            grade={sessionGrade}
+            xpEarned={100}
+            prevXp={summary.prevXp || 0}
+            musclesTrained={recapMuscles}
+          />
 
           <div className="grid grid-cols-3 gap-2 pt-1 tabular-nums">
             <div className="rounded-xl bg-[#070C16]/90 border border-white/10 p-2.5">
@@ -313,6 +341,7 @@ export function StrengthWorkoutTab({
   strengthProgression,
   gearConfig = DEFAULT_STRENGTH_GEAR,
   workoutLogs = [],
+  handstandCompletedCount = 0,
   onWorkoutCompleted,
   onReturnToActiveDay,
   onOpenGearTab,
@@ -321,6 +350,10 @@ export function StrengthWorkoutTab({
 }) {
   const { t, getExerciseSubtitle } = useLanguage();
   const normalizedGear = useMemo(() => normalizeStrengthGear(gearConfig), [gearConfig]);
+  const isBodyweightMode = useMemo(
+    () => isBodyweightOnlyGear(normalizedGear),
+    [normalizedGear]
+  );
   const unlockedDay = Number(strengthProgression?.unlocked_day) || 1;
   const completedSet = useMemo(
     () =>
@@ -665,6 +698,8 @@ export function StrengthWorkoutTab({
         durationMinutes: elapsedMin,
         isReplay: progRes.wasReplay,
         endlessMasteryUnlocked: progRes.endlessMasteryUnlocked,
+        musclesTrained: getStrengthFocusTags(dayPlan.cycleDay),
+        prevXp: handstandCompletedCount * 100 + (workoutLogs?.length || 0) * 100,
       });
 
       onWorkoutCompleted?.({
@@ -767,8 +802,9 @@ export function StrengthWorkoutTab({
 
       {/* Hero Active Strength Day Card */}
       <div
-        className={`relative overflow-hidden strength-card rounded-2xl p-4 space-y-3 border transition-all duration-300 ${dayTheme.borderAccent}`}
+        className={`relative overflow-hidden strength-card rounded-3xl p-4 sm:p-5 space-y-3 border border-t-white/25 bg-[radial-gradient(ellipse_92%_58%_at_18%_0%,rgba(245,158,11,0.16),rgba(6,182,212,0.1)_46%,rgba(8,12,20,0.96)_88%)] shadow-[0_14px_40px_rgba(0,0,0,0.55)] transition-all duration-300 ${dayTheme.borderAccent}`}
       >
+        <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-amber-300/65 to-transparent" />
         <div className={`pointer-events-none absolute inset-0 ${dayTheme.headerAura}`} />
 
         <div className="relative flex items-center justify-between gap-2 flex-wrap">
@@ -807,6 +843,30 @@ export function StrengthWorkoutTab({
               {completedSets}/{totalSets}
             </p>
             <p className="text-[10px] text-zinc-500">Sets</p>
+          </div>
+        </div>
+
+        {/* Today's Focus Micro-Strip (3-Second Clarity) */}
+        <div className="relative rounded-2xl bg-[#060B14]/88 border border-white/[0.09] px-3 py-2.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">
+              <Sparkles size={11} />
+              <span>{t('v7.todaysFocus')}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-cyan-200 tabular-nums">
+              <Clock size={11} className="text-cyan-400" />
+              <span>{dayPlan.isRestDay ? '~15 min' : '~45 min'}</span>
+            </span>
+          </div>
+          <div className="flex items-center flex-wrap gap-1.5">
+            {getStrengthFocusTags(dayPlan.cycleDay).map((tag) => (
+              <span
+                key={tag}
+                className="px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500/14 to-cyan-500/14 border border-amber-400/30 text-[10px] font-semibold text-amber-100"
+              >
+                {tag}
+              </span>
+            ))}
           </div>
         </div>
 
@@ -857,9 +917,22 @@ export function StrengthWorkoutTab({
             <button
               type="button"
               onClick={onOpenGearTab}
-              className="ml-auto px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-400/40 text-[10px] font-mono font-bold text-amber-200 hover:bg-amber-500/25 transition-colors"
+              className={`ml-auto px-2 py-0.5 rounded-lg border text-[10px] font-mono font-bold transition-colors inline-flex items-center gap-1 ${
+                isBodyweightMode
+                  ? 'bg-emerald-500/18 border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/25'
+                  : 'bg-amber-500/15 border-amber-400/40 text-amber-200 hover:bg-amber-500/25'
+              }`}
             >
-              My Gear: {formatKg(normalizedGear.heavy)}/{formatKg(normalizedGear.pair)}/{formatKg(normalizedGear.light)}/{formatKg(normalizedGear.plate)}kg
+              {isBodyweightMode ? (
+                <>
+                  <Flame size={10} />
+                  <span>{t('v7.bwModeActive')}</span>
+                </>
+              ) : (
+                <span>
+                  My Gear: {formatKg(normalizedGear.heavy)}/{formatKg(normalizedGear.pair)}/{formatKg(normalizedGear.light)}/{formatKg(normalizedGear.plate)}kg
+                </span>
+              )}
             </button>
           )}
         </div>
@@ -1055,7 +1128,13 @@ export function StrengthWorkoutTab({
                         >
                           {exercise.sets} × {exercise.repsLabel}
                         </span>
-                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-200">
+                        <span
+                          className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
+                            exercise.gearBadge === 'Bodyweight Mode'
+                              ? 'bg-emerald-500/18 border-emerald-400/50 text-emerald-200'
+                              : 'bg-amber-500/15 border-amber-400/40 text-amber-200'
+                          }`}
+                        >
                           {exercise.gearBadge}
                         </span>
                         {exercise.isSwapped && (
@@ -1085,6 +1164,13 @@ export function StrengthWorkoutTab({
                       <p className="mt-1.5 text-[11px] text-zinc-300/90 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1 leading-snug">
                         {exercise.shortCue}
                       </p>
+
+                      {(isBodyweightMode || exercise.gearBadge === 'Bodyweight Mode') &&
+                        exercise.gearType !== 'bodyweight' && (
+                          <p className="mt-1 text-[10px] font-semibold text-emerald-300/95 bg-emerald-950/35 border border-emerald-500/35 rounded-lg px-2 py-1 leading-snug">
+                            {t('v7.bwModeSwapHint')}
+                          </p>
+                        )}
 
                       {exercise.levelHint && (
                         <p className="mt-1 text-[10px] font-mono font-bold text-violet-300">

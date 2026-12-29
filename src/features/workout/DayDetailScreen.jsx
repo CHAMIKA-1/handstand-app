@@ -91,6 +91,7 @@ export function DayDetailScreen() {
   const {
     progression,
     unlockedDay,
+    completedDays,
     phaseTestResults,
     completeRestDay,
     completeTrainingDay,
@@ -347,11 +348,53 @@ export function DayDetailScreen() {
       if (user?.id) {
         syncLeaderboardIfOptedIn(user.id, appProfile, { progression: res }).catch(() => {});
       }
+      const recapMuscles = isRest
+        ? ['Mobility', 'Wrists', 'Recovery']
+        : (() => {
+            const tags = [];
+            const add = (label) => {
+              if (!tags.includes(label)) tags.push(label);
+            };
+            for (const b of blocks) {
+              const id = String(b?.exerciseId || '').toLowerCase();
+              if (id.includes('wrist')) add('Wrists');
+              if (id.includes('plank') || id.includes('hollow') || id.includes('arch')) add('Core');
+              if (
+                id.includes('wall') ||
+                id.includes('pike') ||
+                id.includes('scap') ||
+                id.includes('shoulder') ||
+                id.includes('push')
+              ) {
+                add('Shoulders');
+              }
+              if (
+                id.includes('freestanding') ||
+                id.includes('heel') ||
+                id.includes('toe') ||
+                id.includes('kick') ||
+                id.includes('bail') ||
+                id.includes('crow')
+              ) {
+                add('Balance');
+              }
+              if (id.includes('pike_push') || id.includes('crow') || id.includes('tap')) {
+                add('Triceps');
+              }
+            }
+            return tags.length > 0 ? tags.slice(0, 4) : ['Wrists', 'Shoulders', 'Core'];
+          })();
+      const prevXpSnapshot = (completedDays?.length || 0) * 100;
+
       setUnlockModal({
         completedDay: dayNum,
         unlockedNextDay: res?.unlockedNextDay || unlockedDay,
         streak: res?.current_streak || progression?.current_streak || 1,
         isReplay: Boolean(res?.wasReplay || isReplayMode),
+        setsCompleted: isRest ? 1 : doneSets,
+        totalSets: isRest ? 1 : Math.max(1, totalSets),
+        musclesTrained: recapMuscles,
+        prevXp: prevXpSnapshot,
       });
     } finally {
       setSubmitting(false);
@@ -850,6 +893,10 @@ export function DayDetailScreen() {
         unlockedNextDay={unlockModal?.unlockedNextDay}
         streak={unlockModal?.streak}
         isReplay={Boolean(unlockModal?.isReplay)}
+        setsCompleted={unlockModal?.setsCompleted || 0}
+        totalSets={unlockModal?.totalSets || 0}
+        musclesTrained={unlockModal?.musclesTrained || []}
+        prevXp={unlockModal?.prevXp || 0}
         onGoToNextDay={() => {
           const next = unlockModal?.unlockedNextDay;
           setUnlockModal(null);

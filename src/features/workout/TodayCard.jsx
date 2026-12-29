@@ -7,6 +7,7 @@ import {
   Coffee,
   Award,
   Loader2,
+  Sparkles,
   Timer,
   Trophy,
 } from 'lucide-react';
@@ -16,6 +17,45 @@ import { useLanguage } from '../i18n/LanguageContext';
 
 function getExerciseName(id) {
   return exercisesData.find((e) => e.id === id)?.name || id;
+}
+
+function deriveHandstandFocusTags(blocks = [], isRest = false) {
+  if (isRest) return ['Mobility', 'Wrists', 'Recovery'];
+  const tags = [];
+  const add = (label) => {
+    if (!tags.includes(label)) tags.push(label);
+  };
+  for (const b of blocks) {
+    const id = String(b?.exerciseId || '').toLowerCase();
+    if (id.includes('wrist')) add('Wrists');
+    if (id.includes('plank') || id.includes('hollow') || id.includes('arch') || id.includes('core')) {
+      add('Core');
+    }
+    if (
+      id.includes('wall') ||
+      id.includes('pike') ||
+      id.includes('scap') ||
+      id.includes('shoulder') ||
+      id.includes('push')
+    ) {
+      add('Shoulders');
+    }
+    if (
+      id.includes('freestanding') ||
+      id.includes('heel') ||
+      id.includes('toe') ||
+      id.includes('kick') ||
+      id.includes('bail') ||
+      id.includes('crow')
+    ) {
+      add('Balance');
+    }
+    if (id.includes('pike_push') || id.includes('crow') || id.includes('tap')) {
+      add('Triceps');
+    }
+  }
+  if (tags.length === 0) return ['Shoulders', 'Core', 'Wrists'];
+  return tags.slice(0, 4);
 }
 
 export function TodayCard({
@@ -37,12 +77,15 @@ export function TodayCard({
   const exerciseCount = blocks.length;
   const overallPct = Math.min(100, Math.round((completedCount / 182) * 100));
   const phaseTarget =
-    phaseDef?.tests?.map((t) => t.label).join(' & ') || 'Master inverted control & alignment';
+    phaseDef?.tests?.map((tItem) => tItem.label).join(' & ') || 'Master inverted control & alignment';
+  const focusTags = deriveHandstandFocusTags(blocks, isRest);
 
   return (
-    <div className="pro-card rounded-3xl p-5 relative overflow-hidden border-emerald-400/35 shadow-[0_0_32px_rgba(57,255,20,0.08)]">
-      {/* Vibrant ambient aura */}
-      <div className="pointer-events-none absolute -top-14 -right-14 w-44 h-44 rounded-full bg-gradient-to-br from-[#39FF14]/20 to-[#06B6D4]/20 blur-3xl" />
+    <div className="pro-card rounded-3xl p-5 relative overflow-hidden border border-emerald-400/35 border-t-white/25 bg-[radial-gradient(ellipse_92%_58%_at_18%_0%,rgba(245,158,11,0.14),rgba(6,182,212,0.11)_44%,rgba(8,12,20,0.96)_86%)] shadow-[0_14px_40px_rgba(0,0,0,0.55),0_0_28px_rgba(57,255,20,0.08)]">
+      {/* Crisp 1px top specular highlight */}
+      <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-amber-300/60 to-transparent" />
+      {/* Subtle GPU-light ambient studio glow */}
+      <div className="pointer-events-none absolute -top-14 -right-14 w-44 h-44 rounded-full bg-gradient-to-br from-[#F59E0B]/16 via-[#39FF14]/15 to-[#06B6D4]/18 blur-3xl" />
 
       {/* Top Row: TODAY'S WORKOUT badge + Streak */}
       <div className="relative flex items-center justify-between gap-2 mb-3">
@@ -72,6 +115,33 @@ export function TodayCard({
         </h2>
       </div>
 
+      {/* Today's Focus Micro-Strip (3-Second Clarity) */}
+      <div className="relative mt-3 rounded-2xl bg-[#060B14]/88 border border-white/[0.09] px-3 py-2.5 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">
+            <Sparkles size={11} />
+            <span>{t('v7.todaysFocus')}</span>
+          </span>
+          <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-cyan-200 tabular-nums">
+            <Clock size={11} className="text-cyan-400" />
+            <span>{`~${dayInfo.estimatedMinutes} min`}</span>
+          </span>
+        </div>
+        <div className="flex items-center flex-wrap gap-1.5">
+          {focusTags.map((tag) => (
+            <span
+              key={tag}
+              className="px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500/14 to-cyan-500/14 border border-amber-400/30 text-[10px] font-semibold text-amber-100"
+            >
+              {tag}
+            </span>
+          ))}
+          <span className="px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/10 text-[10px] font-mono text-zinc-300">
+            {`${exerciseCount} ${isRest ? 'mobility drills' : 'drills'}`}
+          </span>
+        </div>
+      </div>
+
       {/* Progress Track */}
       <div className="relative mt-3 space-y-1">
         <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400">
@@ -88,16 +158,8 @@ export function TodayCard({
         </div>
       </div>
 
-      {/* Key Meta Pills + Phase Focus */}
-      <div className="relative mt-3.5 flex items-center flex-wrap gap-2 text-xs">
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#070C14]/85 border border-white/10 text-zinc-200 font-mono text-[11px]">
-          <Clock size={12} className="text-cyan-400" />
-          <span>{`${dayInfo.estimatedMinutes} min`}</span>
-        </span>
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#070C14]/85 border border-white/10 text-zinc-200 font-mono text-[11px]">
-          <Dumbbell size={12} className="text-neon" />
-          <span>{`${exerciseCount} ${isRest ? 'mobility blocks' : 'exercises'}`}</span>
-        </span>
+      {/* Phase Milestone Target */}
+      <div className="relative mt-3 flex items-center flex-wrap gap-2 text-xs">
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-400/35 text-amber-200 text-[11px] font-medium truncate max-w-full">
           <Trophy size={12} className="text-amber-400 shrink-0" />
           <span className="truncate">{phaseTarget}</span>

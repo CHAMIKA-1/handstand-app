@@ -1,9 +1,11 @@
 import { memo, useMemo, useState } from 'react';
-import { Clock, HeartPulse, Sparkles } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Clock, HeartPulse, Play, Sparkles } from 'lucide-react';
 import {
   computeMuscleRecovery,
   formatRelativeHours,
 } from '../../features/recovery/muscleRecoveryEngine';
+import { useLanguage } from '../../features/i18n/LanguageContext';
 
 function getToneFill(muscle, isSelected) {
   if (!muscle) return 'rgba(16, 185, 129, 0.35)';
@@ -35,6 +37,8 @@ function getStatusBadgeClass(tone) {
 }
 
 export const MuscleRecoveryMap = memo(function MuscleRecoveryMap({ handstandLogs = [], strengthLogs = [] }) {
+  const { t } = useLanguage();
+  const hasAnyLogs = (handstandLogs?.length || 0) > 0 || (strengthLogs?.length || 0) > 0;
   const recovery = useMemo(
     () => computeMuscleRecovery({ handstandLogs, strengthLogs }),
     [handstandLogs, strengthLogs]
@@ -274,11 +278,30 @@ export const MuscleRecoveryMap = memo(function MuscleRecoveryMap({ handstandLogs
         })}
       </div>
 
-      {recovery.fatiguedCount === 0 && recovery.recoveringCount === 0 && (
-        <p className="text-[11px] text-emerald-300/90 flex items-center gap-1.5 px-0.5">
-          <Sparkles size={12} className="shrink-0" />
-          <span>All 9 muscle groups are 100% fresh—ideal conditions for a strong session!</span>
-        </p>
+      {!hasAnyLogs ? (
+        <div className="rounded-xl bg-cyan-950/25 border border-cyan-500/35 p-3.5 flex items-center justify-between gap-3">
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-xs font-black text-cyan-100">{t('v7.emptyRecoveryTitle')}</p>
+            <p className="text-[11px] text-zinc-400 leading-snug">
+              {t('v7.emptyRecoveryDesc')}
+            </p>
+          </div>
+          <Link
+            to="/"
+            className="shrink-0 min-h-[36px] px-3 rounded-xl bg-gradient-to-r from-[#22C55E] to-[#06B6D4] text-zinc-950 font-black text-[11px] inline-flex items-center gap-1 hover:brightness-105 active:scale-[0.97] transition-all"
+          >
+            <Play size={11} fill="currentColor" />
+            <span>{t('v7.emptyRecoveryCta')}</span>
+          </Link>
+        </div>
+      ) : (
+        recovery.fatiguedCount === 0 &&
+        recovery.recoveringCount === 0 && (
+          <p className="text-[11px] text-emerald-300/90 flex items-center gap-1.5 px-0.5">
+            <Sparkles size={12} className="shrink-0" />
+            <span>All 9 muscle groups are 100% fresh—ideal conditions for a strong session!</span>
+          </p>
+        )
       )}
     </div>
   );

@@ -161,34 +161,40 @@ export const TRANSLATIONS = {
     'strength.customizeRoutine': 'Customize Routine',
     'strength.logWeight': 'Log Body Weight (kg)',
 
-    // Quick Tour Modal (3 Steps)
+    // Quick Tour Modal (4 Steps — V7 Parity)
     'tour.skip': 'Skip',
     'tour.back': 'Back',
     'tour.next': 'Next',
     'tour.startTraining': 'Start Training',
-    'tour.step1.eyebrow': 'Step 1 of 3 • Workout Tab',
-    'tour.step1.title': '6-Month Handstand Progression',
+    'tour.step1.eyebrow': 'Step 1 of 4 • Handstand Tab',
+    'tour.step1.title': '6-Month Handstand & Today’s Mission',
     'tour.step1.desc':
-      'Follow a structured Day 1 → Day 182 sequential unlock path across 6 training phases. Complete today’s session to unlock tomorrow—and safely replay any completed day anytime without losing progress.',
-    'tour.step1.b1': 'Sequential unlock keeps form & wrist strength progressing safely',
+      'Follow a structured Day 1 → Day 182 sequential unlock path across 6 phases with 23 Pro 2D Anatomical IK animations, an interactive Skill Tree, and your AM/PM Today’s Mission hub.',
+    'tour.step1.b1': 'Sequential unlocks protect wrists while Replay Mode lets you practice past days',
     'tour.step1.b2': 'Built-in Freestanding Hold stopwatch tracks your Personal Best curve',
-    'tour.step2.eyebrow': 'Step 2 of 3 • Strength Tab',
-    'tour.step2.title': '4-Day Strength & Daily Routine',
+    'tour.step2.eyebrow': 'Step 2 of 4 • Strength & My Gear',
+    'tour.step2.title': '6-Level Strength (Days 1–168) & My Gear',
     'tour.step2.desc':
-      'Pair your handstand skills with a 4-day Dumbbell & Bodyweight strength cycle (Push, Pull, Legs & Core, Rest Day), a customizable Daily Routine timeline, and a Bulk Weight progress tracker.',
-    'tour.step2.b1': 'Completion-based cycle—missed days never skip a muscle group',
-    'tour.step2.b2': 'Customize your Daily Routine by adding personal habits anytime',
-    'tour.step3.eyebrow': 'Step 3 of 3 • Smart Coaching',
-    'tour.step3.title': 'Live Animations, Timers & Cloud Sync',
+      'Build full-body armor with a 3+1 Push / Pull / Legs / Recovery split across 6 progressive Levels, 28 Pro 2D IK animations, custom dumbbell weights, or Universal Bodyweight Mode.',
+    'tour.step2.b1': 'Set your exact weights once in My Gear—or switch to Bodyweight Only in 1 tap',
+    'tour.step2.b2': 'Live Session Tonnage, Last-Time memory, and Level 3+ slow tempo control',
+    'tour.step3.eyebrow': 'Step 3 of 4 • Guided Player',
+    'tour.step3.title': 'Guided Workout Player, Watch Form & Swap',
     'tour.step3.desc':
-      'Every single exercise includes a smooth 2D form animation with Play/Pause and 0.5x Slow-Mo, interactive Hold & Rest timers with Voice Coach and haptics, progressive overload hints, and automatic Cloud Sync.',
-    'tour.step3.b1': 'Tap any set checkbox to auto-start your glowing circular Rest Timer',
-    'tour.step3.b2': 'Works offline and syncs automatically when back online',
+      'Tap Start Guided Workout for a focused single-exercise screen with synced 3-2-1-Go Voice Coach, auto-start Rest Countdown, 1-tap Watch Form demos, and instant Exercise Swaps.',
+    'tour.step3.b1': 'Offline 0.5x Slow-Mo anatomical preview + 3-step form cues & YouTube demos',
+    'tour.step3.b2': 'Zero-keyboard +/- steppers and S / A+ completion grades with animated XP',
+    'tour.step4.eyebrow': 'Step 4 of 4 • Daily & Tools Hubs',
+    'tour.step4.title': 'Daily Recovery & 6-Tool Pro Hub',
+    'tour.step4.desc':
+      'Track your customizable Daily Routine, Bulk Weight curve, and Muscle Recovery Map in Daily—plus Form-Check Camera, 10-Min Express, Progress Vault, Leaderboard, Wrapped & Breathing in Tools.',
+    'tour.step4.b1': '100% private on-device Progress Vault & opt-in Community Leaderboard',
+    'tour.step4.b2': 'Works offline with automatic Cloud Sync whenever you reconnect',
 
     // Help & Safety Modal
     'help.title': 'Help & Safety Center',
     'help.subtitle': 'App cheat sheet, wrist safety & install guide',
-    'help.replayTour': 'Replay 3-Step Quick Tour',
+    'help.replayTour': 'Replay 4-Step Quick Tour',
     'help.cheatSheet': 'Tab-by-Tab Cheat Sheet',
     'help.tab.handstand': 'Sequential Day 1–182 Handstand program, Freestanding Hold timer, Roadmap & Skill Tree.',
     'help.tab.strength': '6-Level (Days 1–168) 3+1 full-body Strength progression, 28 animations & My Gear configurator.',
@@ -384,6 +390,72 @@ export const TRANSLATIONS = {
     'v6.part2Tag': '2ND',
     'v6.lastTime': 'Last',
     'v6.restTimerLabel': 'Rest Timer',
+
+    // V7: First-Run Onboarding Wizard, 3-Second Clarity, Pro Recap, Bodyweight Mode & Evening Nudge
+    'v7.wiz.stepOf': 'Setup {current} of {total}',
+    'v7.wiz.s1Title': 'Welcome to Handstand Pro',
+    'v7.wiz.s1Desc':
+      'Personalize your 6-Month Handstand & 6-Level Strength plan in 20 seconds. Pick your preferred language below:',
+    'v7.wiz.s2Eyebrow': 'Experience Level',
+    'v7.wiz.s2Title': 'Where would you like to start?',
+    'v7.wiz.s2Desc':
+      'Handstand starts safely at Day 1 with wrist conditioning. Choose your Strength starting point:',
+    'v7.wiz.expFresh': 'Fresh Start — Day 1',
+    'v7.wiz.expFreshDesc':
+      'Begin at Level 1 (Iron Foundation) to build rock-solid form, tendon armor & clean full ROM.',
+    'v7.wiz.expL2': 'I Already Train — Unlock Strength Lv.2 (Day 29)',
+    'v7.wiz.expL2Desc':
+      'Skip straight to Hypertrophy Volume (4 sets × 10–14 reps) if you already lift consistently.',
+    'v7.wiz.s3Eyebrow': 'Home Equipment',
+    'v7.wiz.s3Title': 'Choose Your Gear Preset',
+    'v7.wiz.s3Desc':
+      'Every Strength card updates its weights and tonnage automatically. You can fine-tune anytime in My Gear.',
+    'v7.wiz.gearPro': 'Pro Home Setup (Default)',
+    'v7.wiz.gearProDesc': '13 kg Heavy • 6.5 kg Pair • 5 kg Light • 2 kg Plates',
+    'v7.wiz.gearStd': 'Standard Dumbbells',
+    'v7.wiz.gearStdDesc': '10 kg Heavy • 5 kg Pair • 3 kg Light • 2 kg Plates',
+    'v7.wiz.gearBw': 'Bodyweight Only (No Dumbbells)',
+    'v7.wiz.gearBwDesc': 'Activates Universal Bodyweight Mode across all 168 Strength days.',
+    'v7.wiz.gearCustom': 'Customize Later in My Gear',
+    'v7.wiz.gearCustomDesc': 'Keep default weights for now and enter your exact kg anytime.',
+    'v7.wiz.s4Eyebrow': 'Daily Rhythm',
+    'v7.wiz.s4Title': 'How Do You Prefer to Train?',
+    'v7.wiz.s4Desc':
+      'Switch between split morning/evening sessions or a single combined block anytime from Home.',
+    'v7.wiz.finishBtn': 'Build My Plan',
+    'v7.wiz.personalizing': 'Personalizing your 6-Month Plan...',
+    'v7.wiz.personalizingSub': 'Syncing your language, gear weights & Today’s Mission',
+    'v7.wiz.rerunBtn': 'Re-run Setup Wizard',
+
+    'v7.recap.gradeLabel': 'GRADE',
+    'v7.recap.rankUp': 'RANK UP! Promoted to {rank}',
+    'v7.recap.musclesTrained': 'Muscles Trained',
+
+    'v7.todaysFocus': "Today's Focus",
+    'v7.bwModeActive': 'Bodyweight Mode',
+    'v7.bwModePreset': 'Bodyweight Only (No Dumbbells)',
+    'v7.bwModeDesc':
+      'All dumbbell slots are set to 0 kg. Follow bodyweight variations & 1-tap swaps cleanly across all 168 days.',
+    'v7.bwModeSwapHint':
+      'Bodyweight Mode: Perform slow tempo bodyweight reps (or tap Swap Exercise for a calisthenics match).',
+    'v7.stdPresetBtn': 'Standard (10/5/3/2 kg)',
+
+    'v7.nudgeTitle': 'Protect your {streak}-day streak — short on time?',
+    'v7.nudgeSub': 'Lock in today’s streak & +50 XP in just 10 minutes.',
+    'v7.nudgeCta': '10-Min Express',
+
+    'v7.emptyBulkTitle': 'Your Weight Curve Starts Here',
+    'v7.emptyBulkDesc':
+      'Log your first morning weigh-in above to unlock your clean bulk trend chart and weight gain telemetry.',
+    'v7.emptyBulkCta': 'Log First Weigh-In',
+    'v7.emptyRecoveryTitle': 'All 9 Muscle Groups Ready',
+    'v7.emptyRecoveryDesc':
+      'Complete Day 1 Handstand or Strength to light up live fatigue & 48-hour recovery tracking here.',
+    'v7.emptyRecoveryCta': 'Start Day 1',
+    'v7.emptyVaultOneTitle': 'Add 1 More Photo to Compare',
+    'v7.emptyVaultOneDesc':
+      'You have 1 photo stored privately on this device. Add a second photo anytime to unlock the Before & After slider.',
+    'v7.emptyLeaderboardCta': 'Join Leaderboard Now',
   },
   si: {
     // Bottom Navigation Tabs (V5 Clean 5-Tab Shell + legacy aliases)
@@ -513,34 +585,40 @@ export const TRANSLATIONS = {
     'strength.customizeRoutine': 'චර්යාව සකසන්න',
     'strength.logWeight': 'ශරීර බර සටහන් කරන්න (kg)',
 
-    // Quick Tour Modal (3 Steps)
+    // Quick Tour Modal (4 Steps — V7 Parity)
     'tour.skip': 'මඟහරින්න',
     'tour.back': 'ආපසු',
     'tour.next': 'ඊළඟ',
     'tour.startTraining': 'පුහුණුව අරඹන්න',
-    'tour.step1.eyebrow': 'පියවර 1/3 • ව්‍යායාම පිටුව',
-    'tour.step1.title': 'මාස 6 Handstand පුහුණු මාර්ගය',
+    'tour.step1.eyebrow': 'පියවර 1/4 • Handstand පිටුව',
+    'tour.step1.title': 'මාස 6 Handstand සහ අද දින ඉලක්කය',
     'tour.step1.desc':
-      'දින 1 සිට දින 182 දක්වා අදියර 6 කින් පිළිවෙළට ඉදිරියට යන්න. අද ව්‍යායාමය අවසන් කළ විට හෙට දිනය විවෘත වේ—පෙර දින නැවත පුහුණු වීමටද පුළුවන.',
-    'tour.step1.b1': 'පිළිවෙළට දින විවෘත වීම නිසා මැණික් කටු සහ ඉරියව් ආරක්ෂිතව දියුණු වේ',
-    'tour.step1.b2': 'නිදහස් Handstand ටයිමරය මගින් ඔබේ හොඳම කාලය සටහන් කරයි',
-    'tour.step2.eyebrow': 'පියවර 2/3 • ශක්ති පිටුව',
-    'tour.step2.title': 'දින 4 ශක්ති චක්‍රය සහ දින චර්යාව',
+      'දින 1 සිට දින 182 දක්වා අදියර 6 කින්, Pro 2D IK ඇනිමේෂන් 23 ක්, කුසලතා ගස සහ උදේ/සවස ඉලක්ක කාඩ්පත සමඟ ආරක්ෂිතව ඉදිරියට යන්න.',
+    'tour.step1.b1': 'පිළිවෙළට දින විවෘත වන අතර Replay Mode මගින් පෙර දින නැවත පුහුණු විය හැක',
+    'tour.step1.b2': 'නිදහස් Handstand ටයිමරය ඔබේ හොඳම Hold කාලය සටහන් කරයි',
+    'tour.step2.eyebrow': 'පියවර 2/4 • ශක්තිය සහ උපකරණ',
+    'tour.step2.title': 'මට්ටම් 6 ශක්ති පද්ධතිය සහ My Gear',
     'tour.step2.desc':
-      'Handstand පුහුණුව සමඟ Dumbbell සහ Bodyweight දින 4 ශක්ති චක්‍රය (Push, Pull, Legs & Core, Rest), දෛනික පුරුදු සටහන සහ බර ප්‍රගතිය එකම තැනකින් පාලනය කරන්න.',
-    'tour.step2.b1': 'දිනයක් මඟහැරුණත් කිසිදු මාංශපේශි කොටසක් මඟනොහැරේ',
-    'tour.step2.b2': 'ඔබේ දින චර්යාවට පුද්ගලික පුරුදු ඕනෑම වෙලාවක එකතු කරගත හැක',
-    'tour.step3.eyebrow': 'පියවර 3/3 • ස්මාර්ට් පුහුණුකරු',
-    'tour.step3.title': 'සජීවී ඇනිමේෂන්, ටයිමර් සහ Cloud Sync',
+      'දින 1–168 පුරා Push / Pull / Legs / Recovery වැඩසටහන, Pro 2D IK ඇනිමේෂන් 28 ක්, ඔබේ නිවසේ බර සැකසුම හෝ උපකරණ රහිත Bodyweight Mode සමඟ පුහුණු වන්න.',
+    'tour.step2.b1': 'My Gear හි ඔබේ බර වරක් සකසන්න—නැතහොත් එක් ක්ලික් එකකින් Bodyweight Mode තෝරන්න',
+    'tour.step2.b2': 'සජීවී Tonnage ගණනය, පෙර සැසි මතකය සහ මට්ටම 3+ මන්දගාමී පාලනය',
+    'tour.step3.eyebrow': 'පියවර 3/4 • මාර්ගෝපදේශිත Player',
+    'tour.step3.title': 'Guided Player, ඉරියව් වීඩියෝ සහ ව්‍යායාම මාරුව',
     'tour.step3.desc':
-      'සෑම ව්‍යායාමයකටම 2D ඇනිමේෂන් (Play/Pause සහ 0.5x Slow-Mo), හඬ පුහුණුකරු (Voice Coach) සහිත Hold/Rest ටයිමර් සහ ස්වයංක්‍රීය Cloud Sync ඇතුළත් වේ.',
-    'tour.step3.b1': 'සෙට් එකක් සලකුණු කළ වහාම විවේක ටයිමරය ස්වයංක්‍රීයව ඇරඹේ',
-    'tour.step3.b2': 'අන්තර්ජාලය නැති විටදීත් වැඩ කරන අතර සම්බන්ධ වූ විට ස්වයංක්‍රීයව Sync වේ',
+      'එක් ව්‍යායාමයකට පමණක් අවධානය යොමු කරන Guided Workout Player, 3-2-1-Go හඬ පුහුණුකරු, ස්වයංක්‍රීය විවේක ටයිමරය, Watch Form සහ 1-Tap Swap අත්විඳින්න.',
+    'tour.step3.b1': 'Offline 0.5x Slow-Mo ඇනිමේෂන් + පියවර 3 උපදෙස් සහ YouTube වීඩියෝ',
+    'tour.step3.b2': 'පහසු +/- බොත්තම් සහ සැසිය අවසානයේ S / A+ ශ්‍රේණිය සමඟ සජීවී XP',
+    'tour.step4.eyebrow': 'පියවර 4/4 • දෛනික සහ මෙවලම්',
+    'tour.step4.title': 'දෛනික සුවවීම සහ මෙවලම් 6 මධ්‍යස්ථානය',
+    'tour.step4.desc':
+      'දෛනික චර්යාව, ශරීර බර ප්‍රගතිය සහ මාංශපේශි සුවවීම දෛනික පිටුවෙන්ද; කැමරාව, 10-Min Express, ඡායාරූප ගබඩාව, ප්‍රමුඛ පුවරුව, Wrapped සහ හුස්ම ගැනීම මෙවලම් පිටුවෙන්ද ලබාගන්න.',
+    'tour.step4.b1': '100% පුද්ගලික ඡායාරූප ගබඩාව සහ කැමති නම් පමණක් ප්‍රමුඛ පුවරුවට එක්වීම',
+    'tour.step4.b2': 'අන්තර්ජාලය නැති විටත් වැඩ කරන අතර සම්බන්ධ වූ විට ස්වයංක්‍රීයව Sync වේ',
 
     // Help & Safety Modal
     'help.title': 'උදව් සහ ආරක්ෂක මධ්‍යස්ථානය',
     'help.subtitle': 'යෙදුම් මාර්ගෝපදේශය, ආරක්ෂාව සහ ස්ථාපන උපදෙස්',
-    'help.replayTour': 'පියවර 3 මාර්ගෝපදේශය නැවත බලන්න',
+    'help.replayTour': 'පියවර 4 මාර්ගෝපදේශය නැවත බලන්න',
     'help.cheatSheet': 'පිටු හැඳින්වීම',
     'help.tab.handstand': 'දින 1–182 Handstand වැඩසටහන, නිදහස් ටයිමරය, සැලැස්ම සහ කුසලතා සිතියම.',
     'help.tab.strength': 'මට්ටම් 6 (දින 1–168) සම්පූර්ණ ශක්ති පුහුණුව, ඇනිමේෂන් 28 සහ උපකරණ සැකසුම.',
@@ -736,6 +814,72 @@ export const TRANSLATIONS = {
     'v6.part2Tag': '2 වන',
     'v6.lastTime': 'පෙර',
     'v6.restTimerLabel': 'විවේක ටයිමරය',
+
+    // V7: First-Run Onboarding Wizard, 3-Second Clarity, Pro Recap, Bodyweight Mode & Evening Nudge
+    'v7.wiz.stepOf': 'සැකසුම {current} / {total}',
+    'v7.wiz.s1Title': 'Handstand Pro වෙත සාදරයෙන් පිළිගනිමු',
+    'v7.wiz.s1Desc':
+      'තත්පර 20 කින් ඔබේ මාස 6 Handstand සහ මට්ටම් 6 ශක්ති සැලැස්ම සකසා ගන්න. ඔබ කැමති භාෂාව තෝරන්න:',
+    'v7.wiz.s2Eyebrow': 'පුහුණු පළපුරුද්ද',
+    'v7.wiz.s2Title': 'ඔබ ආරම්භ කිරීමට කැමති කොතැනින්ද?',
+    'v7.wiz.s2Desc':
+      'Handstand ආරක්ෂිතව දින 1 සිට ඇරඹේ. ඔබේ ශක්ති පුහුණු ආරම්භක මට්ටම තෝරන්න:',
+    'v7.wiz.expFresh': 'නව ආරම්භය — දින 1',
+    'v7.wiz.expFreshDesc':
+      'නිවැරදි ඉරියව් සහ ශක්තිමත් සන්ධි පදනමක් සඳහා මට්ටම 1 (Iron Foundation) සිට අරඹන්න.',
+    'v7.wiz.expL2': 'දැනටමත් පුහුණු වෙනවා — මට්ටම 2 (දින 29)',
+    'v7.wiz.expL2Desc':
+      'නිතිපතා ව්‍යායාම කරන්නේ නම් කෙළින්ම Hypertrophy Volume (සෙට් 4 × 10–14) වෙත යන්න.',
+    'v7.wiz.s3Eyebrow': 'නිවසේ උපකරණ',
+    'v7.wiz.s3Title': 'ඔබේ උපකරණ සැකසුම තෝරන්න',
+    'v7.wiz.s3Desc':
+      'සෑම ශක්ති ව්‍යායාමයකම බර සහ Tonnage ස්වයංක්‍රීයව සැකසේ. පසුව My Gear හිදී වෙනස් කළ හැක.',
+    'v7.wiz.gearPro': 'Pro නිවසේ සැකසුම (මුල්)',
+    'v7.wiz.gearProDesc': '13 kg Heavy • 6.5 kg Pair • 5 kg Light • 2 kg Plates',
+    'v7.wiz.gearStd': 'සාමාන්‍ය ඩම්බෙල් කට්ටලය',
+    'v7.wiz.gearStdDesc': '10 kg Heavy • 5 kg Pair • 3 kg Light • 2 kg Plates',
+    'v7.wiz.gearBw': 'උපකරණ රහිතව (Bodyweight Only)',
+    'v7.wiz.gearBwDesc': 'ඩම්බෙල් නොමැතිව දින 168 පුරාම Universal Bodyweight Mode සක්‍රීය කරයි.',
+    'v7.wiz.gearCustom': 'පසුව My Gear හි සකසන්න',
+    'v7.wiz.gearCustomDesc': 'දැනට මුල් බර තබා පසුව ඔබේ නිවැරදි kg අගයන් ඇතුළත් කරන්න.',
+    'v7.wiz.s4Eyebrow': 'දෛනික රිද්මය',
+    'v7.wiz.s4Title': 'ඔබ පුහුණු වීමට කැමති කෙසේද?',
+    'v7.wiz.s4Desc':
+      'උදෑසන/සවස ලෙස වෙන්ව හෝ එකම සැසියකින් පුහුණු වීම Home පිටුවෙන් ඕනෑම විටක මාරු කළ හැක.',
+    'v7.wiz.finishBtn': 'මගේ සැලැස්ම සකසන්න',
+    'v7.wiz.personalizing': 'ඔබේ මාස 6 සැලැස්ම සකසමින් පවතී...',
+    'v7.wiz.personalizingSub': 'භාෂාව, උපකරණ බර සහ අද දින ඉලක්කය සූදානම් කරයි',
+    'v7.wiz.rerunBtn': 'සැකසුම් විශාරදය නැවත අරඹන්න',
+
+    'v7.recap.gradeLabel': 'ශ්‍රේණිය',
+    'v7.recap.rankUp': 'නව ශ්‍රේණියක්! {rank} වෙත උසස් විය',
+    'v7.recap.musclesTrained': 'පුහුණු කළ මාංශපේශි',
+
+    'v7.todaysFocus': 'අද අවධානය',
+    'v7.bwModeActive': 'Bodyweight ප්‍රකාරය',
+    'v7.bwModePreset': 'උපකරණ රහිතව (Bodyweight Only)',
+    'v7.bwModeDesc':
+      'සියලු ඩම්බෙල් බර 0 kg ලෙස සකසා ඇත. ඩම්බෙල් නොමැතිව දින 168 පුරා Bodyweight ලෙස පුහුණු වන්න.',
+    'v7.bwModeSwapHint':
+      'Bodyweight ප්‍රකාරය: සෙමෙන් ශරීර බරින් සිදු කරන්න (නැතහොත් "ව්‍යායාමය මාරු" ඔබා විකල්පයක් තෝරන්න).',
+    'v7.stdPresetBtn': 'සාමාන්‍ය (10/5/3/2 kg)',
+
+    'v7.nudgeTitle': 'ඔබේ දින {streak} Streak රැකගන්න — කාලය අඩුද?',
+    'v7.nudgeSub': 'මිනිත්තු 10 කින් අද Streak ආරක්ෂා කර +50 XP ලබාගන්න.',
+    'v7.nudgeCta': '10-Min Express',
+
+    'v7.emptyBulkTitle': 'ඔබේ බර ප්‍රගති සටහන මෙතැනින් ඇරඹේ',
+    'v7.emptyBulkDesc':
+      'ප්‍රස්තාරය සහ ශරීර බර වෙනස බැලීමට ඔබේ පළමු බර මැනීම ඉහත සටහන් කරන්න.',
+    'v7.emptyBulkCta': 'පළමු බර සටහන් කරන්න',
+    'v7.emptyRecoveryTitle': 'මාංශපේශි කණ්ඩායම් 9ම සූදානම්',
+    'v7.emptyRecoveryDesc':
+      'සජීවී මාංශපේශි සුවවීම සහ පැය 48 විවේක සටහන බැලීමට දින 1 ව්‍යායාමය අරඹන්න.',
+    'v7.emptyRecoveryCta': 'දින 1 අරඹන්න',
+    'v7.emptyVaultOneTitle': 'සැසඳීමට තවත් ඡායාරූප 1ක් එක් කරන්න',
+    'v7.emptyVaultOneDesc':
+      'ඔබ ඡායාරූප 1ක් උපාංගයේ සුරකින ලදී. පෙර/පසු Slider විවෘත කිරීමට දෙවන ඡායාරූපයක් එක් කරන්න.',
+    'v7.emptyLeaderboardCta': 'දැන් ප්‍රමුඛ පුවරුවට එක්වන්න',
   },
 };
 

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { Outlet, useLocation, Link } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
 import { HelpCircle, Shield, WifiOff } from 'lucide-react';
 import { BottomTabBar } from './BottomTabBar';
 import { BrandLogo } from './BrandLogo';
@@ -10,27 +10,48 @@ import { useProgression } from '../progression/useProgression';
 import { useUserAppProfile } from '../profile/UserAppProfileContext';
 import { useLanguage } from '../i18n/LanguageContext';
 import { isAdminUser } from '../admin/adminAuth';
+import { getLocalStrengthProgression } from '../strength/strengthProgressionRepo';
 
 const QuickTourModal = lazy(() => import('../../components/onboarding/QuickTourModal'));
 const HelpSafetyModal = lazy(() => import('../../components/onboarding/HelpSafetyModal'));
+const OnboardingWizardModal = lazy(() => import('../../components/onboarding/OnboardingWizardModal'));
+
+function hasCompletedWizardFlag(userId) {
+  if (!userId || typeof window === 'undefined' || !window.localStorage) return false;
+  try {
+    return window.localStorage.getItem(`v7_onboarding_done_${userId}`) === '1';
+  } catch {
+    return false;
+  }
+}
 
 export function AppShell() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { user, profile, session } = useAuth();
-  const { progression } = useProgression();
+  const { progression, completedDays } = useProgression();
   const {
     appProfile,
     loading: appProfileLoading,
+    updateAppProfile,
     tourOpen,
     openQuickTour,
     markOnboardingSeen,
+    wizardOpen,
+    openSetupWizard,
+    closeSetupWizard,
   } = useUserAppProfile();
   const { lang, setLang } = useLanguage();
 
   const [helpOpen, setHelpOpen] = useState(false);
+  const [wizardDismissed, setWizardDismissed] = useState(false);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
+
+  useEffect(() => {
+    setWizardDismissed(false);
+  }, [user?.id]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -61,17 +82,46 @@ export function AppShell() {
   const currentPhase = progression?.current_phase || 1;
   const currentDay = progression?.current_unlocked_day || 1;
 
-  // Auto-open the 3-step Quick Tour once for onboarded authenticated users
+  // Auto-open the 4-Step First-Run Setup Wizard once for brand-new accounts (0 completed days)
   const hasCompletedScreening = Boolean(
     profile?.disclaimer_accepted_at && profile?.screening_completed_at
   );
+  const hasZeroCompletedDays = Boolean(
+    (completedDays?.length || 0) === 0 &&
+      (user?.id ? (getLocalStrengthProgression(user.id)?.completed_days?.length || 0) === 0 : true)
+  );
+  const shouldAutoShowWizard = Boolean(
+    user?.id &&
+      hasCompletedScreening &&
+      !isMinimalLayout &&
+      !appProfileLoading &&
+      !wizardDismissed &&
+      hasZeroCompletedDays &&
+      !hasCompletedWizardFlag(user.id)
+  );
+
   const shouldAutoShowTour = Boolean(
     user &&
       hasCompletedScreening &&
       !isMinimalLayout &&
       !appProfileLoading &&
+      !shouldAutoShowWizard &&
+      !wizardOpen &&
+      !hasZeroCompletedDays &&
       appProfile?.onboarding_seen === false
   );
+
+  const handleWizardDone = ({ shouldNavigateHome = true } = {}) => {
+    setWizardDismissed(true);
+    closeSetupWizard();
+    markOnboardingSeen();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('strength-progression-updated'));
+    }
+    if (shouldNavigateHome && location.pathname !== '/' && location.pathname !== '/workout') {
+      navigate('/');
+    }
+  };
 
   return (
     <div className="min-h-screen w-full bg-[#04070D] text-zinc-100 flex flex-col items-center sm:px-4 relative overflow-x-clip">
@@ -198,7 +248,20 @@ export function AppShell() {
         {!isMinimalLayout && <BottomTabBar wide={isAdminRoute} />}
         <SWUpdateToast />
 
-        {(tourOpen || shouldAutoShowTour) && (
+        {(wizardOpen || shouldAutoShowWizard) && (
+          <Suspense fallback={null}>
+            <OnboardingWizardModal
+              open={true}
+              userId={user?.id}
+              appProfile={appProfile}
+              onUpdateAppProfile={updateAppProfile}
+              onFinish={() => handleWizardDone({ shouldNavigateHome: true })}
+              onSkip={() => handleWizardDone({ shouldNavigateHome: false })}
+            />
+          </Suspense>
+        )}
+
+        {(tourOpen || shouldAutoShowTour) && !(wizardOpen || shouldAutoShowWizard) && (
           <Suspense fallback={null}>
             <QuickTourModal
               open={true}
@@ -213,6 +276,7 @@ export function AppShell() {
               open={true}
               onClose={() => setHelpOpen(false)}
               onReplayTour={openQuickTour}
+              onOpenSetupWizard={openSetupWizard}
             />
           </Suspense>
         )}

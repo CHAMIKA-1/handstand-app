@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { Dumbbell, Layers, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
+import { useProgression } from '../progression/useProgression';
 import { useUserAppProfile } from '../profile/UserAppProfileContext';
 import { useLanguage } from '../i18n/LanguageContext';
 import { syncLeaderboardIfOptedIn } from '../leaderboard/leaderboardRepo';
@@ -37,6 +38,7 @@ const SUB_TABS = [
 
 export function StrengthScreen() {
   const { user, session } = useAuth();
+  const { completedDays: handstandCompletedDays } = useProgression();
   const { appProfile, updateAppProfile } = useUserAppProfile();
   const { t } = useLanguage();
   const { showToast } = useToast();
@@ -215,6 +217,7 @@ export function StrengthScreen() {
             strengthProgression={strengthProgression}
             gearConfig={gearConfig}
             workoutLogs={workoutLogs}
+            handstandCompletedCount={handstandCompletedDays?.length || 0}
             onWorkoutCompleted={handleWorkoutCompleted}
             onReturnToActiveDay={() => {
               const nextDay = Number(strengthProgression?.unlocked_day) || 1;

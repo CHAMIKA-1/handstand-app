@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Clock,
   Dumbbell,
+  Flame,
   Layers,
   Minus,
   Plus,
@@ -12,9 +13,12 @@ import {
   Sun,
 } from 'lucide-react';
 import {
+  BODYWEIGHT_ONLY_GEAR,
   DEFAULT_STRENGTH_GEAR,
+  STANDARD_DUMBBELL_GEAR,
   TRAINING_SPLIT_MODES,
   formatKg,
+  isBodyweightOnlyGear,
   normalizeStrengthGear,
 } from './strengthData';
 import { useLanguage } from '../i18n/LanguageContext';
@@ -136,6 +140,30 @@ export function MyGearTab({ appProfile, onUpdateAppProfile }) {
     });
   };
 
+  const handleApplyBodyweightOnly = async () => {
+    triggerSetHaptic();
+    const bw = { ...BODYWEIGHT_ONLY_GEAR };
+    setDraft(bw);
+    await onUpdateAppProfile?.({ strength_gear: bw });
+    showToast({
+      type: 'success',
+      title: t('v7.bwModeActive'),
+      message: t('v7.bwModeDesc'),
+    });
+  };
+
+  const handleApplyStandardPreset = async () => {
+    triggerSetHaptic();
+    const std = { ...STANDARD_DUMBBELL_GEAR };
+    setDraft(std);
+    await onUpdateAppProfile?.({ strength_gear: std });
+    showToast({
+      type: 'success',
+      title: t('v7.stdPresetBtn'),
+      message: '10 kg Heavy • 5 kg Pair • 3 kg Light • 2 kg Plates',
+    });
+  };
+
   const handleSelectSplitMode = async (nextMode) => {
     if (nextMode === splitMode) return;
     triggerSetHaptic();
@@ -154,6 +182,7 @@ export function MyGearTab({ appProfile, onUpdateAppProfile }) {
   };
 
   const previewGear = normalizeStrengthGear(draft);
+  const isBodyweightMode = isBodyweightOnlyGear(previewGear);
 
   return (
     <div className="space-y-4">
@@ -181,21 +210,55 @@ export function MyGearTab({ appProfile, onUpdateAppProfile }) {
           {t('gear.subtitle')}
         </p>
 
-        {/* Live Dynamic Badge Preview */}
-        <div className="flex flex-wrap gap-1.5 pt-1">
-          <span className="px-2 py-0.5 rounded-full bg-orange-500/15 border border-orange-400/40 text-orange-200 text-[10px] font-mono font-bold">
-            Heavy: {formatKg(previewGear.heavy)} kg
-          </span>
-          <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 text-[10px] font-mono font-bold">
-            Pair: {formatKg(previewGear.pair)} kg × 2
-          </span>
-          <span className="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/40 text-violet-200 text-[10px] font-mono font-bold">
-            Light: {formatKg(previewGear.light)} kg
-          </span>
-          <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-[10px] font-mono font-bold">
-            Plates: {formatKg(previewGear.plate)} kg × 2
-          </span>
+        {/* 1-Tap Quick Gear Presets (Universal Bodyweight Mode + Standard + Pro Default) */}
+        <div className="flex flex-wrap gap-1.5 pt-0.5">
+          <button
+            type="button"
+            onClick={handleApplyBodyweightOnly}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-all active:scale-[0.97] ${
+              isBodyweightMode
+                ? 'bg-emerald-500/20 border-emerald-400/65 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.22)]'
+                : 'bg-emerald-950/35 border-emerald-500/35 text-emerald-300 hover:border-emerald-400/60'
+            }`}
+          >
+            <Flame size={12} />
+            <span>{t('v7.bwModePreset')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleApplyStandardPreset}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-cyan-950/35 border border-cyan-500/30 text-cyan-200 hover:border-cyan-400/60 text-[11px] font-bold transition-all active:scale-[0.97]"
+          >
+            <span>{t('v7.stdPresetBtn')}</span>
+          </button>
         </div>
+
+        {/* Live Dynamic Badge Preview */}
+        {isBodyweightMode ? (
+          <div className="rounded-xl bg-emerald-950/40 border border-emerald-500/40 px-3 py-2 flex items-start gap-2">
+            <Flame size={14} className="text-emerald-300 shrink-0 mt-0.5" />
+            <div className="text-[11px] leading-snug">
+              <span className="font-black text-emerald-200 block">{t('v7.bwModeActive')}</span>
+              <span className="text-zinc-300">{t('v7.bwModeDesc')}</span>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            <span className="px-2 py-0.5 rounded-full bg-orange-500/15 border border-orange-400/40 text-orange-200 text-[10px] font-mono font-bold">
+              Heavy: {previewGear.heavy > 0 ? `${formatKg(previewGear.heavy)} kg` : 'Bodyweight'}
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 text-[10px] font-mono font-bold">
+              Pair: {previewGear.pair > 0 ? `${formatKg(previewGear.pair)} kg × 2` : 'Bodyweight'}
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/40 text-violet-200 text-[10px] font-mono font-bold">
+              Light: {previewGear.light > 0 ? `${formatKg(previewGear.light)} kg` : 'Bodyweight'}
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-[10px] font-mono font-bold">
+              Plates: {previewGear.plate > 0 ? `${formatKg(previewGear.plate)} kg × 2` : 'Bodyweight'}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* 4 Adjustable Equipment Slot Cards */}

@@ -197,6 +197,7 @@ export function ProfileScreen() {
     uploadAvatar,
     removeAvatar,
     openQuickTour,
+    openSetupWizard,
   } = useUserAppProfile();
   const {
     progression,
@@ -515,11 +516,12 @@ export function ProfileScreen() {
         totalCount={achievements.totalCount}
       />
 
-      {/* 4. Settings (Language, Theme, Sound/Haptics/Voice, AM/PM Split, Help & JSON Export) */}
+      {/* 4. Settings (Language, Theme, Sound/Haptics/Voice, AM/PM Split, Setup Wizard, Help & JSON Export) */}
       <ProfileSettingsCard
         appProfile={appProfile}
         onUpdateAppProfile={updateAppProfile}
         onOpenHelp={() => setHelpOpen(true)}
+        onOpenSetupWizard={openSetupWizard}
         onExportJson={handleExportJson}
       />
 
@@ -693,7 +695,7 @@ export function ProfileScreen() {
           <span>About Application</span>
         </div>
         <div className="flex items-center justify-between gap-3">
-          <BrandLogo size={44} showWordmark={true} subtitle="Version 5.0 • Handstand & 6-Level Strength" />
+          <BrandLogo size={44} showWordmark={true} subtitle="Version 7.0 • Handstand & 6-Level Strength" />
         </div>
       </div>
 
@@ -728,6 +730,7 @@ export function ProfileScreen() {
             open={true}
             onClose={() => setHelpOpen(false)}
             onReplayTour={openQuickTour}
+            onOpenSetupWizard={openSetupWizard}
           />
         </Suspense>
       )}

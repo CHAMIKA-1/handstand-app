@@ -14,6 +14,20 @@ export const DEFAULT_STRENGTH_GEAR = {
   plate: 2,
 };
 
+export const STANDARD_DUMBBELL_GEAR = {
+  heavy: 10,
+  pair: 5,
+  light: 3,
+  plate: 2,
+};
+
+export const BODYWEIGHT_ONLY_GEAR = {
+  heavy: 0,
+  pair: 0,
+  light: 0,
+  plate: 0,
+};
+
 export const TRAINING_SPLIT_MODES = {
   SPLIT_AM_PM: 'split_am_pm',
   COMBINED: 'combined',
@@ -24,9 +38,11 @@ export const STRENGTH_WINDOW_LABEL = 'PM Strength • 45–60 min';
 
 /**
  * Safely normalizes any user-configured home equipment object.
+ * Explicit numeric 0 is preserved (Universal Bodyweight Mode), while null/undefined/'' falls back to default.
  */
 export function normalizeStrengthGear(raw) {
   const num = (val, fallback) => {
+    if (val === null || val === undefined || val === '') return fallback;
     const parsed = Number(val);
     if (!Number.isFinite(parsed) || parsed < 0 || parsed > 200) return fallback;
     return Math.round(parsed * 2) / 2;
@@ -37,6 +53,15 @@ export function normalizeStrengthGear(raw) {
     light: num(raw?.light, DEFAULT_STRENGTH_GEAR.light),
     plate: num(raw?.plate, DEFAULT_STRENGTH_GEAR.plate),
   };
+}
+
+/**
+ * True when all four gear slots are set to 0 kg (Universal Bodyweight Only mode).
+ */
+export function isBodyweightOnlyGear(gearConfig) {
+  if (!gearConfig || typeof gearConfig !== 'object') return false;
+  const g = normalizeStrengthGear(gearConfig);
+  return g.heavy === 0 && g.pair === 0 && g.light === 0 && g.plate === 0;
 }
 
 export function formatKg(val) {
@@ -50,8 +75,20 @@ export function formatKg(val) {
  */
 export function resolveExerciseGearWeight(gearType = 'bodyweight', gearConfig = DEFAULT_STRENGTH_GEAR) {
   const gear = normalizeStrengthGear(gearConfig);
+  const bwFallback = (slot) => ({
+    gearType: slot,
+    weightKg: 0,
+    weightMultiplier: 1,
+    totalLoadKg: 0,
+    badgeLabel: 'Bodyweight Mode',
+    animBadge: 'Bodyweight',
+    unitHint: 'BW / +kg',
+    isBodyweightFallback: true,
+  });
+
   switch (gearType) {
     case 'heavy':
+      if (gear.heavy <= 0) return bwFallback('heavy');
       return {
         gearType: 'heavy',
         weightKg: gear.heavy,
@@ -60,8 +97,10 @@ export function resolveExerciseGearWeight(gearType = 'bodyweight', gearConfig = 
         badgeLabel: `${formatKg(gear.heavy)} kg`,
         animBadge: `${formatKg(gear.heavy)} kg Heavy`,
         unitHint: 'Heavy DB',
+        isBodyweightFallback: false,
       };
     case 'pair':
+      if (gear.pair <= 0) return bwFallback('pair');
       return {
         gearType: 'pair',
         weightKg: gear.pair,
@@ -70,8 +109,10 @@ export function resolveExerciseGearWeight(gearType = 'bodyweight', gearConfig = 
         badgeLabel: `${formatKg(gear.pair)} kg × 2`,
         animBadge: `${formatKg(gear.pair)} kg × 2`,
         unitHint: 'kg / hand',
+        isBodyweightFallback: false,
       };
     case 'light':
+      if (gear.light <= 0) return bwFallback('light');
       return {
         gearType: 'light',
         weightKg: gear.light,
@@ -80,8 +121,10 @@ export function resolveExerciseGearWeight(gearType = 'bodyweight', gearConfig = 
         badgeLabel: `${formatKg(gear.light)} kg`,
         animBadge: `${formatKg(gear.light)} kg Light`,
         unitHint: 'Light DB',
+        isBodyweightFallback: false,
       };
     case 'plate':
+      if (gear.plate <= 0) return bwFallback('plate');
       return {
         gearType: 'plate',
         weightKg: gear.plate,
@@ -90,8 +133,10 @@ export function resolveExerciseGearWeight(gearType = 'bodyweight', gearConfig = 
         badgeLabel: `${formatKg(gear.plate)} kg plate`,
         animBadge: `${formatKg(gear.plate)} kg Plate`,
         unitHint: 'Plate kg',
+        isBodyweightFallback: false,
       };
     case 'plate_double':
+      if (gear.plate <= 0) return bwFallback('plate_double');
       return {
         gearType: 'plate_double',
         weightKg: gear.plate * 2,
@@ -100,6 +145,7 @@ export function resolveExerciseGearWeight(gearType = 'bodyweight', gearConfig = 
         badgeLabel: `${formatKg(gear.plate)} kg × 2 plates`,
         animBadge: `${formatKg(gear.plate)} kg × 2`,
         unitHint: 'kg / hand',
+        isBodyweightFallback: false,
       };
     default:
       return {
@@ -110,6 +156,7 @@ export function resolveExerciseGearWeight(gearType = 'bodyweight', gearConfig = 
         badgeLabel: 'Bodyweight',
         animBadge: 'Bodyweight',
         unitHint: 'BW / +kg',
+        isBodyweightFallback: false,
       };
   }
 }

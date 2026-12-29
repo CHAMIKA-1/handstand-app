@@ -8,6 +8,7 @@ import {
   Play,
   Share,
   ShieldAlert,
+  SlidersHorizontal,
   Smartphone,
   User,
   X,
@@ -47,7 +48,7 @@ const TAB_GUIDE = [
   },
 ];
 
-export function HelpSafetyModal({ open, onClose, onReplayTour }) {
+export function HelpSafetyModal({ open, onClose, onReplayTour, onOpenSetupWizard }) {
   const { t } = useLanguage();
   if (!open) return null;
 
@@ -85,19 +86,37 @@ export function HelpSafetyModal({ open, onClose, onReplayTour }) {
           </button>
         </div>
 
-        {/* Replay Quick Tour CTA */}
-        {onReplayTour && (
-          <button
-            type="button"
-            onClick={() => {
-              onClose?.();
-              onReplayTour();
-            }}
-            className="w-full min-h-[42px] rounded-xl bg-gradient-to-r from-[var(--accent-solid,#22C55E)] to-[var(--accent-secondary,#06B6D4)] text-zinc-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-[0_0_18px_var(--accent-glow,rgba(57,255,20,0.25))] hover:brightness-105 transition-all"
-          >
-            <Play size={14} fill="currentColor" />
-            <span>{t('help.replayTour')}</span>
-          </button>
+        {/* Replay Quick Tour & Re-run Setup Wizard CTAs */}
+        {(onReplayTour || onOpenSetupWizard) && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {onReplayTour && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose?.();
+                  onReplayTour();
+                }}
+                className="w-full min-h-[42px] px-3 rounded-xl bg-gradient-to-r from-[var(--accent-solid,#22C55E)] to-[var(--accent-secondary,#06B6D4)] text-zinc-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-[0_0_18px_var(--accent-glow,rgba(57,255,20,0.25))] hover:brightness-105 transition-all"
+              >
+                <Play size={14} fill="currentColor" />
+                <span>{t('help.replayTour')}</span>
+              </button>
+            )}
+
+            {onOpenSetupWizard && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose?.();
+                  onOpenSetupWizard();
+                }}
+                className="w-full min-h-[42px] px-3 rounded-xl bg-amber-500/15 border border-amber-400/45 text-amber-100 hover:bg-amber-500/22 font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+              >
+                <SlidersHorizontal size={14} className="text-amber-300" />
+                <span>{t('v7.wiz.rerunBtn')}</span>
+              </button>
+            )}
+          </div>
         )}
 
         {/* Tab-by-Tab Cheat Sheet */}

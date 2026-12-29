@@ -9,10 +9,13 @@ import {
   Flame,
   GitBranch,
   Layers,
+  Moon,
   ShieldAlert,
   Sun,
   Target,
   Timer,
+  X,
+  Zap,
 } from 'lucide-react';
 import workoutPlan from '../../data/workoutPlan.json';
 import { useAuth } from '../auth/useAuth';
@@ -41,6 +44,7 @@ import {
   activateStreakFreezeForToday,
   getExpressWorkoutLogs,
   getStreakFreezeState,
+  recordExpressWorkout,
 } from '../gamification/streakFreeze';
 import { syncLeaderboardIfOptedIn } from '../leaderboard/leaderboardRepo';
 import { PageLoadingSkeleton, WorkoutSkeleton } from '../../components/common/SkeletonCard';
@@ -55,6 +59,7 @@ import { triggerCelebrateHaptic, triggerSetHaptic } from '../../lib/haptics';
 
 const RoadmapScreen = lazy(() => import('../roadmap/RoadmapScreen'));
 const StreakFreezeModal = lazy(() => import('../../components/gamification/StreakFreezeModal'));
+const ExpressWorkoutModal = lazy(() => import('../../components/workout/ExpressWorkoutModal'));
 
 export function WorkoutScreen({ initialSubTab = 'today' }) {
   const navigate = useNavigate();
@@ -80,6 +85,8 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
   const [isRestCompleting, setIsRestCompleting] = useState(false);
   const [unlockModal, setUnlockModal] = useState(null);
   const [freezeOpen, setFreezeOpen] = useState(false);
+  const [expressOpen, setExpressOpen] = useState(false);
+  const [nudgeDismissed, setNudgeDismissed] = useState(false);
   const [activatingFreeze, setActivatingFreeze] = useState(false);
   const [extraStats, setExtraStats] = useState({
     holds: [],
@@ -133,6 +140,10 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
         strengthProgression: sProg || localStrengthProg,
       });
     });
+  }, [user?.id]);
+
+  useEffect(() => {
+    setNudgeDismissed(false);
   }, [user?.id]);
 
   useEffect(() => {
@@ -255,6 +266,7 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
     try {
       unlockAudio();
       setIsRestCompleting(true);
+      const prevXpSnapshot = xpState.totalXp;
       const res = await completeRestDay(dayNumber);
       if (getSoundEnabled()) playCompletionTone();
       triggerCelebrateHaptic();
@@ -266,12 +278,33 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
         unlockedNextDay: res?.unlockedNextDay || Math.min(182, dayNumber + 1),
         streak: res?.current_streak || 1,
         isReplay: Boolean(res?.wasReplay),
+        setsCompleted: 1,
+        totalSets: 1,
+        musclesTrained: ['Mobility', 'Wrists', 'Recovery'],
+        prevXp: prevXpSnapshot,
       });
     } catch (err) {
       console.error('Failed to complete rest day:', err);
     } finally {
       setIsRestCompleting(false);
     }
+  };
+
+  const handleCompleteExpress = async () => {
+    if (!user?.id) return;
+    const res = await recordExpressWorkout(user.id, progression);
+    loadExtraStats();
+    await refreshProgression();
+    syncLeaderboardIfOptedIn(user.id, appProfile, {
+      progression: res.progression,
+      expressLogs: res.logs,
+    }).catch(() => {});
+    setExpressOpen(false);
+    showToast({
+      type: 'success',
+      title: '10-Min Express Complete! (+50 XP)',
+      message: `Streak protected (${res?.progression?.current_streak || 1}d). Your Day ${unlockedDay} plan stays ready!`,
+    });
   };
 
   const handleActivateFreeze = async () => {
@@ -307,6 +340,12 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
   }
 
   const showOptionalPlacementLink = unlockedDay === 1 && completedDays.length === 0;
+  const activeStreak = progression?.current_streak || 0;
+  const showEveningNudge =
+    new Date().getHours() >= 18 &&
+    activeStreak >= 1 &&
+    !trainedToday &&
+    !nudgeDismissed;
 
   return (
     <div className="space-y-4 pb-6">
@@ -524,6 +563,47 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
             </div>
           </section>
 
+          {/* V7: Smart Evening Streak-Saver Nudge (>= 18:00, streak >= 1, not trained today) */}
+          {showEveningNudge && (
+            <div className="rounded-2xl p-3.5 bg-gradient-to-r from-amber-500/18 via-[#181209] to-orange-500/14 border border-amber-400/45 shadow-[0_8px_24px_rgba(245,158,11,0.14)] flex items-center justify-between gap-2.5 animate-tab-enter">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-300 flex items-center justify-center shrink-0">
+                  <Moon size={16} strokeWidth={2.2} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-black text-amber-100 leading-tight truncate">
+                    {t('v7.nudgeTitle', { streak: activeStreak })}
+                  </p>
+                  <p className="text-[11px] text-amber-200/80 leading-snug truncate mt-0.5">
+                    {t('v7.nudgeSub')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerSetHaptic();
+                    setExpressOpen(true);
+                  }}
+                  className="min-h-[34px] px-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-zinc-950 font-black text-[11px] inline-flex items-center gap-1 shadow-[0_0_14px_rgba(245,158,11,0.3)] hover:brightness-105 btn-spring"
+                >
+                  <Zap size={12} fill="currentColor" />
+                  <span>{t('v7.nudgeCta')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNudgeDismissed(true)}
+                  aria-label="Dismiss evening streak reminder"
+                  className="w-7 h-7 rounded-lg bg-black/40 border border-white/10 text-zinc-400 hover:text-zinc-100 flex items-center justify-center"
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            </div>
+          )}
+
           {freestandingOpen ? (
             /* Freestanding Hold Quick Timer View */
             <div className="space-y-3">
@@ -617,6 +697,10 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
         unlockedNextDay={unlockModal?.unlockedNextDay}
         streak={unlockModal?.streak}
         isReplay={Boolean(unlockModal?.isReplay)}
+        setsCompleted={unlockModal?.setsCompleted || 0}
+        totalSets={unlockModal?.totalSets || 0}
+        musclesTrained={unlockModal?.musclesTrained || []}
+        prevXp={unlockModal?.prevXp || 0}
         onGoToNextDay={() => {
           const next = unlockModal?.unlockedNextDay;
           setUnlockModal(null);
@@ -624,6 +708,17 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
         }}
         onClose={() => setUnlockModal(null)}
       />
+
+      {/* 10-Min Express Mode Modal launched from Evening Streak-Saver Nudge */}
+      {expressOpen && (
+        <Suspense fallback={null}>
+          <ExpressWorkoutModal
+            open={true}
+            onClose={() => setExpressOpen(false)}
+            onCompleteExpress={handleCompleteExpress}
+          />
+        </Suspense>
+      )}
 
       {/* Weekly Streak Freeze Confirmation Modal (lazy-loaded on tap) */}
       {freezeOpen && (

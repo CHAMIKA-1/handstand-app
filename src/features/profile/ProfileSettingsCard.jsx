@@ -8,6 +8,7 @@ import {
   MicOff,
   Palette,
   Play,
+  SlidersHorizontal,
   Sun,
   Vibrate,
   Volume2,
@@ -30,6 +31,7 @@ export function ProfileSettingsCard({
   appProfile,
   onUpdateAppProfile,
   onOpenHelp,
+  onOpenSetupWizard,
   onExportJson,
 }) {
   const { showToast } = useToast();
@@ -347,25 +349,41 @@ export function ProfileSettingsCard({
         </div>
       </div>
 
-      {/* Help Center & JSON Export Actions */}
-      <div className="pt-3 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={onOpenHelp}
-          className="min-h-[40px] px-3 rounded-xl bg-cyan-500/12 border border-cyan-400/35 text-cyan-200 hover:bg-cyan-500/20 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
-        >
-          <HelpCircle size={14} strokeWidth={2} />
-          <span>{t('settings.helpTour')}</span>
-        </button>
+      {/* Setup Wizard, Help Center & JSON Export Actions */}
+      <div className="pt-3 border-t border-white/10 space-y-2">
+        {typeof onOpenSetupWizard === 'function' && (
+          <button
+            type="button"
+            onClick={() => {
+              triggerSetHaptic();
+              onOpenSetupWizard();
+            }}
+            className="w-full min-h-[42px] px-3 rounded-xl bg-gradient-to-r from-amber-500/15 via-orange-500/12 to-cyan-500/15 border border-amber-400/40 text-amber-100 hover:border-amber-300/70 text-xs font-bold flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+          >
+            <SlidersHorizontal size={14} strokeWidth={2} className="text-amber-300" />
+            <span>{t('v7.wiz.rerunBtn')}</span>
+          </button>
+        )}
 
-        <button
-          type="button"
-          onClick={onExportJson}
-          className="min-h-[40px] px-3 rounded-xl bg-white/[0.05] border border-white/15 text-zinc-200 hover:bg-white/[0.1] text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
-        >
-          <FileJson size={14} strokeWidth={2} />
-          <span>{t('settings.exportJson')}</span>
-        </button>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={onOpenHelp}
+            className="min-h-[40px] px-3 rounded-xl bg-cyan-500/12 border border-cyan-400/35 text-cyan-200 hover:bg-cyan-500/20 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+          >
+            <HelpCircle size={14} strokeWidth={2} />
+            <span>{t('settings.helpTour')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onExportJson}
+            className="min-h-[40px] px-3 rounded-xl bg-white/[0.05] border border-white/15 text-zinc-200 hover:bg-white/[0.1] text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+          >
+            <FileJson size={14} strokeWidth={2} />
+            <span>{t('settings.exportJson')}</span>
+          </button>
+        </div>
       </div>
     </div>
   );

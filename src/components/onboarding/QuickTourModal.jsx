@@ -6,6 +6,7 @@ import {
   CalendarCheck2,
   CheckCircle2,
   Dumbbell,
+  LayoutGrid,
   Play,
   Sparkles,
   Trophy,
@@ -35,7 +36,7 @@ const TOUR_STEPS = [
     bulletKeys: ['tour.step2.b1', 'tour.step2.b2'],
   },
   {
-    id: 'coaching',
+    id: 'guided',
     eyebrowKey: 'tour.step3.eyebrow',
     titleKey: 'tour.step3.title',
     descKey: 'tour.step3.desc',
@@ -43,6 +44,16 @@ const TOUR_STEPS = [
     accentClasses: 'from-[#06B6D4] to-[#8B5CF6] text-white',
     badgeBorder: 'border-cyan-400/45 bg-cyan-500/12 text-cyan-300',
     bulletKeys: ['tour.step3.b1', 'tour.step3.b2'],
+  },
+  {
+    id: 'hubs',
+    eyebrowKey: 'tour.step4.eyebrow',
+    titleKey: 'tour.step4.title',
+    descKey: 'tour.step4.desc',
+    icon: LayoutGrid,
+    accentClasses: 'from-[#EC4899] to-[#F59E0B] text-zinc-950',
+    badgeBorder: 'border-fuchsia-400/45 bg-fuchsia-500/12 text-fuchsia-200',
+    bulletKeys: ['tour.step4.b1', 'tour.step4.b2'],
   },
 ];
 

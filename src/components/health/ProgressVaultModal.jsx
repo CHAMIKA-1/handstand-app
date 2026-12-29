@@ -290,12 +290,12 @@ export function ProgressVaultModal({ open, onClose, userId }) {
                 </div>
                 <div className="space-y-1">
                   <h3 className="text-sm font-black text-zinc-100">
-                    {photos.length === 0 ? t('v4.vaultEmptyTitle') : 'Add 1 More Photo to Compare'}
+                    {photos.length === 0 ? t('v4.vaultEmptyTitle') : t('v7.emptyVaultOneTitle')}
                   </h3>
                   <p className="text-xs text-zinc-400 leading-relaxed">
                     {photos.length === 0
                       ? t('v4.vaultEmptyDesc')
-                      : 'You have 1 photo saved. Add a second photo anytime to unlock the interactive Before & After slider.'}
+                      : t('v7.emptyVaultOneDesc')}
                   </p>
                 </div>
                 <button

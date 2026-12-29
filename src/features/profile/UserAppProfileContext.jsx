@@ -21,6 +21,7 @@ export function UserAppProfileProvider({ children }) {
   );
   const [loading, setLoading] = useState(true);
   const [tourOpen, setTourOpen] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
 
   const loadAppProfile = useCallback(async () => {
     if (!user?.id) {
@@ -95,6 +96,14 @@ export function UserAppProfileProvider({ children }) {
     setTourOpen(true);
   }, []);
 
+  const openSetupWizard = useCallback(() => {
+    setWizardOpen(true);
+  }, []);
+
+  const closeSetupWizard = useCallback(() => {
+    setWizardOpen(false);
+  }, []);
+
   const value = useMemo(
     () => ({
       appProfile,
@@ -102,6 +111,9 @@ export function UserAppProfileProvider({ children }) {
       tourOpen,
       setTourOpen,
       openQuickTour,
+      wizardOpen,
+      openSetupWizard,
+      closeSetupWizard,
       markOnboardingSeen,
       updateAppProfile,
       uploadAvatar,
@@ -113,6 +125,9 @@ export function UserAppProfileProvider({ children }) {
       loading,
       tourOpen,
       openQuickTour,
+      wizardOpen,
+      openSetupWizard,
+      closeSetupWizard,
       markOnboardingSeen,
       updateAppProfile,
       uploadAvatar,
@@ -137,6 +152,9 @@ export function useUserAppProfile() {
       tourOpen: false,
       setTourOpen: () => {},
       openQuickTour: () => {},
+      wizardOpen: false,
+      openSetupWizard: () => {},
+      closeSetupWizard: () => {},
       markOnboardingSeen: async () => {},
       updateAppProfile: async () => ({}),
       uploadAvatar: async () => ({}),
