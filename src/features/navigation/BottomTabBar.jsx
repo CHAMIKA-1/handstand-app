@@ -56,16 +56,18 @@ function isItemActive(item, pathname) {
   return item.matchPrefixes.some((prefix) => pathname.startsWith(prefix));
 }
 
-export function BottomTabBar() {
+export function BottomTabBar({ wide = false }) {
   const location = useLocation();
   const { t } = useLanguage();
 
   return (
     <nav
       aria-label="Bottom Navigation"
-      className="fixed bottom-0 left-0 right-0 z-50 bg-[#080C14]/94 backdrop-blur-2xl border-t border-white/12 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] shadow-[0_-10px_35px_rgba(0,0,0,0.6)] transition-colors duration-200"
+      className={`fixed bottom-0 left-1/2 -translate-x-1/2 w-full z-50 bg-[#080C14]/96 backdrop-blur-2xl border-t border-white/12 sm:border-x sm:border-white/[0.09] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] shadow-[0_-10px_35px_rgba(0,0,0,0.65)] transition-colors duration-200 ${
+        wide ? 'max-w-5xl' : 'max-w-lg'
+      }`}
     >
-      <div className="max-w-md mx-auto flex items-center justify-around px-1">
+      <div className="w-full mx-auto flex items-center justify-around px-1">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = isItemActive(item, location.pathname);

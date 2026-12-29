@@ -464,9 +464,9 @@ export function GuidedWorkoutPlayerModal({
     onUpdateSet?.(safeIdx, activeSetIdx, { weightKg: nextVal });
   };
 
-  // Ring geometry
-  const ringSize = stage === 'rest' ? 186 : 132;
-  const stroke = stage === 'rest' ? 9 : 7;
+  // Ring geometry — balanced clearance so countdown ring never clips behind sticky footer
+  const ringSize = stage === 'rest' ? 176 : 116;
+  const stroke = stage === 'rest' ? 8 : 6.5;
   const radius = (ringSize - stroke) / 2;
   const circ = 2 * Math.PI * radius;
   const pct =
@@ -481,13 +481,14 @@ export function GuidedWorkoutPlayerModal({
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[9999] bg-[#050810] text-zinc-50 flex flex-col select-none overflow-hidden"
+      className="fixed inset-0 z-[9999] bg-[#03050A] text-zinc-50 flex justify-center select-none overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-label="Guided Workout Player"
     >
-      {/* Top Pinned Commercial Header + Segmented Exercise Progress Bar */}
-      <div className="shrink-0 px-4 pt-[max(0.85rem,env(safe-area-inset-top,0px))] pb-3 bg-[#070B14]/96 border-b border-white/10 space-y-2.5 max-w-md w-full mx-auto">
+      <div className="w-full max-w-lg h-[100dvh] bg-[#050810] sm:border-x sm:border-white/10 shadow-[0_0_80px_rgba(0,0,0,0.9)] flex flex-col overflow-hidden">
+        {/* Top Pinned Commercial Header + Segmented Exercise Progress Bar */}
+        <div className="shrink-0 px-4 pt-[max(0.85rem,env(safe-area-inset-top,0px))] pb-2.5 bg-[#070B14]/96 border-b border-white/10 space-y-2 w-full">
         {/* Segmented Workout Progress Bar */}
         <div className="flex items-center gap-1">
           {items.map((it, idx) => {
@@ -588,7 +589,7 @@ export function GuidedWorkoutPlayerModal({
 
       {/* Inline Exit Confirmation Banner */}
       {exitConfirmOpen && (
-        <div className="shrink-0 max-w-md w-full mx-auto px-4 pt-2.5">
+        <div className="shrink-0 w-full px-4 pt-2.5">
           <div className="rounded-2xl bg-rose-950/60 border border-rose-500/50 p-3 flex items-center justify-between gap-2 animate-tab-enter">
             <p className="text-xs font-bold text-rose-100 leading-snug">
               {t('v6.exitPrompt')}
@@ -616,20 +617,20 @@ export function GuidedWorkoutPlayerModal({
         </div>
       )}
 
-      {/* Main Scrollable Focused Stage */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 max-w-md w-full mx-auto">
+      {/* Main Scrollable Focused Stage (min-h-0 + generous pb-10 prevents timer clipping above CTA) */}
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-3 pb-10 w-full">
         {stage === 'rest' ? (
           /* ================= AUTO-REST & "UP NEXT" TRANSITION STAGE ================= */
           <div
             key="rest-stage"
-            className="min-h-full flex flex-col items-center justify-center text-center space-y-5 py-2 animate-tab-enter"
+            className="min-h-full flex flex-col items-center justify-center text-center space-y-4 py-3 pb-6 animate-tab-enter"
           >
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/50 text-cyan-200 text-[11px] font-mono font-black uppercase tracking-widest">
               {timeLeft === 0 ? t('v6.restDone') : t('v6.restRecover')}
             </span>
 
-            {/* Giant Glowing Circular SVG Rest Countdown */}
-            <div className="relative w-[186px] h-[186px] flex items-center justify-center">
+            {/* Glowing Circular SVG Rest Countdown */}
+            <div className="relative w-[176px] h-[176px] shrink-0 flex items-center justify-center">
               <svg width={ringSize} height={ringSize} className="-rotate-90">
                 <circle
                   cx={ringSize / 2}
@@ -735,7 +736,7 @@ export function GuidedWorkoutPlayerModal({
           </div>
         ) : (
           /* ================= SINGLE-EXERCISE ACTIVE WORK STAGE ================= */
-          <div key={`work-${currentItem.id}-${safeIdx}`} className="space-y-3.5 animate-tab-enter">
+          <div key={`work-${currentItem.id}-${safeIdx}`} className="space-y-3 pb-3 animate-tab-enter">
             {/* Large Crisp Anatomical Pro 2D Animation */}
             {currentItem.animationType === 'strength' ? (
               <StrengthFormAnimation
@@ -744,11 +745,12 @@ export function GuidedWorkoutPlayerModal({
                 musclesLabel={currentItem.muscles}
                 gearBadgeLabel={currentItem.animGearBadge || currentItem.gearBadge}
                 slowTempo={slowTempo}
+                compact={true}
                 primaryColor={primaryColor}
                 secondaryColor={secondaryColor}
               />
             ) : (
-              <div className="rounded-2xl overflow-hidden border border-white/12 h-52 bg-[#060A10]">
+              <div className="rounded-2xl overflow-hidden border border-white/12 h-44 sm:h-52 bg-[#060A10]">
                 <ProAthleteAnimation
                   exerciseId={currentItem.id}
                   exerciseName={currentItem.name}
@@ -812,9 +814,9 @@ export function GuidedWorkoutPlayerModal({
 
             {/* TIMED HOLD TIMER OR ZERO-KEYBOARD +/- STEPPERS */}
             {isTimedHold ? (
-              <div className="rounded-2xl bg-[#090F1B] border border-cyan-400/30 p-4 flex flex-col items-center space-y-3">
-                <div className="relative w-[132px] h-[132px] flex items-center justify-center">
-                  <svg width={ringSize} height={ringSize} className="-rotate-90">
+              <div className="rounded-2xl bg-[#090F1B] border border-cyan-400/30 px-4 py-3.5 flex flex-col items-center gap-3">
+                <div className="relative w-[116px] h-[116px] shrink-0 flex items-center justify-center">
+                  <svg width={ringSize} height={ringSize} className="-rotate-90 overflow-visible">
                     <circle
                       cx={ringSize / 2}
                       cy={ringSize / 2}
@@ -841,10 +843,10 @@ export function GuidedWorkoutPlayerModal({
                     <span
                       className={`font-mono font-black leading-none ${
                         prepLeft > 0
-                          ? 'text-4xl text-amber-300'
+                          ? 'text-3xl text-amber-300'
                           : goBanner
-                            ? 'text-2xl text-[#39FF14]'
-                            : 'text-3xl text-white'
+                            ? 'text-xl text-[#39FF14]'
+                            : 'text-[26px] text-white'
                       }`}
                     >
                       {prepLeft > 0 ? prepLeft : goBanner ? 'HOLD!' : formatClock(timeLeft)}
@@ -961,7 +963,7 @@ export function GuidedWorkoutPlayerModal({
       </div>
 
       {/* Sticky Bottom Thumb-Zone Controls */}
-      <div className="shrink-0 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))] bg-[#070B14]/96 border-t border-white/10 space-y-2 max-w-md w-full mx-auto">
+      <div className="relative z-20 shrink-0 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))] bg-[#070B14]/98 border-t border-white/10 shadow-[0_-12px_28px_rgba(5,8,16,0.92)] space-y-2 w-full">
         {stage === 'rest' ? (
           <button
             type="button"
@@ -1048,6 +1050,7 @@ export function GuidedWorkoutPlayerModal({
           />
         </Suspense>
       )}
+      </div>
     </div>
   );
 

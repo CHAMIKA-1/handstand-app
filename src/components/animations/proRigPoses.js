@@ -1,14 +1,15 @@
 /**
- * Pro 2D Anatomical Athlete IK Pose Registry — Step 1 (6 Hero Benchmark Exercises)
+ * Pro 2D Illustrated Anatomical Athlete IK Pose Registry — Step 1 Polished (7 Core Benchmarks)
  *
  * ViewBox coordinate space: 0 0 320 200 (Generous headroom, zero clipping)
  * Exercises authored with full 2-Bone Analytical IK & 4-Phase Human Physics:
- *   1. `plank`                    (Handstand Day 1 #1 Signature Skill Hold)
+ *   1. `plank`                    (Handstand Day 1 #1 Signature Skill Hold — refined proportions)
  *   2. `freestanding_attempts`    (Freestanding Handstand Hold + micro-balance sway)
- *   3. `db_floor_press`           (Strength Day 1 #1 — Matched Pair 6.5kg × 2)
+ *   3. `db_floor_press`           (Strength Day 1 #1 — refined posture & proportional 6.5kg × 2)
  *   4. `decline_pushups`          (Strength Day 1 #2 — Elevated Bench)
- *   5. `single_arm_lateral_raise` (Strength Day 1 #5 — Front View, Light 5kg)
- *   6. `heavy_goblet_squat`       (Strength Day 3 #1 — Heavy 13kg Vertical DB)
+ *   5. `db_floor_flyes`           (Strength Day 1 #3 — Elevated Supine-Front Wide Fly Arc)
+ *   6. `single_arm_lateral_raise` (Strength Day 1 #5 — Front View, Light 5kg)
+ *   7. `heavy_goblet_squat`       (Strength Day 3 #1 — Heavy 13kg Vertical DB)
  */
 
 import {
@@ -68,21 +69,22 @@ export const PRO_RIG_POSES = {
       const breath = tempo.breath;
 
       // Planted floor anchors (ZERO sliding — sneaker toe tips sit flush on Y=172 mat)
-      const frontHandTarget = [224, 169];
-      const backHandTarget = [214, 169];
-      const frontAnkleTarget = [84, 161];
-      const backAnkleTarget = [75, 161];
+      const frontHandTarget = [228, 169];
+      const backHandTarget = [218, 169];
+      const frontAnkleTarget = [94, 162];
+      const backAnkleTarget = [86, 162];
 
-      const shoulder = [220, 118 - protract * 3.4];
-      const hip = [152, 134 - protract * 2.1 - breath * 1.1];
-      const head = [239, 115 - protract * 3.4];
+      // Textbook athletic proportions: arm ~49px, torso ~58px, legs ~78px in one rigid line
+      const shoulder = [224, 121 - protract * 2.4];
+      const hip = [168, 138 - protract * 1.5 - breath * 0.8];
+      const head = [242, 115 - protract * 2.4];
 
       // 2-Bone IK pins palms & toes rigidly to the floor mat
-      const frontArm = solveTwoBoneIK(shoulder, frontHandTarget, 27, 25, 1);
-      const backArm = solveTwoBoneIK([shoulder[0] - 6, shoulder[1] - 1], backHandTarget, 26.5, 25, 1);
+      const frontArm = solveTwoBoneIK(shoulder, frontHandTarget, 25.5, 24, 1);
+      const backArm = solveTwoBoneIK([shoulder[0] - 6, shoulder[1] - 1], backHandTarget, 25.5, 24, 1);
 
-      const frontLeg = solveTwoBoneIK(hip, frontAnkleTarget, 37, 35, -1);
-      const backLeg = solveTwoBoneIK([hip[0] - 5, hip[1] - 1], backAnkleTarget, 36.5, 35, -1);
+      const frontLeg = solveTwoBoneIK(hip, frontAnkleTarget, 40.5, 38.5, -1);
+      const backLeg = solveTwoBoneIK([hip[0] - 5, hip[1] - 1], backAnkleTarget, 40, 38.5, -1);
 
       const torsoMid = vecLerp(hip, shoulder, 0.44);
       const quadMid = vecLerp(hip, frontLeg.mid, 0.52);
@@ -107,21 +109,21 @@ export const PRO_RIG_POSES = {
         backHandAngle: 0,
         frontSneaker: { angle: 74, facing: 1, scale: 0.94 },
         backSneaker: { angle: 74, facing: 1, scale: 0.9 },
-        shadow: { cx: 154, rx: 88, ry: 5.5, opacity: 0.52 },
+        shadow: { cx: 162, rx: 82, ry: 5.2, opacity: 0.5 },
         guides: [
           {
             type: 'line',
-            x1: 80,
+            x1: 92,
             y1: 152,
-            x2: 224,
+            x2: 228,
             y2: 112,
             label: 'RIGID HOLLOW LINE',
           },
         ],
         muscles: [
-          { id: 'core', x: torsoMid[0], y: torsoMid[1] + 5, rx: 18, ry: 7.5, rot: -13, weight: 1.0 },
-          { id: 'front_delts', x: shoulder[0] + 1, y: shoulder[1] + 1, rx: 8.5, ry: 7.5, rot: 0, weight: 0.92 },
-          { id: 'quads', x: quadMid[0], y: quadMid[1] + 2, rx: 14, ry: 5.5, rot: 154, weight: 0.65 },
+          { id: 'core', x: torsoMid[0] + 1, y: torsoMid[1] + 5.5, rx: 14, ry: 5.2, rot: -17, weight: 1.0 },
+          { id: 'front_delts', x: shoulder[0] + 0.5, y: shoulder[1] + 0.5, rx: 6.5, ry: 6, rot: 0, weight: 0.88 },
+          { id: 'quads', x: quadMid[0], y: quadMid[1] + 2, rx: 12, ry: 4.5, rot: 162, weight: 0.6 },
         ],
         props: [],
       };
@@ -215,10 +217,10 @@ export const PRO_RIG_POSES = {
           },
         ],
         muscles: [
-          { id: 'front_delts', x: shoulder[0], y: shoulder[1] - 1, rx: 9.5, ry: 8, rot: 0, weight: 1.0 },
-          { id: 'core', x: torsoCore[0] + 2, y: torsoCore[1], rx: 7.5, ry: 15, rot: 0, weight: 0.95 },
-          { id: 'triceps', x: tricepPt[0] - 2, y: tricepPt[1], rx: 5, ry: 9, rot: 0, weight: 0.78 },
-          { id: 'forearms', x: frontHandTarget[0], y: frontHandTarget[1] - 8, rx: 6, ry: 8, rot: 0, weight: 0.7 },
+          { id: 'front_delts', x: shoulder[0], y: shoulder[1] - 1, rx: 7.2, ry: 6.4, rot: 0, weight: 1.0 },
+          { id: 'core', x: torsoCore[0] + 2, y: torsoCore[1], rx: 5.8, ry: 12, rot: 0, weight: 0.92 },
+          { id: 'triceps', x: tricepPt[0] - 1.5, y: tricepPt[1], rx: 4.2, ry: 7.2, rot: 0, weight: 0.74 },
+          { id: 'forearms', x: frontHandTarget[0], y: frontHandTarget[1] - 8, rx: 4.6, ry: 6.2, rot: 0, weight: 0.65 },
         ],
         props: [],
       };
@@ -256,32 +258,32 @@ export const PRO_RIG_POSES = {
       const inertia = tempo.inertia || 0;
       const breath = tempo.breath;
 
-      // Supine torso anchored solidly to floor mat
-      const head = [77, 159];
-      const shoulder = [104, 159 - breath * 0.6];
-      const hip = [154, 161];
+      // Supine torso anchored solidly to floor mat (balanced 56px torso & natural leg bend)
+      const head = [74, 158];
+      const shoulder = [102, 158 - breath * 0.5];
+      const hip = [158, 161];
 
       // Planted feet pinned 100% to mat via 2-Bone Leg IK
-      const frontAnkleTarget = [204, 166];
-      const backAnkleTarget = [215, 166];
-      const frontLeg = solveTwoBoneIK(hip, frontAnkleTarget, 36, 34, -1);
-      const backLeg = solveTwoBoneIK([hip[0] + 4, hip[1] - 1], backAnkleTarget, 36, 34, -1);
+      const frontAnkleTarget = [214, 166];
+      const backAnkleTarget = [224, 166];
+      const frontLeg = solveTwoBoneIK(hip, frontAnkleTarget, 39, 37, -1);
+      const backLeg = solveTwoBoneIK([hip[0] + 4, hip[1] - 1], backAnkleTarget, 39, 37, -1);
 
-      // Matched Dumbbell press trajectory (45° foreshortened upper arm at bottom -> full lockout at top)
+      // Matched Dumbbell press trajectory (vertical forearms over elbows at bottom -> clean press lockout)
       const frontHandTarget = [
-        lerp(118, 114, rep),
-        lerp(136, 108, rep) + inertia * 1.4,
+        lerp(115, 112, rep),
+        lerp(134, 105, rep) + inertia * 1.2,
       ];
       const backHandTarget = [
-        frontHandTarget[0] - 8,
-        frontHandTarget[1] - 4,
+        frontHandTarget[0] - 9,
+        frontHandTarget[1] - 5,
       ];
 
-      const upperArmProj = lerp(21, 27.5, rep);
+      const upperArmProj = lerp(20.5, 29, rep);
       const frontArm = solveTwoBoneIK(shoulder, frontHandTarget, upperArmProj, 25, 1);
       const backArm = solveTwoBoneIK([shoulder[0] - 4, shoulder[1] - 3], backHandTarget, upperArmProj, 25, 1);
 
-      const chestPt = [shoulder[0] + 15, shoulder[1] - 7];
+      const chestPt = [shoulder[0] + 17, shoulder[1] - 7];
       const tricepPt = vecLerp(shoulder, frontArm.mid, 0.52);
 
       return {
@@ -304,20 +306,20 @@ export const PRO_RIG_POSES = {
         backHandAngle: -90,
         frontSneaker: { angle: 0, facing: 1, scale: 0.96 },
         backSneaker: { angle: 0, facing: 1, scale: 0.92 },
-        shadow: { cx: 146, rx: 94, ry: 5, opacity: 0.56 },
+        shadow: { cx: 150, rx: 98, ry: 5, opacity: 0.54 },
         guides: [
           {
             type: 'arrow',
-            x1: 116,
+            x1: 132,
             y1: 130,
-            x2: 114,
-            y2: 102,
+            x2: 132,
+            y2: 103,
           },
         ],
         muscles: [
-          { id: 'chest', x: chestPt[0], y: chestPt[1], rx: 14, ry: 7.5, rot: 4, weight: 1.0 },
-          { id: 'triceps', x: tricepPt[0], y: tricepPt[1] + 2, rx: 9, ry: 5, rot: deg(angleOf(shoulder, frontArm.mid)), weight: 0.85 },
-          { id: 'front_delts', x: shoulder[0] + 2, y: shoulder[1] - 3, rx: 7.5, ry: 6.5, rot: 0, weight: 0.72 },
+          { id: 'chest', x: chestPt[0], y: chestPt[1], rx: 11.5, ry: 6.2, rot: 4, weight: 1.0 },
+          { id: 'triceps', x: tricepPt[0], y: tricepPt[1] + 2, rx: 7.5, ry: 4.2, rot: deg(angleOf(shoulder, frontArm.mid)), weight: 0.85 },
+          { id: 'front_delts', x: shoulder[0] + 1.5, y: shoulder[1] - 2.5, rx: 6.2, ry: 5.5, rot: 0, weight: 0.68 },
         ],
         props: [
           {
@@ -441,12 +443,144 @@ export const PRO_RIG_POSES = {
           },
         ],
         muscles: [
-          { id: 'chest', x: chestPt[0] + 1, y: chestPt[1] + 6, rx: 13.5, ry: 7.5, rot: lerp(0, 12, rep), weight: 1.0 },
-          { id: 'front_delts', x: shoulder[0] + 1, y: shoulder[1] + 1, rx: 8.5, ry: 7.5, rot: 0, weight: 0.92 },
-          { id: 'triceps', x: tricepPt[0] - 1, y: tricepPt[1], rx: 8.5, ry: 4.8, rot: deg(angleOf(shoulder, frontArm.mid)), weight: 0.8 },
-          { id: 'core', x: corePt[0], y: corePt[1] + 4, rx: 14, ry: 5.5, rot: lerp(0, 12, rep), weight: 0.55 },
+          { id: 'chest', x: chestPt[0] + 1, y: chestPt[1] + 5.5, rx: 11, ry: 5.8, rot: lerp(0, 12, rep), weight: 1.0 },
+          { id: 'front_delts', x: shoulder[0] + 1, y: shoulder[1] + 0.5, rx: 6.5, ry: 6, rot: 0, weight: 0.88 },
+          { id: 'triceps', x: tricepPt[0] - 1, y: tricepPt[1], rx: 7, ry: 4, rot: deg(angleOf(shoulder, frontArm.mid)), weight: 0.78 },
+          { id: 'core', x: corePt[0], y: corePt[1] + 4, rx: 11, ry: 4.5, rot: lerp(0, 12, rep), weight: 0.52 },
         ],
         props: [],
+      };
+    },
+  },
+
+  /* ==========================================================================
+   * 5. DUMBBELL FLOOR CHEST FLYES (`db_floor_flyes` — Strength Day 1 #3)
+   * Crystal-clear elevated supine-front studio view: athlete lies on wide mat,
+   * knees bent & grounded, sweeping matched 6.5kg × 2 dumbbells in a wide
+   * chest-hugging arc with soft 15° elbow bend & twin pectoral activation.
+   * ======================================================================== */
+  db_floor_flyes: {
+    id: 'db_floor_flyes',
+    view: 'supine-front',
+    category: 'strength',
+    cycleMs: 3400,
+    floorY: 178,
+    tempoProfile: {
+      mode: 'concentric-first',
+      labels: {
+        concentric: 'HUG INWARD',
+        peak: 'SQUEEZE PECS',
+        eccentric: 'OPEN WIDE',
+        reset: 'SOFT FLOOR TOUCH',
+      },
+    },
+    defaultMusclesLabel: 'Inner & Outer Chest • Front Delts',
+    defaultGearTag: '6.5 kg × 2',
+    stage: {
+      mat: {
+        perspective: true,
+        cx: 160,
+        topY: 108,
+        bottomY: 186,
+        topW: 168,
+        bottomW: 248,
+      },
+    },
+    evaluatePose(tempo) {
+      const rep = tempo.repProgress; // 0 = wide open arms resting softly on mat, 1 = dumbbells squeezed over mid-chest
+      const inertia = tempo.inertia || 0;
+      const breath = tempo.breath;
+
+      const leftShoulder = [132, 134];
+      const rightShoulder = [188, 134];
+      const head = [160, 114];
+
+      // Foreshortened supine bent knees & planted ankles on perspective mat
+      const leftHip = [144, 158];
+      const rightHip = [176, 158];
+      const leftKnee = [141, 149];
+      const rightKnee = [179, 149];
+      const leftAnkle = [138, 174];
+      const rightAnkle = [182, 174];
+
+      // Circular wide hugging arc (soft 15° elbow micro-bend preserved via 2-bone IK)
+      const leftAngleRad = (lerp(166, 284, rep) * Math.PI) / 180;
+      const rightAngleRad = (lerp(14, -104, rep) * Math.PI) / 180;
+      const arcRadius = 52.5;
+
+      const leftHandTarget = [
+        leftShoulder[0] + Math.cos(leftAngleRad) * arcRadius,
+        leftShoulder[1] + Math.sin(leftAngleRad) * arcRadius + inertia * 1.1,
+      ];
+      const rightHandTarget = [
+        rightShoulder[0] + Math.cos(rightAngleRad) * arcRadius,
+        rightShoulder[1] + Math.sin(rightAngleRad) * arcRadius + inertia * 1.1,
+      ];
+
+      // bendDir preserves natural outward "hug-a-tree" elbow bend & soft floor kiss at bottom
+      const leftArm = solveTwoBoneIK(leftShoulder, leftHandTarget, 29, 27, -1);
+      const rightArm = solveTwoBoneIK(rightShoulder, rightHandTarget, 29, 27, 1);
+
+      const chestLift = breath * 0.8;
+      const torsoBasePath = `M 134 126 Q 160 ${121 - chestLift}, 186 126 L 191 142 Q 184 160, 176 164 L 144 164 Q 136 160, 129 142 Z`;
+      const tankPath = `M 139 127 Q 160 132, 181 127 L 188 139 Q 182 156, 176 160 L 144 160 Q 138 156, 132 139 Z`;
+      const shortsPath = 'M 143 156 L 177 156 L 182 167 L 164 167 L 160 163 L 156 167 L 138 167 Z';
+
+      return {
+        view: 'supine-front',
+        breath,
+        floorY: 178,
+        head,
+        leftShoulder,
+        rightShoulder,
+        leftHip,
+        rightHip,
+        leftKnee,
+        rightKnee,
+        leftAnkle,
+        rightAnkle,
+        leftArm,
+        rightArm,
+        torsoBasePath,
+        tankPath,
+        shortsPath,
+        shadow: { cx: 160, cy: 164, rx: 68, ry: 12, opacity: 0.42 },
+        guides: [
+          {
+            type: 'arc',
+            d: 'M 84 136 A 54 54 0 0 1 140 82',
+          },
+          {
+            type: 'arc',
+            d: 'M 236 136 A 54 54 0 0 0 180 82',
+          },
+        ],
+        muscles: [
+          { id: 'chest', x: 147, y: 136, rx: 11, ry: 7.2, rot: -10, weight: 1.0 },
+          { id: 'chest', x: 173, y: 136, rx: 11, ry: 7.2, rot: 10, weight: 1.0 },
+          { id: 'front_delts', x: 132, y: 134, rx: 5.5, ry: 5.2, rot: 0, weight: 0.65 },
+          { id: 'front_delts', x: 188, y: 134, rx: 5.5, ry: 5.2, rot: 0, weight: 0.65 },
+        ],
+        props: [
+          {
+            type: 'dumbbell',
+            layer: 'front',
+            x: leftArm.end[0],
+            y: leftArm.end[1],
+            tier: 'pair',
+            orientation: 'vertical',
+            angle: lerp(-18, 4, rep),
+          },
+          {
+            type: 'dumbbell',
+            layer: 'front',
+            x: rightArm.end[0],
+            y: rightArm.end[1],
+            tier: 'pair',
+            orientation: 'vertical',
+            angle: lerp(18, -4, rep),
+          },
+        ],
       };
     },
   },
@@ -533,10 +667,10 @@ export const PRO_RIG_POSES = {
         muscles: [
           {
             id: 'side_delts',
-            x: rightShoulder[0] + 4,
+            x: rightShoulder[0] + 3.5,
             y: rightShoulder[1] + 2,
-            rx: 9.5,
-            ry: 8.5,
+            rx: 7.6,
+            ry: 7,
             rot: -18,
             weight: 1.0,
           },
@@ -544,10 +678,10 @@ export const PRO_RIG_POSES = {
             id: 'upper_back',
             x: rightShoulder[0] - 5,
             y: rightShoulder[1] - 3,
-            rx: 8,
-            ry: 4.5,
+            rx: 6.5,
+            ry: 3.6,
             rot: 18,
-            weight: 0.45,
+            weight: 0.42,
           },
         ],
         props: [
@@ -674,9 +808,9 @@ export const PRO_RIG_POSES = {
           {
             id: 'quads',
             x: quadPt[0] + 2,
-            y: quadPt[1] - 3,
-            rx: 15,
-            ry: 7,
+            y: quadPt[1] - 2.5,
+            rx: 12.5,
+            ry: 5.5,
             rot: deg(angleOf(hip, frontLeg.mid)),
             weight: 1.0,
           },
@@ -684,19 +818,19 @@ export const PRO_RIG_POSES = {
             id: 'glutes',
             x: glutePt[0],
             y: glutePt[1],
-            rx: 10.5,
-            ry: 9,
+            rx: 8.4,
+            ry: 7.2,
             rot: 15,
-            weight: 0.95,
+            weight: 0.92,
           },
           {
             id: 'core',
             x: corePt[0] + 5,
             y: corePt[1],
-            rx: 7,
-            ry: 12,
+            rx: 5.6,
+            ry: 10,
             rot: lerp(4, 24, rep),
-            weight: 0.62,
+            weight: 0.56,
           },
         ],
         props: [

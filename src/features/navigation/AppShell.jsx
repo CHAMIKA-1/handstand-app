@@ -74,20 +74,20 @@ export function AppShell() {
   );
 
   return (
-    <div className="min-h-screen bg-[#080C14] text-zinc-100 flex flex-col items-center relative">
-      {/* Ambient top glow reflecting active accent theme */}
+    <div className="min-h-screen w-full bg-[#04070D] text-zinc-100 flex flex-col items-center relative overflow-x-clip">
+      {/* Symmetrical centered ambient studio backdrop for wide/desktop viewports */}
       <div
-        className={`pointer-events-none fixed inset-x-0 top-0 h-64 transition-all duration-300 ${
+        className={`pointer-events-none fixed inset-0 transition-all duration-300 ${
           isStrengthRoute
-            ? 'bg-[radial-gradient(ellipse_at_top,rgba(249,115,22,0.18),rgba(139,92,246,0.1)_48%,transparent_75%)]'
-            : 'bg-[radial-gradient(ellipse_at_top,var(--accent-soft,rgba(6,182,212,0.16)),transparent_72%)]'
+            ? 'bg-[radial-gradient(ellipse_62%_42%_at_50%_0%,rgba(249,115,22,0.16),rgba(139,92,246,0.08)_46%,transparent_76%)]'
+            : 'bg-[radial-gradient(ellipse_62%_42%_at_50%_0%,var(--accent-soft,rgba(6,182,212,0.15)),transparent_74%)]'
         }`}
       />
 
-      {/* Viewport container: wider on /admin, sleek mobile ergonomics elsewhere */}
+      {/* Centered balanced app shell: wide dashboard on /admin, refined max-w-lg mobile-first frame elsewhere */}
       <div
-        className={`w-full min-h-screen bg-[#080C14] flex flex-col relative border-x border-white/[0.07] shadow-2xl ${
-          isAdminRoute ? 'max-w-5xl' : 'max-w-md'
+        className={`w-full mx-auto min-h-screen bg-[#080C14] flex flex-col relative sm:border-x sm:border-white/[0.09] sm:shadow-[0_0_90px_rgba(0,0,0,0.88)] ${
+          isAdminRoute ? 'max-w-5xl' : 'max-w-lg'
         }`}
       >
         {!isMinimalLayout && (
@@ -195,7 +195,7 @@ export function AppShell() {
           <Outlet />
         </main>
 
-        {!isMinimalLayout && <BottomTabBar />}
+        {!isMinimalLayout && <BottomTabBar wide={isAdminRoute} />}
         <SWUpdateToast />
 
         {(tourOpen || shouldAutoShowTour) && (

@@ -1,8 +1,9 @@
 /**
- * Pro 2D Anatomical Biomechanics Engine (Zero Dependencies)
+ * Pro 2D Illustrated Anatomical Biomechanics Engine (Zero Dependencies)
  * - Exact Law-of-Cosines 2-Bone Analytical Inverse Kinematics (`solveTwoBoneIK`)
  * - 4-Phase Realistic Human Rep Tempo Physics (`evaluateHumanTempo`) with Level 3+ `slowTempo`
- * - Sculpted Cubic Bézier Anatomical Path Builders (no stick lines or flat pills)
+ * - Seamless 2D Illustrated Anatomical Path Builders (continuous limbs, zero robotic joint seams)
+ * - Sculpted Muscle-Fiber Overlay Path Shapes (crisp anatomical zones, zero blurry blotches)
  */
 
 export function clamp(val, min, max) {
@@ -77,13 +78,6 @@ export function easeInOutSine(t) {
 /**
  * Exact Law-of-Cosines 2-Bone Inverse Kinematics Solver in 2D SVG Space (+x right, +y down).
  * Guarantees planted hands, feet, and dumbbell grips remain pinned without sliding or popping.
- *
- * @param {[number, number]} root - Proximal joint (shoulder or hip)
- * @param {[number, number]} target - Distal target (wrist/hand or ankle/foot)
- * @param {number} len1 - Upper segment length (upper arm or thigh)
- * @param {number} len2 - Lower segment length (forearm or shin)
- * @param {1|-1} bendDir - Knee/elbow bend direction (+1 clockwise / -1 counter-clockwise from root->target ray)
- * @returns {{ root: [number,number], mid: [number,number], end: [number,number], reachRatio: number }}
  */
 export function solveTwoBoneIK(root, target, len1, len2, bendDir = 1) {
   const dx = target[0] - root[0];
@@ -108,7 +102,6 @@ export function solveTwoBoneIK(root, target, len1, len2, bendDir = 1) {
     root[1] + Math.sin(jointAngle) * len1,
   ];
 
-  // Keep `end` pinned strictly to `target` whenever within anatomical reach
   const end =
     rawDist <= maxReach && rawDist >= minReach
       ? [target[0], target[1]]
@@ -127,22 +120,10 @@ export function solveTwoBoneIK(root, target, len1, len2, bendDir = 1) {
 
 /* ==================== 4-PHASE HUMAN REP TEMPO PHYSICS ====================== */
 
-/**
- * Evaluates a realistic 4-phase human strength/calisthenics repetition cycle.
- * Replaces robotic sine oscillations with:
- *  1. Concentric Drive (powerful ease-out)
- *  2. Isometric Peak Squeeze (0.12–0.18 cycle hold at peak activation = 1.0)
- *  3. Controlled Eccentric Lowering (slower controlled return; automatically stretches for Level 3+ `slowTempo`)
- *  4. Bottom Reset / Breathing Pause (subtle ribcage expansion)
- *
- * Also supports `mode: 'isometric-hold'` for holds like Plank & Freestanding Handstand.
- */
 export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = false) {
   const p = ((tNormalized % 1) + 1) % 1;
   const mode = tempoProfile.mode || 'concentric-first';
   const labels = tempoProfile.labels || {};
-
-  // Natural ribcage breathing oscillation synchronized to cycle
   const breath = 0.5 - 0.5 * Math.cos(p * Math.PI * 2);
 
   if (mode === 'isometric-hold') {
@@ -150,7 +131,11 @@ export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = f
     const microBalance =
       Math.sin(p * Math.PI * 2) * 0.72 +
       Math.sin(p * Math.PI * 4 + 0.7) * 0.28;
-    const muscleActivation = clamp(0.66 + 0.3 * Math.sin(p * Math.PI * 2 - 0.4) * 0.5 + 0.15, 0.58, 0.96);
+    const muscleActivation = clamp(
+      0.66 + 0.3 * Math.sin(p * Math.PI * 2 - 0.4) * 0.5 + 0.14,
+      0.58,
+      0.95
+    );
 
     let phaseLabel = labels.hold || 'HOLD STEADY';
     if (p < 0.35) phaseLabel = labels.engage || 'BRACE & PUSH TALL';
@@ -171,8 +156,6 @@ export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = f
   }
 
   if (mode === 'eccentric-first') {
-    // Starts at extended/top (rep = 0), lowers into loaded stretch/depth (rep = 1),
-    // pauses at bottom tension, then drives concentrically back to top (rep = 0).
     const eccEnd = slowTempo ? 0.5 : 0.38;
     const pauseEnd = slowTempo ? 0.64 : 0.52;
     const conEnd = slowTempo ? 0.88 : 0.84;
@@ -205,7 +188,7 @@ export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = f
         phaseLabel: slowTempo
           ? `1s ${labels.peak || 'PAUSE'}`
           : labels.peak || 'PEAK TENSION',
-        muscleActivation: lerp(0.92, 1.0, Math.sin(u * Math.PI)),
+        muscleActivation: lerp(0.9, 1.0, Math.sin(u * Math.PI)),
         breath: 0.25,
         inertia: 0,
         isPeak: true,
@@ -214,7 +197,6 @@ export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = f
 
     if (p < conEnd) {
       const u = (p - pauseEnd) / (conEnd - pauseEnd);
-      // Powerful concentric drive with smooth lockout deceleration
       const eased = 1 - easeOutCubic(u);
       const vel = Math.sin(u * Math.PI);
       return {
@@ -222,28 +204,27 @@ export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = f
         phase: 'concentric',
         phaseKind: 'active',
         phaseLabel: labels.concentric || 'DRIVE UP',
-        muscleActivation: lerp(1.0, 0.68, easeInOutSine(u)),
+        muscleActivation: lerp(1.0, 0.66, easeInOutSine(u)),
         breath: lerp(0.25, 0.72, u),
         inertia: vel * 0.85,
         isPeak: u < 0.35,
       };
     }
 
-    // Top Reset & Breathing Pause
     const u = (p - conEnd) / (1 - conEnd);
     return {
       repProgress: 0,
       phase: 'reset',
       phaseKind: 'return',
       phaseLabel: labels.reset || 'BRACE & BREATHE',
-      muscleActivation: lerp(0.45, 0.22, easeInOutSine(u)),
+      muscleActivation: lerp(0.42, 0.2, easeInOutSine(u)),
       breath: lerp(0.72, 1.0, Math.sin(u * Math.PI)),
       inertia: 0,
       isPeak: false,
     };
   }
 
-  // Default: 'concentric-first' (starts at base rep=0 -> drives to peak rep=1 -> peak squeeze -> slow eccentric -> reset)
+  // Default: 'concentric-first'
   const conEnd = slowTempo ? 0.25 : 0.3;
   const peakEnd = slowTempo ? 0.4 : 0.46;
   const eccEnd = slowTempo ? 0.88 : 0.84;
@@ -257,7 +238,7 @@ export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = f
       phase: 'concentric',
       phaseKind: 'active',
       phaseLabel: labels.concentric || 'DRIVE',
-      muscleActivation: lerp(0.3, 0.96, easeOutCubic(u)),
+      muscleActivation: lerp(0.28, 0.96, easeOutCubic(u)),
       breath: lerp(0.65, 0.25, u),
       inertia: -vel * 0.85,
       isPeak: u > 0.75,
@@ -273,7 +254,7 @@ export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = f
       phaseLabel: slowTempo
         ? `1s ${labels.peak || 'SQUEEZE'}`
         : labels.peak || 'PEAK SQUEEZE',
-      muscleActivation: lerp(0.95, 1.0, Math.sin(u * Math.PI)),
+      muscleActivation: lerp(0.94, 1.0, Math.sin(u * Math.PI)),
       breath: 0.22,
       inertia: 0,
       isPeak: true,
@@ -291,35 +272,31 @@ export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = f
       phaseLabel: slowTempo
         ? `3s ${labels.eccentric || 'LOWER'}`
         : labels.eccentric || 'CONTROLLED LOWER',
-      muscleActivation: lerp(0.86, 0.32, easeInOutSine(u)),
+      muscleActivation: lerp(0.84, 0.3, easeInOutSine(u)),
       breath: lerp(0.25, 0.82, u),
       inertia: vel * 0.65,
       isPeak: false,
     };
   }
 
-  // Bottom Reset / Breathing Pause
   const u = (p - eccEnd) / (1 - eccEnd);
   return {
     repProgress: 0,
     phase: 'reset',
     phaseKind: 'return',
     phaseLabel: labels.reset || 'PAUSE & RESET',
-    muscleActivation: lerp(0.28, 0.18, Math.sin(u * Math.PI)),
+    muscleActivation: lerp(0.26, 0.16, Math.sin(u * Math.PI)),
     breath: lerp(0.82, 1.0, Math.sin(u * Math.PI)),
     inertia: 0,
     isPeak: false,
   };
 }
 
-/* =================== SCULPTED ANATOMICAL BEZIER BUILDERS =================== */
+/* =================== SEAMLESS 2D ILLUSTRATED ANATOMY ======================= */
 
 /**
- * Builds a sculpted anatomical limb segment (quad/hamstring, gastrocnemius calf,
- * bicep/tricep upper arm, brachioradialis forearm) using asymmetric cubic Bézier
- * muscle bellies rather than flat lines or uniform capsules.
- *
- * `normal` points to the "left" of vector a->b in screen coordinates (-uy, ux).
+ * Builds a smooth tapered anatomical segment with organic muscle bellies
+ * and rounded joint caps designed to blend seamlessly with zero black seam lines.
  */
 export function buildSculptedSegmentPath(a, b, rStart, rEnd, opts = {}) {
   const dx = b[0] - a[0];
@@ -329,45 +306,40 @@ export function buildSculptedSegmentPath(a, b, rStart, rEnd, opts = {}) {
 
   const ux = dx / len;
   const uy = dy / len;
-  // Perpendicular normal
   const nx = -uy;
   const ny = ux;
 
-  const bulgePos = opts.bulgePos ?? 0.38; // Where muscle belly peaks along the bone
-  const bulgeA = opts.bulgeA ?? 1.4; // +normal side muscle belly bulge
-  const bulgeB = opts.bulgeB ?? 0.9; // -normal side muscle belly bulge
-  const taperT = opts.taperT ?? 0.78; // Tendon narrowing point near distal joint
-  const capStart = opts.capStart ?? 0.55;
-  const capEnd = opts.capEnd ?? 0.55;
+  const bulgePos = opts.bulgePos ?? 0.38;
+  const bulgeA = opts.bulgeA ?? 1.4;
+  const bulgeB = opts.bulgeB ?? 0.9;
+  const taperT = opts.taperT ?? 0.78;
+  const capStart = opts.capStart ?? 0.72;
+  const capEnd = opts.capEnd ?? 0.72;
 
-  // Start & end edge anchors
   const sA = [a[0] + nx * rStart, a[1] + ny * rStart];
   const sB = [a[0] - nx * rStart, a[1] - ny * rStart];
   const eA = [b[0] + nx * rEnd, b[1] + ny * rEnd];
   const eB = [b[0] - nx * rEnd, b[1] - ny * rEnd];
 
-  // Control points along Side A (+normal)
   const midR = lerp(rStart, rEnd, bulgePos);
   const c1A = [
     a[0] + ux * (len * bulgePos) + nx * (midR + bulgeA),
     a[1] + uy * (len * bulgePos) + ny * (midR + bulgeA),
   ];
   const c2A = [
-    a[0] + ux * (len * taperT) + nx * (lerp(rStart, rEnd, taperT) + bulgeA * 0.22),
-    a[1] + uy * (len * taperT) + ny * (lerp(rStart, rEnd, taperT) + bulgeA * 0.22),
+    a[0] + ux * (len * taperT) + nx * (lerp(rStart, rEnd, taperT) + bulgeA * 0.2),
+    a[1] + uy * (len * taperT) + ny * (lerp(rStart, rEnd, taperT) + bulgeA * 0.2),
   ];
 
-  // Control points along Side B (-normal)
   const c1B = [
     a[0] + ux * (len * bulgePos) - nx * (midR + bulgeB),
     a[1] + uy * (len * bulgePos) - ny * (midR + bulgeB),
   ];
   const c2B = [
-    a[0] + ux * (len * taperT) - nx * (lerp(rStart, rEnd, taperT) + bulgeB * 0.22),
-    a[1] + uy * (len * taperT) - ny * (lerp(rStart, rEnd, taperT) + bulgeB * 0.22),
+    a[0] + ux * (len * taperT) - nx * (lerp(rStart, rEnd, taperT) + bulgeB * 0.2),
+    a[1] + uy * (len * taperT) - ny * (lerp(rStart, rEnd, taperT) + bulgeB * 0.2),
   ];
 
-  // Rounded anatomical joint caps
   const endCap = [b[0] + ux * (rEnd * capEnd), b[1] + uy * (rEnd * capEnd)];
   const startCap = [a[0] - ux * (rStart * capStart), a[1] - uy * (rStart * capStart)];
 
@@ -382,67 +354,138 @@ export function buildSculptedSegmentPath(a, b, rStart, rEnd, opts = {}) {
 }
 
 /**
- * Builds a studio rim-light highlight curve running strictly along ONE side of a sculpted limb
- * so limbs pop cleanly off obsidian dark backgrounds.
+ * Builds a subtle inner anatomical contour line (e.g., quad sweep, bicep separation,
+ * calf gastrocnemius curve) to give 2D illustrated depth without robotic joint outlines.
  */
-export function buildLimbRimStroke(a, b, rStart, rEnd, side = 1, bulge = 1.2, bulgePos = 0.38) {
+export function buildInnerMuscleLine(a, b, rStart, rEnd, side = 1, bulge = 0.8, offsetRatio = 0.35) {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   const len = Math.hypot(dx, dy);
-  if (len < 1) return '';
+  if (len < 4) return '';
   const ux = dx / len;
   const uy = dy / len;
   const nx = -uy * side;
   const ny = ux * side;
 
-  const s = [a[0] + ux * (len * 0.08) + nx * (rStart * 0.92), a[1] + uy * (len * 0.08) + ny * (rStart * 0.92)];
-  const e = [b[0] - ux * (len * 0.1) + nx * (rEnd * 0.92), b[1] - uy * (len * 0.1) + ny * (rEnd * 0.92)];
-  const midR = lerp(rStart, rEnd, bulgePos) * 0.92 + bulge * 0.85;
-  const c1 = [a[0] + ux * (len * bulgePos) + nx * midR, a[1] + uy * (len * bulgePos) + ny * midR];
-  const c2 = [a[0] + ux * (len * 0.74) + nx * (lerp(rStart, rEnd, 0.74) * 0.92), a[1] + uy * (len * 0.74) + ny * (lerp(rStart, rEnd, 0.74) * 0.92)];
+  const s = [
+    a[0] + ux * (len * 0.2) + nx * (rStart * offsetRatio),
+    a[1] + uy * (len * 0.2) + ny * (rStart * offsetRatio),
+  ];
+  const m = [
+    a[0] + ux * (len * 0.48) + nx * (lerp(rStart, rEnd, 0.48) * offsetRatio + bulge),
+    a[1] + uy * (len * 0.48) + ny * (lerp(rStart, rEnd, 0.48) * offsetRatio + bulge),
+  ];
+  const e = [
+    a[0] + ux * (len * 0.78) + nx * (rEnd * offsetRatio * 0.7),
+    a[1] + uy * (len * 0.78) + ny * (rEnd * offsetRatio * 0.7),
+  ];
+
+  return `M ${fmt(s[0])} ${fmt(s[1])} Q ${fmt(m[0])} ${fmt(m[1])}, ${fmt(e[0])} ${fmt(e[1])}`;
+}
+
+/**
+ * Builds a soft studio rim-light curve tracing the lit outer edge of a sculpted limb.
+ */
+export function buildLimbRimStroke(a, b, rStart, rEnd, side = 1, bulge = 1.1, bulgePos = 0.38) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len = Math.hypot(dx, dy);
+  if (len < 2) return '';
+  const ux = dx / len;
+  const uy = dy / len;
+  const nx = -uy * side;
+  const ny = ux * side;
+
+  const s = [
+    a[0] + ux * (len * 0.1) + nx * (rStart * 0.88),
+    a[1] + uy * (len * 0.1) + ny * (rStart * 0.88),
+  ];
+  const e = [
+    b[0] - ux * (len * 0.12) + nx * (rEnd * 0.88),
+    b[1] - uy * (len * 0.12) + ny * (rEnd * 0.88),
+  ];
+  const midR = lerp(rStart, rEnd, bulgePos) * 0.88 + bulge * 0.8;
+  const c1 = [
+    a[0] + ux * (len * bulgePos) + nx * midR,
+    a[1] + uy * (len * bulgePos) + ny * midR,
+  ];
+  const c2 = [
+    a[0] + ux * (len * 0.74) + nx * (lerp(rStart, rEnd, 0.74) * 0.88),
+    a[1] + uy * (len * 0.74) + ny * (lerp(rStart, rEnd, 0.74) * 0.88),
+  ];
 
   return `M ${fmt(s[0])} ${fmt(s[1])} C ${fmt(c1[0])} ${fmt(c1[1])}, ${fmt(c2[0])} ${fmt(c2[1])}, ${fmt(e[0])} ${fmt(e[1])}`;
 }
 
 /**
- * Builds sculpted Side / 3-4 Profile Athletic Torso + Compression Tank Top + Athletic Shorts.
- * `chestDir` (+1 or -1) indicates which normal side of vector `hip -> shoulder` faces the chest.
+ * Builds a seamless neck + trapezius bridge connecting the skull base smoothly
+ * into the upper torso & shoulder line (eliminates floating lollipop neck).
  */
-export function buildSideTorsoGeometry(shoulder, hip, chestDir = 1, breath = 0) {
+export function buildNeckTrapsPath(shoulder, head, scale = 1) {
+  const dx = head[0] - shoulder[0];
+  const dy = head[1] - shoulder[1];
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const nx = -uy;
+  const ny = ux;
+
+  const baseW = 6.8 * scale;
+  const neckW = 4.2 * scale;
+
+  const b1 = [shoulder[0] - ux * (3.5 * scale) + nx * baseW, shoulder[1] - uy * (3.5 * scale) + ny * baseW];
+  const b2 = [shoulder[0] - ux * (3.5 * scale) - nx * baseW, shoulder[1] - uy * (3.5 * scale) - ny * baseW];
+  const m1 = [shoulder[0] + ux * (len * 0.42) + nx * (neckW * 1.06), shoulder[1] + uy * (len * 0.42) + ny * (neckW * 1.06)];
+  const m2 = [shoulder[0] + ux * (len * 0.42) - nx * (neckW * 1.06), shoulder[1] + uy * (len * 0.42) - ny * (neckW * 1.06)];
+  const t1 = [head[0] - ux * (2.2 * scale) + nx * neckW, head[1] - uy * (2.2 * scale) + ny * neckW];
+  const t2 = [head[0] - ux * (2.2 * scale) - nx * neckW, head[1] - uy * (2.2 * scale) - ny * neckW];
+
+  return [
+    `M ${fmt(b1[0])} ${fmt(b1[1])}`,
+    `Q ${fmt(m1[0])} ${fmt(m1[1])}, ${fmt(t1[0])} ${fmt(t1[1])}`,
+    `L ${fmt(t2[0])} ${fmt(t2[1])}`,
+    `Q ${fmt(m2[0])} ${fmt(m2[1])}, ${fmt(b2[0])} ${fmt(b2[1])}`,
+    'Z',
+  ].join(' ');
+}
+
+/**
+ * Builds sculpted Side / 3-4 Profile Athletic Torso + Compression Tank Top + Shorts.
+ */
+export function buildSideTorsoGeometry(shoulder, hip, chestDir = 1, breath = 0, scale = 1) {
   const dx = shoulder[0] - hip[0];
   const dy = shoulder[1] - hip[1];
   const len = Math.hypot(dx, dy) || 1;
   const ux = dx / len;
   const uy = dy / len;
-  // Normal pointing toward chest
   const cx = -uy * chestDir;
   const cy = ux * chestDir;
 
-  const breathExp = breath * 1.15;
-  const chestW = 10.6 + breathExp;
-  const waistFront = 6.8 + breathExp * 0.35;
-  const waistBack = 6.4;
-  const backUpperW = 9.4;
-  const gluteW = 9.8;
-  const hipFrontW = 7.4;
+  const s = scale;
+  const breathExp = breath * 1.05 * s;
+  const chestW = 10.6 * s + breathExp;
+  const waistFront = 6.9 * s + breathExp * 0.3;
+  const waistBack = 6.3 * s;
+  const backUpperW = 9.3 * s;
+  const gluteW = 9.6 * s;
+  const hipFrontW = 7.4 * s;
 
-  // Key anatomical landmarks along spine (0 = hip, 1 = shoulder)
   const pt = (t, fwd) => [
     hip[0] + ux * (len * t) + cx * fwd,
     hip[1] + uy * (len * t) + cy * fwd,
   ];
 
-  const topFront = pt(1.04, 5.2);
+  const topFront = pt(1.04, 5.1 * s);
   const chestPeak = pt(0.76, chestW);
-  const ribLower = pt(0.46, waistFront + 0.8);
+  const ribLower = pt(0.46, waistFront + 0.8 * s);
   const waistF = pt(0.24, waistFront);
   const pelvisF = pt(-0.04, hipFrontW);
-  const pelvisBottom = pt(-0.14, 0.2);
+  const pelvisBottom = pt(-0.14, 0.2 * s);
   const glutePeak = pt(-0.02, -gluteW);
   const lowBack = pt(0.28, -waistBack);
   const latPeak = pt(0.74, -backUpperW);
-  const topBack = pt(1.03, -6.4);
-  const topCrown = pt(1.09, -0.6);
+  const topBack = pt(1.03, -6.4 * s);
+  const topCrown = pt(1.09, -0.5 * s);
 
   const torsoPath = [
     `M ${fmt(topFront[0])} ${fmt(topFront[1])}`,
@@ -454,11 +497,10 @@ export function buildSideTorsoGeometry(shoulder, hip, chestDir = 1, breath = 0) 
     'Z',
   ].join(' ');
 
-  // Compression athletic tank top (covers upper chest/lats down to waist)
-  const tankHemF = pt(0.14, waistFront + 0.4);
-  const tankHemB = pt(0.14, -(waistBack + 0.7));
-  const tankTopF = pt(1.01, 4.8);
-  const tankTopB = pt(1.0, -5.8);
+  const tankHemF = pt(0.14, waistFront + 0.4 * s);
+  const tankHemB = pt(0.14, -(waistBack + 0.65 * s));
+  const tankTopF = pt(1.0, 4.7 * s);
+  const tankTopB = pt(0.99, -5.8 * s);
   const tankPath = [
     `M ${fmt(tankTopF[0])} ${fmt(tankTopF[1])}`,
     `C ${fmt(chestPeak[0])} ${fmt(chestPeak[1])}, ${fmt(ribLower[0])} ${fmt(ribLower[1])}, ${fmt(tankHemF[0])} ${fmt(tankHemF[1])}`,
@@ -467,11 +509,16 @@ export function buildSideTorsoGeometry(shoulder, hip, chestDir = 1, breath = 0) 
     'Z',
   ].join(' ');
 
-  // Athletic compression shorts over pelvis/glutes
-  const shortTopF = pt(0.14, waistFront + 0.6);
-  const shortTopB = pt(0.14, -(waistBack + 1.0));
-  const shortBotF = pt(-0.16, hipFrontW * 0.75);
-  const shortBotB = pt(-0.16, -(gluteW * 0.78));
+  // Subtle athletic tank rib seam line
+  const seamStart = pt(0.82, 1.4 * s);
+  const seamMid = pt(0.5, 0.2 * s);
+  const seamEnd = pt(0.16, 0.4 * s);
+  const tankSeamPath = `M ${fmt(seamStart[0])} ${fmt(seamStart[1])} Q ${fmt(seamMid[0])} ${fmt(seamMid[1])}, ${fmt(seamEnd[0])} ${fmt(seamEnd[1])}`;
+
+  const shortTopF = pt(0.14, waistFront + 0.55 * s);
+  const shortTopB = pt(0.14, -(waistBack + 0.9 * s));
+  const shortBotF = pt(-0.18, hipFrontW * 0.78);
+  const shortBotB = pt(-0.18, -(gluteW * 0.8));
   const shortsPath = [
     `M ${fmt(shortTopF[0])} ${fmt(shortTopF[1])}`,
     `L ${fmt(pelvisF[0])} ${fmt(pelvisF[1])}`,
@@ -482,7 +529,6 @@ export function buildSideTorsoGeometry(shoulder, hip, chestDir = 1, breath = 0) 
     'Z',
   ].join(' ');
 
-  // Clean front chest/torso rim light edge
   const rimPath = [
     `M ${fmt(topFront[0])} ${fmt(topFront[1])}`,
     `C ${fmt(chestPeak[0])} ${fmt(chestPeak[1])}, ${fmt(ribLower[0])} ${fmt(ribLower[1])}, ${fmt(waistF[0])} ${fmt(waistF[1])}`,
@@ -491,15 +537,9 @@ export function buildSideTorsoGeometry(shoulder, hip, chestDir = 1, breath = 0) 
   return {
     torsoPath,
     tankPath,
+    tankSeamPath,
     shortsPath,
     rimPath,
-    landmarks: {
-      chest: pt(0.76, chestW * 0.45),
-      core: pt(0.36, waistFront * 0.42),
-      upperBack: pt(0.74, -backUpperW * 0.45),
-      glutes: pt(-0.02, -gluteW * 0.52),
-      waist: pt(0.18, 0),
-    },
   };
 }
 
@@ -514,24 +554,24 @@ export function buildFrontTorsoGeometry(lShoulder, rShoulder, lHip, rHip, breath
   const len = Math.hypot(dx, dy) || 1;
   const ux = dx / len;
   const uy = dy / len;
-  const rx = -uy; // rightward normal when standing upright
+  const rx = -uy;
   const ry = ux;
 
   const sHalf = vecDist(lShoulder, rShoulder) * 0.5;
   const hHalf = vecDist(lHip, rHip) * 0.5;
-  const chestExp = breath * 0.8;
+  const chestExp = breath * 0.75;
 
   const pt = (t, lateral) => [
     midH[0] + ux * (len * t) + rx * lateral,
     midH[1] + uy * (len * t) + ry * lateral,
   ];
 
-  const lCollar = pt(1.06, -(sHalf * 0.46));
-  const rCollar = pt(1.06, sHalf * 0.46);
-  const lTrap = pt(1.0, -(sHalf + 2.5));
-  const rTrap = pt(1.0, sHalf + 2.5);
-  const lLat = pt(0.68, -(sHalf * 0.86 + chestExp));
-  const rLat = pt(0.68, sHalf * 0.86 + chestExp);
+  const lCollar = pt(1.07, -(sHalf * 0.44));
+  const rCollar = pt(1.07, sHalf * 0.44);
+  const lTrap = pt(1.0, -(sHalf + 2.4));
+  const rTrap = pt(1.0, sHalf + 2.4);
+  const lLat = pt(0.68, -(sHalf * 0.88 + chestExp));
+  const rLat = pt(0.68, sHalf * 0.88 + chestExp);
   const lWaist = pt(0.24, -(hHalf * 0.94));
   const rWaist = pt(0.24, hHalf * 0.94);
   const lPelvis = pt(-0.04, -(hHalf * 1.18));
@@ -548,12 +588,11 @@ export function buildFrontTorsoGeometry(lShoulder, rShoulder, lHip, rHip, breath
     'Z',
   ].join(' ');
 
-  // Athletic compression tank (scoop neck exposing clavicles & sculpted delts)
-  const neckDip = pt(0.87, 0);
+  const neckDip = pt(0.86, 0);
   const lStrapOut = pt(1.01, -(sHalf * 0.72));
   const rStrapOut = pt(1.01, sHalf * 0.72);
-  const lArmpit = pt(0.7, -(sHalf * 0.86 + chestExp));
-  const rArmpit = pt(0.7, sHalf * 0.86 + chestExp);
+  const lArmpit = pt(0.7, -(sHalf * 0.88 + chestExp));
+  const rArmpit = pt(0.7, sHalf * 0.88 + chestExp);
   const lHem = pt(0.12, -(hHalf * 1.02));
   const rHem = pt(0.12, hHalf * 1.02);
 
@@ -569,7 +608,13 @@ export function buildFrontTorsoGeometry(lShoulder, rShoulder, lHip, rHip, breath
     'Z',
   ].join(' ');
 
-  // Compression athletic shorts
+  // Collarbone & sternum illustrated linework
+  const lClavA = pt(0.97, -(sHalf * 0.54));
+  const lClavB = pt(0.93, -3);
+  const rClavA = pt(0.97, sHalf * 0.54);
+  const rClavB = pt(0.93, 3);
+  const claviclePath = `M ${fmt(lClavA[0])} ${fmt(lClavA[1])} Q ${fmt((lClavA[0] + lClavB[0]) * 0.5)} ${fmt(lClavA[1] + 1.5)}, ${fmt(lClavB[0])} ${fmt(lClavB[1])} M ${fmt(rClavA[0])} ${fmt(rClavA[1])} Q ${fmt((rClavA[0] + rClavB[0]) * 0.5)} ${fmt(rClavA[1] + 1.5)}, ${fmt(rClavB[0])} ${fmt(rClavB[1])}`;
+
   const lLegOut = pt(-0.34, -(hHalf * 1.15));
   const rLegOut = pt(-0.34, hHalf * 1.15);
   const lLegIn = pt(-0.34, -(hHalf * 0.14));
@@ -591,44 +636,39 @@ export function buildFrontTorsoGeometry(lShoulder, rShoulder, lHip, rHip, breath
     torsoPath,
     tankPath,
     shortsPath,
-    landmarks: {
-      chest: pt(0.75, 0),
-      core: pt(0.38, 0),
-      traps: pt(1.04, 0),
-    },
+    claviclePath,
   };
 }
 
 /**
- * Builds minimalist MuscleWiki-Pro athletic head & hair contour (NO cartoon facial features).
- * Returns SVG transform group coordinates + crisp cranium, jaw, and sleek hair cap paths.
+ * Minimalist Modern Illustrated Head & Hair Silhouette (zero cartoon eyes/mouth).
  */
-export function buildHeadContours(headCenter, neckBase, facingDir = 1, isFront = false) {
+export function buildHeadContours(headCenter, neckBase, facingDir = 1, isFront = false, scale = 1) {
   const angle = isFront
     ? 0
     : deg(Math.atan2(headCenter[1] - neckBase[1], headCenter[0] - neckBase[0]) + Math.PI / 2);
 
   if (isFront) {
-    // Clean symmetrical athletic silhouette centered at (0, 0)
     return {
-      transform: `translate(${fmt(headCenter[0])}, ${fmt(headCenter[1])}) rotate(${fmt(angle)})`,
+      transform: `translate(${fmt(headCenter[0])}, ${fmt(headCenter[1])}) rotate(${fmt(angle)}) scale(${fmt(scale)})`,
       skullPath:
-        'M -7.6 -1.5 C -7.8 -7.8, -4.6 -10.5, 0 -10.5 C 4.6 -10.5, 7.8 -7.8, 7.6 -1.5 C 7.3 4.2, 4.4 8.6, 0 9.4 C -4.4 8.6, -7.3 4.2, -7.6 -1.5 Z',
+        'M -7.4 -1.4 C -7.6 -7.6, -4.5 -10.3, 0 -10.3 C 4.5 -10.3, 7.6 -7.6, 7.4 -1.4 C 7.1 4.1, 4.3 8.5, 0 9.3 C -4.3 8.5, -7.1 4.1, -7.4 -1.4 Z',
       hairPath:
-        'M -7.9 -2.2 C -8.3 -8.5, -4.8 -11.4, 0 -11.4 C 5.2 -11.4, 8.4 -8.4, 7.9 -2.0 C 6.4 -5.4, 3.6 -6.8, 0 -6.8 C -3.6 -6.8, -6.5 -5.4, -7.9 -2.2 Z',
-      rimPath: 'M -6.2 -7.4 C -3.2 -9.8, 3.2 -9.8, 6.2 -7.4',
+        'M -7.8 -2.1 C -8.2 -8.4, -4.7 -11.3, 0 -11.3 C 5.1 -11.3, 8.3 -8.3, 7.8 -1.9 C 6.3 -5.3, 3.5 -6.7, 0 -6.7 C -3.5 -6.7, -6.4 -5.3, -7.8 -2.1 Z',
+      jawShadePath: 'M -4.2 5.4 Q 0 8.5, 4.2 5.4',
+      rimPath: 'M -5.8 -7.2 C -2.8 -9.5, 2.8 -9.5, 5.8 -7.2',
     };
   }
 
-  // Modern side/3-4 athletic head silhouette (faces +X when facingDir = 1, mirrored when -1)
-  const sx = facingDir >= 0 ? 1 : -1;
+  const sx = (facingDir >= 0 ? 1 : -1) * scale;
   return {
-    transform: `translate(${fmt(headCenter[0])}, ${fmt(headCenter[1])}) rotate(${fmt(angle)}) scale(${sx}, 1)`,
+    transform: `translate(${fmt(headCenter[0])}, ${fmt(headCenter[1])}) rotate(${fmt(angle)}) scale(${fmt(sx)}, ${fmt(scale)})`,
     skullPath:
-      'M -6.8 -3.0 C -7.4 -8.4, -3.2 -10.8, 2.2 -10.2 C 6.8 -9.6, 8.4 -5.8, 8.2 -1.2 C 8.4 1.6, 8.2 4.8, 6.2 7.2 C 4.4 9.0, 1.0 9.2, -2.2 8.2 C -5.8 7.0, -7.4 2.4, -6.8 -3.0 Z',
+      'M -6.6 -2.8 C -7.2 -8.2, -3.1 -10.5, 2.1 -10.0 C 6.6 -9.4, 8.2 -5.6, 8.0 -1.2 C 8.2 1.6, 8.0 4.6, 6.0 7.0 C 4.2 8.8, 0.9 9.0, -2.2 8.0 C -5.6 6.8, -7.2 2.4, -6.6 -2.8 Z',
     hairPath:
-      'M -7.3 -2.0 C -8.4 -8.6, -3.4 -11.6, 2.8 -10.9 C 6.4 -10.5, 8.6 -8.0, 8.5 -5.2 C 6.0 -6.8, 2.5 -7.0, -0.5 -5.8 C -3.2 -4.6, -4.4 -1.4, -4.8 3.6 C -6.8 2.4, -7.6 0.2, -7.3 -2.0 Z',
-    rimPath: 'M 2.4 -9.8 C 6.4 -9.0, 8.0 -5.6, 7.8 -1.2 C 7.9 2.4, 7.2 5.2, 5.4 6.8',
+      'M -7.1 -1.9 C -8.2 -8.5, -3.3 -11.4, 2.7 -10.7 C 6.2 -10.3, 8.4 -7.8, 8.3 -5.1 C 5.8 -6.6, 2.4 -6.8, -0.5 -5.6 C -3.1 -4.4, -4.3 -1.4, -4.7 3.5 C -6.6 2.3, -7.4 0.1, -7.1 -1.9 Z',
+    jawShadePath: 'M -1.5 6.4 Q 3.2 7.8, 5.8 5.2',
+    rimPath: 'M 2.4 -9.5 C 6.2 -8.7, 7.8 -5.4, 7.6 -1.2 C 7.7 2.2, 7.0 5.0, 5.2 6.6',
   };
 }
 
@@ -640,32 +680,82 @@ export function buildSneakerGeometry(ankle, angleDeg = 0, facingDir = 1, scale =
   return {
     transform: `translate(${fmt(ankle[0])}, ${fmt(ankle[1])}) rotate(${fmt(angleDeg)}) scale(${fmt(sx)}, ${fmt(scale)})`,
     upperPath:
-      'M -5.4 -2.2 L 2.2 -2.6 C 5.8 -1.4, 9.6 -0.2, 11.4 1.6 C 12.2 2.4, 11.8 4.2, 10.2 4.4 L -5.2 4.4 C -6.6 4.2, -6.8 1.2, -5.4 -2.2 Z',
-    solePath: 'M -6.2 3.2 L 11.4 3.2 C 11.6 4.6, 10.6 5.2, 9.6 5.2 L -5.4 5.2 C -6.4 5.2, -6.6 4.2, -6.2 3.2 Z',
+      'M -5.2 -2.0 L 2.2 -2.4 C 5.6 -1.2, 9.2 -0.1, 11.0 1.6 C 11.8 2.4, 11.4 4.1, 9.8 4.3 L -5.0 4.3 C -6.4 4.1, -6.6 1.2, -5.2 -2.0 Z',
+    solePath: 'M -6.0 3.1 L 11.0 3.1 C 11.2 4.5, 10.2 5.1, 9.2 5.1 L -5.2 5.1 C -6.2 5.1, -6.4 4.1, -6.0 3.1 Z',
   };
 }
 
 /**
  * Sculpted gripping/planted athletic hand anchored at wrist.
- * style: 'flat' (floor pushup/plank/handstand) | 'fist' (gripping dumbbell) | 'open' (relaxed)
  */
-export function buildHandGeometry(wrist, angleDeg = 0, style = 'fist', facingDir = 1) {
-  const sx = facingDir >= 0 ? 1 : -1;
+export function buildHandGeometry(wrist, angleDeg = 0, style = 'fist', facingDir = 1, scale = 1) {
+  const sx = (facingDir >= 0 ? 1 : -1) * scale;
   if (style === 'flat') {
     return {
-      transform: `translate(${fmt(wrist[0])}, ${fmt(wrist[1])}) rotate(${fmt(angleDeg)}) scale(${sx}, 1)`,
-      path: 'M -3.5 -1.4 L 2.2 -1.6 C 5.8 -1.0, 9.4 0.2, 10.4 1.8 C 10.8 2.6, 9.8 3.2, 8.2 3.2 L -3.6 3.2 C -4.6 3.0, -4.6 0.4, -3.5 -1.4 Z',
+      transform: `translate(${fmt(wrist[0])}, ${fmt(wrist[1])}) rotate(${fmt(angleDeg)}) scale(${fmt(sx)}, ${fmt(scale)})`,
+      path: 'M -3.4 -1.4 L 2.1 -1.5 C 5.6 -1.0, 9.0 0.2, 10.0 1.7 C 10.4 2.5, 9.4 3.1, 7.8 3.1 L -3.5 3.1 C -4.4 2.9, -4.4 0.4, -3.4 -1.4 Z',
     };
   }
   if (style === 'open') {
     return {
-      transform: `translate(${fmt(wrist[0])}, ${fmt(wrist[1])}) rotate(${fmt(angleDeg)}) scale(${sx}, 1)`,
-      path: 'M -2.6 -2.2 C 1.2 -2.6, 5.4 -1.6, 6.8 0.4 C 7.2 1.6, 5.2 2.8, 1.8 2.8 L -2.8 2.2 Z',
+      transform: `translate(${fmt(wrist[0])}, ${fmt(wrist[1])}) rotate(${fmt(angleDeg)}) scale(${fmt(sx)}, ${fmt(scale)})`,
+      path: 'M -2.5 -2.1 C 1.1 -2.5, 5.2 -1.5, 6.5 0.4 C 6.9 1.5, 5.0 2.7, 1.7 2.7 L -2.7 2.1 Z',
     };
   }
-  // 'fist' — compact wrapped dumbbell grip
   return {
-    transform: `translate(${fmt(wrist[0])}, ${fmt(wrist[1])}) rotate(${fmt(angleDeg)}) scale(${sx}, 1)`,
-    path: 'M -3.6 -3.0 C 0.2 -3.8, 3.8 -2.8, 4.2 0 C 4.0 2.8, 0.8 3.8, -3.2 3.0 C -4.2 1.4, -4.2 -1.4, -3.6 -3.0 Z',
+    transform: `translate(${fmt(wrist[0])}, ${fmt(wrist[1])}) rotate(${fmt(angleDeg)}) scale(${fmt(sx)}, ${fmt(scale)})`,
+    path: 'M -3.4 -2.8 C 0.2 -3.6, 3.6 -2.6, 4.0 0 C 3.8 2.6, 0.8 3.6, -3.0 2.8 C -4.0 1.3, -4.0 -1.3, -3.4 -2.8 Z',
+  };
+}
+
+/**
+ * Generates crisp, sculpted anatomical muscle-zone paths & fine striation lines
+ * (replaces blurry radial red blotches with clean MuscleWiki-style illustrated highlights).
+ */
+export function buildAnatomicalMuscleShape(id, rx = 10, ry = 6) {
+  const x = rx;
+  const y = ry;
+
+  if (id === 'chest') {
+    // Fan-shaped pectoral contour
+    return {
+      path: `M ${fmt(-x * 0.92)} ${fmt(-y * 0.45)} C ${fmt(-x * 0.3)} ${fmt(-y * 1.05)}, ${fmt(x * 0.55)} ${fmt(-y * 0.95)}, ${fmt(x * 0.95)} ${fmt(-y * 0.12)} C ${fmt(x * 0.88)} ${fmt(y * 0.82)}, ${fmt(x * 0.05)} ${fmt(y * 1.02)}, ${fmt(-x * 0.78)} ${fmt(y * 0.62)} Q ${fmt(-x * 1.05)} ${fmt(y * 0.12)}, ${fmt(-x * 0.92)} ${fmt(-y * 0.45)} Z`,
+      fibers: [
+        `M ${fmt(-x * 0.65)} ${fmt(-y * 0.18)} Q 0 ${fmt(-y * 0.32)}, ${fmt(x * 0.65)} ${fmt(-y * 0.08)}`,
+        `M ${fmt(-x * 0.62)} ${fmt(y * 0.22)} Q 0 ${fmt(y * 0.28)}, ${fmt(x * 0.62)} ${fmt(y * 0.22)}`,
+      ],
+    };
+  }
+
+  if (id === 'front_delts' || id === 'side_delts' || id === 'rear_delts') {
+    // Teardrop deltoid cap
+    return {
+      path: `M 0 ${fmt(-y)} C ${fmt(x * 0.85)} ${fmt(-y * 0.92)}, ${fmt(x * 1.02)} ${fmt(-y * 0.05)}, ${fmt(x * 0.62)} ${fmt(y * 0.78)} Q 0 ${fmt(y * 1.12)}, ${fmt(-x * 0.62)} ${fmt(y * 0.78)} C ${fmt(-x * 1.02)} ${fmt(-y * 0.05)}, ${fmt(-x * 0.85)} ${fmt(-y * 0.92)}, 0 ${fmt(-y)} Z`,
+      fibers: [
+        `M ${fmt(-x * 0.35)} ${fmt(-y * 0.52)} Q ${fmt(-x * 0.18)} 0, 0 ${fmt(y * 0.68)}`,
+        `M ${fmt(x * 0.35)} ${fmt(-y * 0.52)} Q ${fmt(x * 0.18)} 0, 0 ${fmt(y * 0.68)}`,
+      ],
+    };
+  }
+
+  if (id === 'core') {
+    // Tapered sculpted abdominal wall with clean segment hints
+    return {
+      path: `M ${fmt(-x * 0.92)} ${fmt(-y * 0.62)} Q 0 ${fmt(-y * 1.02)}, ${fmt(x * 0.92)} ${fmt(-y * 0.62)} Q ${fmt(x * 1.04)} 0, ${fmt(x * 0.86)} ${fmt(y * 0.66)} Q 0 ${fmt(y * 0.98)}, ${fmt(-x * 0.86)} ${fmt(y * 0.66)} Q ${fmt(-x * 1.04)} 0, ${fmt(-x * 0.92)} ${fmt(-y * 0.62)} Z`,
+      fibers: [
+        `M ${fmt(-x * 0.5)} 0 L ${fmt(x * 0.5)} 0`,
+        `M ${fmt(-x * 0.28)} ${fmt(-y * 0.52)} L ${fmt(-x * 0.28)} ${fmt(y * 0.52)}`,
+        `M ${fmt(x * 0.28)} ${fmt(-y * 0.52)} L ${fmt(x * 0.28)} ${fmt(y * 0.52)}`,
+      ],
+    };
+  }
+
+  // Default sculpted spindle (quads, glutes, triceps, biceps, forearms, upper_back)
+  return {
+    path: `M ${fmt(-x)} 0 C ${fmt(-x * 0.72)} ${fmt(-y * 0.96)}, ${fmt(x * 0.58)} ${fmt(-y * 0.98)}, ${fmt(x)} 0 C ${fmt(x * 0.58)} ${fmt(y * 0.98)}, ${fmt(-x * 0.72)} ${fmt(y * 0.96)}, ${fmt(-x)} 0 Z`,
+    fibers: [
+      `M ${fmt(-x * 0.65)} ${fmt(-y * 0.14)} Q 0 ${fmt(-y * 0.28)}, ${fmt(x * 0.62)} ${fmt(-y * 0.08)}`,
+      `M ${fmt(-x * 0.65)} ${fmt(y * 0.16)} Q 0 ${fmt(y * 0.28)}, ${fmt(x * 0.62)} ${fmt(y * 0.12)}`,
+    ],
   };
 }

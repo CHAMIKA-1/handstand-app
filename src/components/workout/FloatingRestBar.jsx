@@ -177,7 +177,7 @@ export function FloatingRestBar({
       )}
 
       <div
-        className="fixed left-1/2 -translate-x-1/2 bottom-[calc(4.9rem+env(safe-area-inset-bottom,0px))] w-[calc(100%-1.25rem)] max-w-[428px] z-40 animate-tab-enter"
+        className="fixed left-1/2 -translate-x-1/2 bottom-[calc(4.9rem+env(safe-area-inset-bottom,0px))] w-[calc(100%-1.25rem)] max-w-[488px] z-40 animate-tab-enter"
         role="status"
         aria-live="polite"
       >
