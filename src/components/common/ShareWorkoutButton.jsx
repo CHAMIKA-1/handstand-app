@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Loader2, Share2 } from 'lucide-react';
-import { shareOrDownloadWorkoutCard } from '../../lib/shareWorkoutCard';
+import { shareOrDownloadResultCard } from '../../lib/shareResultCard';
 import { useUserAppProfile } from '../../features/profile/UserAppProfileContext';
+import { useLanguage } from '../../features/i18n/LanguageContext';
 import { useToast } from './ToastContext';
 
 export function ShareWorkoutButton({
@@ -11,13 +12,17 @@ export function ShareWorkoutButton({
   statLabel,
   statValue,
   secondaryStat = '',
-  accentPrimary = '#0D5BFF',
-  accentSecondary = '#38BDF8',
+  minutes = null,
+  exercises = null,
+  thirdMetricValue = null,
+  thirdMetricLabel = 'KCAL',
+  streak = 1,
   variant = 'dark',
   className = '',
   label = 'Share Workout Card',
 }) {
   const { appProfile } = useUserAppProfile();
+  const { t } = useLanguage();
   const { showToast } = useToast();
   const [busy, setBusy] = useState(false);
 
@@ -25,29 +30,28 @@ export function ShareWorkoutButton({
     if (busy) return;
     setBusy(true);
     try {
-      const res = await shareOrDownloadWorkoutCard({
-        eyebrow,
-        title,
-        subtitle,
-        statLabel,
-        statValue,
-        secondaryStat,
+      const res = await shareOrDownloadResultCard({
+        eyebrow: eyebrow || 'HANDSTAND PRO',
+        title: title || 'WORKOUT COMPLETE',
+        subtitle: subtitle || secondaryStat || 'Consistency builds gravity mastery',
         displayName: appProfile?.display_name || 'Athlete',
-        avatarUrl: appProfile?.avatar_url || null,
-        accentPrimary,
-        accentSecondary,
+        streak: Number(streak) || 1,
+        minutes: minutes ?? 15,
+        exercises: exercises ?? 5,
+        thirdMetricValue: thirdMetricValue ?? statValue ?? '98',
+        thirdMetricLabel: thirdMetricLabel || statLabel || 'KCAL',
       });
       if (res.method === 'download') {
         showToast({
           type: 'success',
-          title: 'Story Card Downloaded',
-          message: '1080×1920 PNG saved—ready for WhatsApp Status or Instagram Story!',
+          title: t('v81.cardSavedTitle'),
+          message: t('v81.cardSavedDesc'),
         });
       } else if (res.method === 'share') {
         showToast({
           type: 'success',
-          title: 'Workout Card Shared',
-          message: 'Poster shared successfully.',
+          title: t('v81.cardSharedTitle'),
+          message: t('v81.cardSharedDesc'),
         });
       }
     } catch (err) {
@@ -77,7 +81,7 @@ export function ShareWorkoutButton({
       {busy ? (
         <>
           <Loader2 size={15} className="animate-spin" />
-          <span>Creating 1080×1920 Poster...</span>
+          <span>Creating 1080×1920 Card...</span>
         </>
       ) : (
         <>

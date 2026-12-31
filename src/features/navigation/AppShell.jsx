@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
 import { Flame, HelpCircle, Moon, Shield, Sun, WifiOff } from 'lucide-react';
 import { BottomTabBar } from './BottomTabBar';
@@ -11,6 +11,9 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
 import { isAdminUser } from '../admin/adminAuth';
 import { getLocalStrengthProgression } from '../strength/strengthProgressionRepo';
+import { getLocalWorkoutLogs } from '../strength/strengthRepo';
+import { getExpressWorkoutLogs, getStreakFreezeState } from '../gamification/streakFreeze';
+import { computeUnifiedActivityStats } from '../../lib/activityStats';
 
 const QuickTourModal = lazy(() => import('../../components/onboarding/QuickTourModal'));
 const HelpSafetyModal = lazy(() => import('../../components/onboarding/HelpSafetyModal'));
@@ -29,7 +32,7 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, profile, session } = useAuth();
-  const { progression, completedDays } = useProgression();
+  const { progression, completedDays, workoutLogs } = useProgression();
   const {
     appProfile,
     loading: appProfileLoading,
@@ -46,6 +49,7 @@ export function AppShell() {
 
   const [helpOpen, setHelpOpen] = useState(false);
   const [wizardDismissed, setWizardDismissed] = useState(false);
+  const [activityTick, setActivityTick] = useState(0);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -58,11 +62,18 @@ export function AppShell() {
     if (typeof window === 'undefined') return undefined;
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
+    const bumpActivity = () => setActivityTick((t) => t + 1);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    window.addEventListener('handstand-progression-updated', bumpActivity);
+    window.addEventListener('strength-progression-updated', bumpActivity);
+    window.addEventListener('strength-data-reset', bumpActivity);
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      window.removeEventListener('handstand-progression-updated', bumpActivity);
+      window.removeEventListener('strength-progression-updated', bumpActivity);
+      window.removeEventListener('strength-data-reset', bumpActivity);
     };
   }, []);
 
@@ -79,7 +90,20 @@ export function AppShell() {
     ].includes(location.pathname) || location.pathname.endsWith('/active');
 
   const isAdminRoute = location.pathname === '/admin';
-  const streakCount = Number(progression?.current_streak) || 0;
+  const streakCount = useMemo(() => {
+    const uid = user?.id || '';
+    const strengthLogs = uid ? getLocalWorkoutLogs(uid) : [];
+    const expressLogs = uid ? getExpressWorkoutLogs(uid) : [];
+    const freezeState = getStreakFreezeState(appProfile, uid);
+    return computeUnifiedActivityStats({
+      workoutLogs,
+      strengthLogs,
+      expressLogs,
+      completedDays,
+      progression,
+      frozenDates: freezeState?.frozenDates,
+    }).currentStreak;
+  }, [user?.id, appProfile, workoutLogs, completedDays, progression, activityTick]);
 
   // Auto-open the 4-Step First-Run Setup Wizard once for brand-new accounts (0 completed days)
   const hasCompletedScreening = Boolean(
@@ -171,13 +195,13 @@ export function AppShell() {
               <div
                 role="group"
                 aria-label="Language switcher"
-                className="flex items-center p-0.5 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[10px] font-bold"
+                className="flex items-center p-0.5 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[11px] font-bold leading-none"
               >
                 <button
                   type="button"
                   onClick={() => setLang('en')}
                   aria-pressed={lang === 'en'}
-                  className={`px-2 py-1 rounded-full transition-colors ${
+                  className={`h-7 px-2 rounded-full inline-flex items-center justify-center transition-colors focus:outline-none ${
                     lang === 'en'
                       ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] shadow-sm'
                       : 'text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)]'
@@ -189,7 +213,7 @@ export function AppShell() {
                   type="button"
                   onClick={() => setLang('si')}
                   aria-pressed={lang === 'si'}
-                  className={`px-2 py-1 rounded-full transition-colors ${
+                  className={`h-7 px-2 rounded-full inline-flex items-center justify-center transition-colors focus:outline-none ${
                     lang === 'si'
                       ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] shadow-sm'
                       : 'text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)]'

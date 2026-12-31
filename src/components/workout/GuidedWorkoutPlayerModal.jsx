@@ -16,19 +16,21 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { useWakeLock } from '../../features/workout/useWakeLock';
+import { useWakeLock } from '../../hooks/useWakeLock';
 import { ProAthleteAnimation } from '../../features/workout/ProAthleteAnimation';
 import { StrengthFormAnimation } from '../strength/StrengthFormAnimation';
 import { useLanguage } from '../../features/i18n/LanguageContext';
 import {
   getSoundEnabled,
-  playCompletionTone,
-  playCountdownBeep,
-  playGoChime,
   playRestChime,
   setSoundEnabled,
   unlockAudio,
 } from '../../features/workout/audioCues';
+import {
+  playCompleteChime,
+  playCountdownBeep,
+  triggerHaptic,
+} from '../../lib/workoutAudio';
 import {
   getVoiceCoachEnabled,
   setVoiceCoachEnabled,
@@ -294,26 +296,29 @@ export function GuidedWorkoutPlayerModal({
     const cueWindow = stage === 'ready' ? 3 : 5;
     if (timeLeft >= 1 && timeLeft <= cueWindow && lastCueRef.current !== timeLeft) {
       lastCueRef.current = timeLeft;
-      if (timeLeft <= 3 && getSoundEnabled()) playCountdownBeep(timeLeft);
+      if (timeLeft <= 3 && (audioOn || getSoundEnabled())) {
+        playCountdownBeep(false);
+        triggerHaptic(14);
+      }
       speakCountdownNumber(timeLeft);
     }
-  }, [open, timerRunning, isPaused, stage, timerTotal, timeLeft]);
+  }, [open, timerRunning, isPaused, stage, timerTotal, timeLeft, audioOn]);
 
   // Auto-transition when Ready / Hold / Rest hits 0
   useEffect(() => {
     if (!open || !timerRunning || isPaused || timeLeft !== 0) return;
 
     if (stage === 'ready') {
-      if (getSoundEnabled()) playGoChime();
+      if (audioOn || getSoundEnabled()) playCountdownBeep(true);
       speakStartCue(isTimedHold);
-      triggerSetHaptic();
+      triggerHaptic([20, 30, 20]);
       enterWorkStageFor(safeIdx, true);
       return;
     }
 
     if (stage === 'work' && isTimedHold && currentItem) {
-      triggerCelebrateHaptic();
-      if (getSoundEnabled()) playCompletionTone();
+      triggerHaptic([24, 40, 32]);
+      if (audioOn || getSoundEnabled()) playCompleteChime();
       const targetIdx = nextSetIdx >= 0 ? nextSetIdx : activeSetIdx;
       onUpdateSet?.(safeIdx, targetIdx, { completed: true });
 
@@ -331,9 +336,9 @@ export function GuidedWorkoutPlayerModal({
     }
 
     if (stage === 'rest') {
-      if (getSoundEnabled()) playGoChime();
+      if (audioOn || getSoundEnabled()) playCountdownBeep(true);
       speakRestCompleteCue();
-      triggerCelebrateHaptic();
+      triggerHaptic([18, 35, 24]);
 
       if (autoNext) {
         if (allSetsDoneForCurrent && safeIdx < items.length - 1) {
@@ -361,6 +366,7 @@ export function GuidedWorkoutPlayerModal({
     autoNext,
     allSetsDoneForCurrent,
     mode,
+    audioOn,
     onUpdateSet,
     onClose,
     onCompleteWorkout,
@@ -486,12 +492,13 @@ export function GuidedWorkoutPlayerModal({
       targetIdx >= totalSets - 1 && safeIdx >= items.length - 1;
 
     if (isVeryLastSetOfWorkout) {
-      triggerCelebrateHaptic();
-      if (getSoundEnabled()) playCompletionTone();
+      triggerHaptic([24, 40, 32]);
+      if (audioOn || getSoundEnabled()) playCompleteChime();
       setTimerRunning(false);
       onClose?.();
       onCompleteWorkout?.();
     } else {
+      triggerHaptic(18);
       beginRestStage(Number(currentItem.restSeconds) || (mode === 'strength' ? 60 : 45));
     }
   };

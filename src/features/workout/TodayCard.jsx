@@ -5,14 +5,15 @@ import { DAYS_PER_STRENGTH_LEVEL } from '../strength/strengthData';
 import { useLanguage } from '../i18n/LanguageContext';
 
 /**
- * V8 Play Store Swipeable Challenge Hero Carousel:
- * - Card 1: 6-Month Handstand Challenge (/images/challenge-handstand.jpeg + Royal Blue gradient)
- * - Card 2: 6-Level Strength Challenge (/images/challenge-strength.jpeg + Slate-Blue gradient)
+ * V8.1 Play Store Swipeable Challenge Hero Carousel:
+ * - Card 1: 6-Month Handstand Challenge (/images/challenge-handstand.jpeg crisp on right + left scrim)
+ * - Card 2: 6-Level Strength Challenge (/images/challenge-strength.jpeg crisp on right + left scrim)
  */
 export function TodayCard({
   dayInfo,
   completedCount = 0,
   strengthTodayPlan = null,
+  strengthCompletedInLevel = 0,
   onCompleteRestDay,
   onOpenRoadmap,
   isRestCompleting = false,
@@ -22,17 +23,29 @@ export function TodayCard({
 
   const phaseDef = phases.find((p) => p.phase === Number(dayInfo.phase)) || phases[0];
   const isRest = dayInfo.type === 'rest';
-  const handstandPct = Math.min(100, Math.max(3, Math.round((completedCount / 182) * 100)));
+
+  // True percentage: 0 completed => 0%, never falsely showing 3%
+  const safeCompleted = Math.max(0, Number(completedCount) || 0);
+  const handstandPct =
+    safeCompleted === 0
+      ? 0
+      : Math.min(100, Math.max(1, Math.round((safeCompleted / 182) * 100)));
 
   const strLevel = strengthTodayPlan?.level || 1;
   const strDay = strengthTodayPlan?.programDay || 1;
-  const strDayInLevel = strengthTodayPlan?.dayInLevel || 1;
   const strName = String(strengthTodayPlan?.name || 'Push').toUpperCase();
   const strLevelName = strengthTodayPlan?.levelName || 'Iron Foundation';
-  const strPct = Math.min(
-    100,
-    Math.max(4, Math.round((strDayInLevel / DAYS_PER_STRENGTH_LEVEL) * 100))
+  const safeStrCompleted = Math.max(
+    0,
+    Math.min(DAYS_PER_STRENGTH_LEVEL, Number(strengthCompletedInLevel) || 0)
   );
+  const strPct =
+    safeStrCompleted === 0
+      ? 0
+      : Math.min(
+          100,
+          Math.max(1, Math.round((safeStrCompleted / DAYS_PER_STRENGTH_LEVEL) * 100))
+        );
 
   return (
     <section className="space-y-2.5">
@@ -45,7 +58,7 @@ export function TodayCard({
           <button
             type="button"
             onClick={onOpenRoadmap}
-            className="inline-flex items-center gap-0.5 text-sm font-semibold text-[#0D5BFF] hover:opacity-80 transition-opacity"
+            className="inline-flex items-center gap-0.5 text-sm font-semibold text-[#0D5BFF] hover:opacity-80 transition-opacity focus:outline-none"
           >
             <span>{t('v8.roadmapLink')}</span>
             <ChevronRight size={16} strokeWidth={2.2} />
@@ -62,41 +75,35 @@ export function TodayCard({
       </div>
 
       {/* Horizontal Snap-Scroll Carousel */}
-      <div className="flex gap-3.5 overflow-x-auto snap-x snap-mandatory no-scrollbar -mx-4 px-4 pb-1">
+      <div className="flex gap-3.5 overflow-x-auto snap-x snap-mandatory no-scrollbar -mx-4 px-4 pb-2">
         {/* CARD 1: 6-MONTH HANDSTAND CHALLENGE */}
-        <div className="min-w-[88%] snap-start rounded-[24px] overflow-hidden relative min-h-[218px] flex flex-col justify-between p-5 text-white bg-[#0D5BFF] shadow-[0_6px_20px_rgba(13,91,255,0.16)]">
+        <div className="min-w-[88%] snap-start rounded-[24px] overflow-hidden relative min-h-[215px] flex flex-col justify-between p-5 text-white bg-[#0D5BFF] shadow-[0_10px_28px_rgba(13,91,255,0.18)]">
           <img
             src="/images/challenge-handstand.jpeg"
             alt="6-Month Handstand Challenge"
-            className="absolute inset-0 w-full h-full object-cover object-right"
+            className="absolute inset-0 w-full h-full object-cover object-[78%_center] opacity-100"
           />
-          <div
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(90deg, #0D5BFF 0%, rgba(13,91,255,0.88) 48%, rgba(13,91,255,0.18) 100%)',
-            }}
-          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0D5BFF] via-[#0D5BFF]/80 via-55% to-transparent" />
 
-          <div className="relative z-10 max-w-[74%] space-y-1">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-white/80">
+          <div className="relative z-10 max-w-[66%] space-y-1">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-white/85">
               6-MONTH HANDSTAND
             </p>
             <h3 className="text-3xl font-extrabold tracking-tight leading-none text-white tabular-nums">
               DAY {dayInfo.day}
             </h3>
-            <p className="text-xs font-medium text-white/90 truncate pt-0.5">
+            <p className="text-xs font-medium text-white/95 truncate pt-0.5">
               Phase {dayInfo.phase}: {phaseDef?.name || 'Foundation'}
             </p>
           </div>
 
           <div className="relative z-10 space-y-3 pt-3">
-            <div className="max-w-[66%] space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] font-bold text-white/90 tabular-nums">
-                <span>{completedCount}/182</span>
+            <div className="max-w-[60%] space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-bold text-white/95 tabular-nums">
+                <span>{safeCompleted}/182</span>
                 <span>{handstandPct}%</span>
               </div>
-              <div className="h-1.5 rounded-full bg-white/25 overflow-hidden">
+              <div className="h-1.5 rounded-full bg-white/30 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-white transition-all duration-500"
                   style={{ width: `${handstandPct}%` }}
@@ -109,7 +116,7 @@ export function TodayCard({
                 type="button"
                 onClick={() => onCompleteRestDay?.(dayInfo.day)}
                 disabled={isRestCompleting}
-                className="w-full h-11 rounded-full bg-white hover:bg-white/95 text-[#0D5BFF] font-bold text-sm flex items-center justify-center gap-1.5 transition-transform active:scale-[0.98] disabled:opacity-70"
+                className="w-full h-11 rounded-full bg-white hover:bg-white/95 text-[#0D5BFF] font-bold text-sm flex items-center justify-center gap-1.5 shadow-sm transition-transform active:scale-[0.98] disabled:opacity-70"
               >
                 {isRestCompleting ? (
                   <>
@@ -126,7 +133,7 @@ export function TodayCard({
             ) : (
               <Link
                 to={`/day/${dayInfo.day}`}
-                className="w-full h-11 rounded-full bg-white hover:bg-white/95 text-[#0D5BFF] font-bold text-sm flex items-center justify-center gap-1.5 transition-transform active:scale-[0.98]"
+                className="w-full h-11 rounded-full bg-white hover:bg-white/95 text-[#0D5BFF] font-bold text-sm flex items-center justify-center gap-1.5 shadow-sm transition-transform active:scale-[0.98]"
               >
                 <span>START DAY {dayInfo.day}</span>
                 <ArrowRight size={15} strokeWidth={2.4} />
@@ -136,39 +143,33 @@ export function TodayCard({
         </div>
 
         {/* CARD 2: 6-LEVEL STRENGTH CHALLENGE */}
-        <div className="min-w-[88%] snap-start rounded-[24px] overflow-hidden relative min-h-[218px] flex flex-col justify-between p-5 text-white bg-[#1E3A5F] shadow-[0_6px_20px_rgba(30,58,95,0.16)]">
+        <div className="min-w-[88%] snap-start rounded-[24px] overflow-hidden relative min-h-[215px] flex flex-col justify-between p-5 text-white bg-[#0F172A] shadow-[0_10px_24px_rgba(15,23,42,0.14)]">
           <img
             src="/images/challenge-strength.jpeg"
             alt="6-Level Strength Challenge"
-            className="absolute inset-0 w-full h-full object-cover object-right"
+            className="absolute inset-0 w-full h-full object-cover object-[78%_center] opacity-100"
           />
-          <div
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(90deg, #1E3A5F 0%, rgba(30,58,95,0.88) 50%, rgba(30,58,95,0.22) 100%)',
-            }}
-          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0F172A] via-[#0F172A]/80 via-55% to-transparent" />
 
-          <div className="relative z-10 max-w-[78%] space-y-1">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-white/80 tabular-nums">
+          <div className="relative z-10 max-w-[68%] space-y-1">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-white/85 tabular-nums">
               28-DAY STRENGTH • LEVEL {strLevel}
             </p>
             <h3 className="text-2xl sm:text-[26px] font-extrabold tracking-tight leading-tight text-white tabular-nums">
               DAY {strDay} • {strName}
             </h3>
-            <p className="text-xs font-medium text-white/85 truncate">
+            <p className="text-xs font-medium text-white/90 truncate">
               {strLevelName}
             </p>
           </div>
 
           <div className="relative z-10 space-y-3 pt-3">
-            <div className="max-w-[66%] space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] font-bold text-white/90 tabular-nums">
-                <span>{strDayInLevel}/28</span>
+            <div className="max-w-[60%] space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-bold text-white/95 tabular-nums">
+                <span>{safeStrCompleted}/28</span>
                 <span>{strPct}%</span>
               </div>
-              <div className="h-1.5 rounded-full bg-white/25 overflow-hidden">
+              <div className="h-1.5 rounded-full bg-white/30 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-white transition-all duration-500"
                   style={{ width: `${strPct}%` }}
@@ -178,7 +179,7 @@ export function TodayCard({
 
             <Link
               to="/strength"
-              className="w-full h-11 rounded-full bg-white hover:bg-white/95 text-[#1E3A5F] font-bold text-sm flex items-center justify-center gap-1.5 transition-transform active:scale-[0.98]"
+              className="w-full h-11 rounded-full bg-white hover:bg-white/95 text-[#0F172A] font-bold text-sm flex items-center justify-center gap-1.5 shadow-sm transition-transform active:scale-[0.98]"
             >
               <span>START DAY {strDay}</span>
               <ArrowRight size={15} strokeWidth={2.4} />

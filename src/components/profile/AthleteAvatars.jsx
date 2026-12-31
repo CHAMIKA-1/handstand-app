@@ -177,14 +177,14 @@ export function AthletePresetAvatar({ presetId = 'handstander', size = 44, class
           <stop offset="100%" stopColor={preset.to} />
         </linearGradient>
       </defs>
-      <circle cx="32" cy="32" r="30" fill={preset.bg} stroke={`url(#${gradId})`} strokeWidth="2.5" />
+      <circle cx="32" cy="32" r="30" fill="#F1F4F9" stroke="#E2E8F0" strokeWidth="1.5" />
       <PresetSvgGraphic presetId={preset.id} gradId={gradId} />
     </svg>
   );
 }
 
 /**
- * Universal circular UserAvatar displaying uploaded photo OR selected neon athlete preset.
+ * Clean Studio circular UserAvatar displaying uploaded photo OR vector athlete preset.
  */
 export function UserAvatar({
   avatarUrl = null,
@@ -199,22 +199,20 @@ export function UserAvatar({
   return (
     <div
       style={{ width: size, height: size }}
-      className={`relative rounded-full shrink-0 overflow-hidden p-[2px] bg-gradient-to-tr from-[var(--accent-primary,#39FF14)] to-[var(--accent-secondary,#06B6D4)] shadow-[0_0_16px_var(--accent-glow,rgba(57,255,20,0.28))] ${className}`}
+      className={`relative rounded-full shrink-0 overflow-hidden ring-2 ring-[#0D5BFF]/20 shadow-sm bg-[#F1F4F9] flex items-center justify-center ${className}`}
     >
-      <div className="w-full h-full rounded-full overflow-hidden bg-[#080C14] flex items-center justify-center">
-        {showPhoto ? (
-          <img
-            src={avatarUrl}
-            alt={displayName}
-            width={size}
-            height={size}
-            onError={() => setImgFailed(true)}
-            className="w-full h-full object-cover"
-          />
-        ) : (
-          <AthletePresetAvatar presetId={avatarPreset} size={size - 4} />
-        )}
-      </div>
+      {showPhoto ? (
+        <img
+          src={avatarUrl}
+          alt={displayName}
+          width={size}
+          height={size}
+          onError={() => setImgFailed(true)}
+          className="w-full h-full object-cover"
+        />
+      ) : (
+        <AthletePresetAvatar presetId={avatarPreset} size={size} />
+      )}
     </div>
   );
 }

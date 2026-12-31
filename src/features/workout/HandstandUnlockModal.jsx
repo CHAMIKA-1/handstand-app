@@ -205,21 +205,21 @@ export function HandstandUnlockModal({
               eyebrow={isReplay ? 'HANDSTAND PRACTICE' : '6-MONTH HANDSTAND'}
               title={
                 isReplay
-                  ? `Day ${completedDay} Practice Complete`
+                  ? `DAY ${completedDay} PRACTICE`
                   : isProgramComplete
-                    ? 'Day 182 Program Cleared!'
-                    : `Day ${completedDay} Complete!`
+                    ? 'DAY 182 COMPLETE'
+                    : `DAY ${completedDay} COMPLETE`
               }
               subtitle={
                 isReplay
                   ? 'Extra reps & balance mastery'
                   : `Day ${unlockedNextDay} Unlocked • Sequential Progression`
               }
-              statLabel="ACTIVE STREAK"
-              statValue={`${streak} DAYS`}
-              secondaryStat={`Day ${completedDay} of 182`}
-              accentPrimary="#0D5BFF"
-              accentSecondary="#38BDF8"
+              minutes={estMinutes}
+              exercises={estExercises}
+              thirdMetricValue={String(estKcal)}
+              thirdMetricLabel={t('v8.metricKcal')}
+              streak={Math.max(1, Number(streak) || 1)}
             />
 
             <button

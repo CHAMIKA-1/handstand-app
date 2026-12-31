@@ -1,7 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ChevronRight,
   Lock,
   Sparkles,
+  Timer,
   Trophy,
   Video,
   Wind,
@@ -44,8 +46,19 @@ const FitnessWrappedModal = lazy(() =>
 const BreathingVisualizerModal = lazy(() =>
   import('../../components/wellness/BreathingVisualizerModal')
 );
+const HoldStopwatchModal = lazy(() =>
+  import('../../components/tools/HoldStopwatchModal')
+);
 
 const TOOL_CARDS = [
+  {
+    id: 'hold-timer',
+    titleKey: 'v81.holdTimerTitle',
+    descKey: 'v81.holdTimerCardDesc',
+    badge: 'Audio + PB',
+    icon: Timer,
+    iconBg: 'bg-[#EEF4FF] text-[#0D5BFF]',
+  },
   {
     id: 'camera',
     titleKey: 'tools.camera.title',
@@ -193,7 +206,7 @@ export function ToolsScreen() {
   };
 
   return (
-    <div className="space-y-4 pb-6 animate-tab-enter">
+    <div className="space-y-4 pb-8 animate-tab-enter">
       {/* Clean Play Store Tools Hub Header */}
       <div className="px-0.5 space-y-1">
         <div className="flex items-center justify-between gap-2">
@@ -212,7 +225,7 @@ export function ToolsScreen() {
         </p>
       </div>
 
-      {/* Clean 2-Column Play Store Feature Grid */}
+      {/* Consistent 2-Column Clean White Play Store Card Grid */}
       <div className="grid grid-cols-2 gap-3">
         {TOOL_CARDS.map((card) => {
           const Icon = card.icon;
@@ -221,7 +234,7 @@ export function ToolsScreen() {
               key={card.id}
               type="button"
               onClick={() => handleOpenTool(card.id)}
-              className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] hover:border-[#0D5BFF]/45 p-4 text-left flex flex-col justify-between gap-3.5 min-h-[152px] transition-all duration-200 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30"
+              className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] hover:border-[#0D5BFF]/40 hover:shadow-md p-4 text-left flex flex-col justify-between gap-3.5 min-h-[156px] transition-all duration-200 active:scale-[0.98] outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30 group"
             >
               <div className="flex items-start justify-between gap-2">
                 <div
@@ -234,13 +247,19 @@ export function ToolsScreen() {
                 </span>
               </div>
 
-              <div className="space-y-1">
-                <h2 className="text-sm font-extrabold tracking-tight text-[var(--app-text,#111827)] leading-tight">
-                  {t(card.titleKey)}
-                </h2>
-                <p className="text-xs text-[var(--app-text-secondary,#6B7280)] leading-snug line-clamp-2">
-                  {t(card.descKey)}
-                </p>
+              <div className="flex items-end justify-between gap-1.5">
+                <div className="space-y-1 min-w-0">
+                  <h2 className="text-sm font-extrabold tracking-tight text-[var(--app-text,#111827)] leading-tight">
+                    {t(card.titleKey)}
+                  </h2>
+                  <p className="text-xs text-[var(--app-text-secondary,#6B7280)] leading-snug line-clamp-2">
+                    {t(card.descKey)}
+                  </p>
+                </div>
+                <ChevronRight
+                  size={16}
+                  className="text-[var(--app-text-muted,#9CA3AF)] group-hover:text-[#0D5BFF] shrink-0 mb-0.5 transition-colors"
+                />
               </div>
             </button>
           );
@@ -248,6 +267,17 @@ export function ToolsScreen() {
       </div>
 
       {/* Lazy-Loaded Portaled Modals (z-[9999]) */}
+      {activeTool === 'hold-timer' && (
+        <Suspense fallback={null}>
+          <HoldStopwatchModal
+            open={true}
+            onClose={() => setActiveTool(null)}
+            userId={user?.id}
+            onHoldSaved={loadTelemetry}
+          />
+        </Suspense>
+      )}
+
       {activeTool === 'camera' && (
         <Suspense fallback={null}>
           <FormCheckCameraModal

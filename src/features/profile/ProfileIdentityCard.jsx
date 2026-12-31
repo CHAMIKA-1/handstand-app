@@ -218,9 +218,9 @@ export function ProfileIdentityCard({
               {userEmail}
             </p>
             {appProfile?.fitness_goal && (
-              <p className="text-xs text-[#0D5BFF] font-medium flex items-center gap-1 truncate mt-0.5">
-                <Target size={11} strokeWidth={2} className="shrink-0" />
-                <span className="truncate">{appProfile.fitness_goal}</span>
+              <p className="text-xs text-[#0D5BFF] font-medium flex items-start gap-1 mt-0.5 leading-snug">
+                <Target size={12} strokeWidth={2} className="shrink-0 mt-0.5" />
+                <span className="line-clamp-2">{appProfile.fitness_goal}</span>
               </p>
             )}
           </div>

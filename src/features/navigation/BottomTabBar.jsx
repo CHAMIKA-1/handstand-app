@@ -75,14 +75,22 @@ export function BottomTabBar({ wide = false }) {
                 aria-current={isActive ? 'page' : undefined}
                 onPointerEnter={() => prefetchRouteChunk(item.to)}
                 onTouchStart={() => prefetchRouteChunk(item.to)}
-                className={`relative flex-1 min-h-[54px] min-w-[44px] flex flex-col items-center justify-center py-1.5 rounded-xl outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30 transition-colors duration-200 select-none ${
+                className={`relative flex-1 min-h-[56px] min-w-[44px] flex flex-col items-center justify-center py-1.5 rounded-xl outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30 transition-colors duration-200 select-none ${
                   isActive
                     ? 'text-[#0D5BFF] font-semibold'
                     : 'text-[#8A94A6] hover:text-[var(--app-text,#111827)]'
                 }`}
               >
-                <Icon size={21} strokeWidth={isActive ? 2.3 : 1.8} />
-                <span className="text-[10px] tracking-tight mt-1 leading-none whitespace-nowrap">
+                <span
+                  className={`flex items-center justify-center rounded-full transition-colors duration-200 ${
+                    isActive
+                      ? 'bg-[#EEF4FF] dark:bg-[#0D5BFF]/20 px-3.5 py-1'
+                      : 'px-3.5 py-1 bg-transparent'
+                  }`}
+                >
+                  <Icon size={20} strokeWidth={isActive ? 2.3 : 1.8} />
+                </span>
+                <span className="text-[10px] tracking-tight mt-0.5 leading-none whitespace-nowrap">
                   {t(item.labelKey)}
                 </span>
               </Link>

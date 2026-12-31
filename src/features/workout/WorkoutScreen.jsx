@@ -33,6 +33,7 @@ import {
 } from '../strength/strengthProgressionRepo';
 import { getFreestandingHolds } from '../health/trackingRepo';
 import { computeAthleteXpAndRank } from '../gamification/xpRankEngine';
+import { computeUnifiedActivityStats } from '../../lib/activityStats';
 import {
   activateStreakFreezeForToday,
   getExpressWorkoutLogs,
@@ -287,25 +288,34 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
     [appProfile, user?.id]
   );
 
-  const todayStr = toLocalDateString();
-  const trainedToday = useMemo(() => {
-    const hsToday = (workoutLogs || []).some(
-      (l) => (l?.completed_on || (l?.completed_at ? toLocalDateString(l.completed_at) : null)) === todayStr
-    );
-    const strToday = (extraStats.strengthLogs || []).some(
-      (l) => (l?.workout_date || (l?.completed_at ? toLocalDateString(l.completed_at) : null)) === todayStr
-    );
-    const expToday = (extraStats.expressLogs || []).some(
-      (l) => (l?.completed_on || (l?.completed_at ? toLocalDateString(l.completed_at) : null)) === todayStr
-    );
-    return hsToday || strToday || expToday;
-  }, [workoutLogs, extraStats.strengthLogs, extraStats.expressLogs, todayStr]);
+  const unifiedActivity = useMemo(
+    () =>
+      computeUnifiedActivityStats({
+        workoutLogs,
+        strengthLogs: extraStats.strengthLogs,
+        expressLogs: extraStats.expressLogs,
+        completedDays,
+        progression,
+        frozenDates: freezeState?.frozenDates,
+      }),
+    [workoutLogs, extraStats.strengthLogs, extraStats.expressLogs, completedDays, progression, freezeState?.frozenDates]
+  );
+
+  const trainedToday = unifiedActivity.trainedToday;
 
   const strengthUnlockedDay = Number(extraStats.strengthProgression?.unlocked_day) || 1;
   const strengthTodayPlan = useMemo(
     () => getStrengthDayPlan(strengthUnlockedDay),
     [strengthUnlockedDay]
   );
+  const strengthCompletedInLevel = useMemo(() => {
+    const completed = Array.isArray(extraStats.strengthProgression?.completed_days)
+      ? extraStats.strengthProgression.completed_days
+      : [];
+    const levelStart = ((strengthTodayPlan?.level || 1) - 1) * 28 + 1;
+    const levelEnd = levelStart + 27;
+    return completed.filter((d) => Number(d) >= levelStart && Number(d) <= levelEnd).length;
+  }, [extraStats.strengthProgression?.completed_days, strengthTodayPlan?.level]);
 
   const filteredFocusRoutines = useMemo(() => {
     if (focusFilter === 'all') return BODY_FOCUS_ROUTINES;
@@ -430,7 +440,7 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
   }
 
   const showOptionalPlacementLink = unlockedDay === 1 && completedDays.length === 0;
-  const activeStreak = progression?.current_streak || 0;
+  const activeStreak = unifiedActivity.currentStreak;
   const showEveningNudge =
     new Date().getHours() >= 18 &&
     activeStreak >= 1 &&
@@ -510,6 +520,7 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
             workoutLogs={workoutLogs}
             strengthLogs={extraStats.strengthLogs}
             expressLogs={extraStats.expressLogs}
+            progression={progression}
             xpState={xpState}
             freezeState={freezeState}
             onOpenFreeze={() => setFreezeOpen(true)}
@@ -561,6 +572,7 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
             dayInfo={currentDayInfo}
             completedCount={completedDays.length}
             strengthTodayPlan={strengthTodayPlan}
+            strengthCompletedInLevel={strengthCompletedInLevel}
             onCompleteRestDay={handleCompleteRestDay}
             onOpenRoadmap={() => setSubTab('roadmap')}
             isRestCompleting={isRestCompleting}
@@ -766,7 +778,7 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
             open={true}
             onClose={() => setFreezeOpen(false)}
             freezeState={freezeState}
-            streak={progression?.current_streak || 0}
+            streak={unifiedActivity.currentStreak}
             trainedToday={trainedToday}
             activating={activatingFreeze}
             onConfirmActivate={handleActivateFreeze}

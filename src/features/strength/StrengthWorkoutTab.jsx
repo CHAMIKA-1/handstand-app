@@ -275,17 +275,13 @@ function StrengthUnlockModal({ summary, onClose, onGoToNextDay, onOpenBreathing 
               variant="light"
               label={t('v8.shareResults')}
               eyebrow={`LEVEL ${summary.level} STRENGTH • DAY ${summary.completedDay}/168`}
-              title={summary.dayTitle}
-              subtitle={summary.isReplay ? 'Practice Replay Session (+100 XP)' : 'Strength Day Unlocked (+100 XP)'}
-              statLabel="SESSION TONNAGE"
-              statValue={
-                summary.totalVolumeKg > 0
-                  ? `${Math.round(summary.totalVolumeKg).toLocaleString()} KG`
-                  : `${summary.setsCompleted}/${summary.totalSets} SETS`
-              }
-              secondaryStat={`${summary.setsCompleted} sets logged • ${summary.durationMinutes} min`}
-              accentPrimary="#0D5BFF"
-              accentSecondary="#38BDF8"
+              title={`DAY ${summary.completedDay} COMPLETE`}
+              subtitle={summary.dayTitle || (summary.isReplay ? 'Practice Replay Session' : 'Strength Day Unlocked')}
+              minutes={summary.durationMinutes || 25}
+              exercises={exerciseCount}
+              thirdMetricValue={thirdMetricValue}
+              thirdMetricLabel={thirdMetricLabel}
+              streak={Math.max(1, Number(summary.streak) || 1)}
             />
 
             {onOpenBreathing && (

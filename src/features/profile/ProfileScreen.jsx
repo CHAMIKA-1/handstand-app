@@ -40,6 +40,7 @@ import {
   speakTestVoiceCue,
 } from '../../lib/voiceCoach';
 import { triggerSetHaptic } from '../../lib/haptics';
+import { computeUnifiedActivityStats } from '../../lib/activityStats';
 import {
   BookOpen,
   Calendar,
@@ -676,87 +677,29 @@ export function ProfileScreen() {
 
   const todayStr = toLocalDateString();
 
-  // Combined workout activity dates & recent history items
+  // Unified Single Source of Truth for Workouts, Kcal, Minutes, Calendar dots, Streak & History
   const activitySummary = useMemo(() => {
-    const dateSet = new Set();
-    const recent = [];
-
-    for (const l of workoutLogs || []) {
-      const ds = l?.completed_on || (l?.completed_at ? toLocalDateString(l.completed_at) : null);
-      if (ds) dateSet.add(ds);
-      if (ds || l?.completed_at) {
-        recent.push({
-          id: `hs-${l.id || l.day_number}-${ds}`,
-          title: `Handstand Day ${l.day_number || ''}`.trim(),
-          date: ds || todayStr,
-          timeLabel: l?.completed_at
-            ? new Date(l.completed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            : 'Completed',
-          durationMin: 22,
-          kind: 'handstand',
-          sortTs: new Date(l?.completed_at || ds || 0).getTime(),
-        });
-      }
-    }
-
-    for (const l of badgeData.strengthLogs || []) {
-      const ds = l?.workout_date || (l?.completed_at ? toLocalDateString(l.completed_at) : null);
-      if (ds) dateSet.add(ds);
-      if (ds || l?.completed_at) {
-        recent.push({
-          id: `str-${l.id || ds}`,
-          title: l.day_title || `Strength Cycle Day ${l.cycle_day || 1}`,
-          date: ds || todayStr,
-          timeLabel: l?.completed_at
-            ? new Date(l.completed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            : 'Completed',
-          durationMin: Math.max(10, Number(l?.duration_minutes) || 40),
-          kind: 'strength',
-          sortTs: new Date(l?.completed_at || ds || 0).getTime(),
-        });
-      }
-    }
-
-    for (const l of badgeData.expressLogs || []) {
-      const ds = l?.completed_on || (l?.completed_at ? toLocalDateString(l.completed_at) : null);
-      if (ds) dateSet.add(ds);
-      if (ds || l?.completed_at) {
-        recent.push({
-          id: `exp-${l.id || ds}`,
-          title: '10-Min Express Session',
-          date: ds || todayStr,
-          timeLabel: l?.completed_at
-            ? new Date(l.completed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            : 'Completed',
-          durationMin: 10,
-          kind: 'express',
-          sortTs: new Date(l?.completed_at || ds || 0).getTime(),
-        });
-      }
-    }
-
-    recent.sort((a, b) => b.sortTs - a.sortTs);
-
-    const hsCount = completedDays.length;
-    const strCount = (badgeData.strengthLogs || []).length;
-    const expCount = (badgeData.expressLogs || []).length;
-    const totalWorkouts = hsCount + strCount + expCount;
-    const totalKcal = hsCount * 135 + strCount * 240 + expCount * 85;
-    const totalMinutes =
-      hsCount * 22 +
-      (badgeData.strengthLogs || []).reduce((acc, s) => acc + Math.max(10, Number(s?.duration_minutes) || 40), 0) +
-      expCount * 10;
-
+    const unified = computeUnifiedActivityStats({
+      workoutLogs,
+      strengthLogs: badgeData.strengthLogs,
+      expressLogs: badgeData.expressLogs,
+      completedDays,
+      progression,
+      frozenDates: freezeState?.frozenDates,
+    });
     return {
-      dateSet,
-      recent: recent.slice(0, 10),
-      totalWorkouts,
-      totalKcal,
-      totalMinutes,
+      dateSet: unified.activeDateSet,
+      recent: unified.recentSessions,
+      totalWorkouts: unified.totalWorkouts,
+      totalKcal: unified.totalKcal,
+      totalMinutes: unified.totalMinutes,
+      currentStreak: unified.currentStreak,
+      personalBestStreak: unified.personalBestStreak,
+      trainedToday: unified.trainedToday,
     };
-  }, [workoutLogs, badgeData.strengthLogs, badgeData.expressLogs, completedDays.length, todayStr]);
+  }, [workoutLogs, badgeData.strengthLogs, badgeData.expressLogs, completedDays, progression, freezeState?.frozenDates]);
 
-  const trainedToday = activitySummary.dateSet.has(todayStr);
+  const trainedToday = activitySummary.trainedToday;
 
   // Calendar grid cells for selected month
   const calendarCells = useMemo(() => {
@@ -1144,7 +1087,7 @@ export function ProfileScreen() {
   };
 
   return (
-    <div className="space-y-4 pb-8">
+    <div className="space-y-4 pb-10">
       {/* 1. Clean Athlete Header Card */}
       <ProfileIdentityCard
         userEmail={userEmail}
@@ -1275,7 +1218,7 @@ export function ProfileScreen() {
                 {t('v8.report.dayStreak')}
               </p>
               <p className="text-sm font-extrabold tabular-nums text-[var(--app-text,#111827)]">
-                {progression?.current_streak || 0} {t('v8.report.days')}
+                {activitySummary.currentStreak} {t('v8.report.days')}
               </p>
             </div>
           </div>
@@ -1286,7 +1229,7 @@ export function ProfileScreen() {
                 {t('v8.report.personalBest')}
               </p>
               <p className="text-sm font-extrabold tabular-nums text-[#D97706]">
-                {Math.max(progression?.longest_streak || 0, progression?.current_streak || 0)}{' '}
+                {activitySummary.personalBestStreak}{' '}
                 {t('v8.report.days')}
               </p>
             </div>
@@ -1985,7 +1928,7 @@ export function ProfileScreen() {
             open={true}
             onClose={() => setFreezeOpen(false)}
             freezeState={freezeState}
-            streak={progression?.current_streak || 0}
+            streak={activitySummary.currentStreak}
             trainedToday={trainedToday}
             activating={activatingFreeze}
             onConfirmActivate={handleActivateFreeze}

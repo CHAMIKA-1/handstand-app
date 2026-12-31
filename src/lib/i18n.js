@@ -536,6 +536,22 @@ export const TRANSLATIONS = {
     'v8.settings.quickTour': 'Quick Tour Guide',
     'v8.settings.safetyGuide': 'Safety & Wrist Guide',
     'v8.settings.signOut': 'Sign Out',
+
+    // V8.1: Hold Stopwatch & Share Result Card
+    'v81.holdTimerTitle': 'Handstand Hold Timer',
+    'v81.holdTimerSub': 'Audio callouts & PB tracker',
+    'v81.holdTimerCardDesc': '5s prep, voice callouts & automatic PB tracking',
+    'v81.newPbTitle': 'New Personal Best!',
+    'v81.beatPb': 'Beat your PB: {sec}s',
+    'v81.noPbYet': 'Set your first Personal Best',
+    'v81.getReady': 'GET READY',
+    'v81.prepToggle': '5s Get-Ready Countdown',
+    'v81.saveHold': 'Save Hold',
+    'v81.holdSaved': 'Hold Saved',
+    'v81.cardSavedTitle': 'Result Card Saved',
+    'v81.cardSavedDesc': '1080×1920 PNG saved — ready to share!',
+    'v81.cardSharedTitle': 'Result Card Shared',
+    'v81.cardSharedDesc': 'Your workout card was shared successfully.',
   },
   si: {
     // Bottom Navigation Tabs (V5 Clean 5-Tab Shell + legacy aliases)
@@ -1040,6 +1056,22 @@ export const TRANSLATIONS = {
     'v8.settings.quickTour': 'ඉක්මන් මාර්ගෝපදේශය',
     'v8.settings.safetyGuide': 'ආරක්ෂාව සහ මැණික් කටු උපදෙස්',
     'v8.settings.signOut': 'ඉවත් වන්න (Sign Out)',
+
+    // V8.1: Hold Stopwatch & Share Result Card
+    'v81.holdTimerTitle': 'Handstand සමබර ටයිමරය',
+    'v81.holdTimerSub': 'හඬ මතක් කිරීම් සහ හොඳම කාලය',
+    'v81.holdTimerCardDesc': 'තත්. 5 සූදානම, හඬ ගණනය සහ PB සටහන',
+    'v81.newPbTitle': 'නව පුද්ගලික වාර්තාවක්!',
+    'v81.beatPb': 'ඔබේ වාර්තාව බිඳින්න: තත්. {sec}',
+    'v81.noPbYet': 'ඔබේ පළමු වාර්තාව තබන්න',
+    'v81.getReady': 'සූදානම් වන්න',
+    'v81.prepToggle': 'තත්. 5 සූදානම් ගණනය',
+    'v81.saveHold': 'සුරකින්න',
+    'v81.holdSaved': 'සුරකින ලදී',
+    'v81.cardSavedTitle': 'ප්‍රතිඵල කාඩ්පත සුරකින ලදී',
+    'v81.cardSavedDesc': '1080×1920 PNG සුරකින ලදී — බෙදාගැනීමට සූදානම්!',
+    'v81.cardSharedTitle': 'ප්‍රතිඵල කාඩ්පත බෙදාගන්නා ලදී',
+    'v81.cardSharedDesc': 'ඔබේ ව්‍යායාම ප්‍රතිඵල කාඩ්පත සාර්ථකව බෙදාගන්නා ලදී.',
   },
 };
 
