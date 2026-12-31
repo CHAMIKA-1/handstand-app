@@ -21,6 +21,8 @@ export interface StrengthFormAnimationProps {
   defaultPlaying?: boolean;
   defaultSpeed?: 1 | 0.5;
   slowTempo?: boolean;
+  showControls?: boolean;
+  minimal?: boolean;
   compact?: boolean;
   primaryColor?: string;
   secondaryColor?: string;
@@ -1356,13 +1358,14 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation(
         isPlaying={props.defaultPlaying ?? true}
         defaultSpeed={props.defaultSpeed ?? 1}
         slowTempo={props.slowTempo ?? false}
-        showControls={true}
+        showControls={props.showControls ?? true}
+        minimal={props.minimal ?? false}
         cues={props.cues}
         musclesLabel={props.musclesLabel}
         gearBadgeLabel={props.gearBadgeLabel}
         compact={props.compact ?? false}
-        primaryColor={props.primaryColor ?? '#F59E0B'}
-        secondaryColor={props.secondaryColor ?? '#06B6D4'}
+        primaryColor={props.primaryColor ?? '#0D5BFF'}
+        secondaryColor={props.secondaryColor ?? '#38BDF8'}
         videoSrc={props.videoSrc ?? null}
       />
     );

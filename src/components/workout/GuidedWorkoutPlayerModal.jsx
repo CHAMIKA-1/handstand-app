@@ -1,23 +1,20 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ArrowLeft,
   ArrowLeftRight,
   Check,
-  ChevronLeft,
   ChevronRight,
-  Dumbbell,
-  History,
-  Mic,
-  MicOff,
+  Gauge,
+  HelpCircle,
   Minus,
   Pause,
   Play,
   Plus,
-  RotateCcw,
+  SkipBack,
   SkipForward,
-  Sparkles,
-  Video,
-  X,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { useWakeLock } from '../../features/workout/useWakeLock';
 import { ProAthleteAnimation } from '../../features/workout/ProAthleteAnimation';
@@ -29,6 +26,7 @@ import {
   playCountdownBeep,
   playGoChime,
   playRestChime,
+  setSoundEnabled,
   unlockAudio,
 } from '../../features/workout/audioCues';
 import {
@@ -45,7 +43,8 @@ import { triggerCelebrateHaptic, triggerSetHaptic } from '../../lib/haptics';
 
 const FormVideoModal = lazy(() => import('../common/FormVideoModal'));
 
-const PREP_SECONDS = 3;
+const READY_DEFAULT_SECONDS = 10;
+const REST_PRESETS = [15, 30, 45, 60, 90];
 
 function formatClock(sec) {
   const s = Math.max(0, Math.floor(sec));
@@ -60,15 +59,13 @@ function formatWeight(val) {
 }
 
 /**
- * Full-Screen Commercial Guided Workout Player (Nike Training Club / Hevy style).
+ * V8 Play Store Reference-Grade 3-Stage Guided Workout Player (Ready To Go -> 50/50 Active -> Royal Blue Rest).
  * Works cleanly for BOTH Handstand (`mode="handstand"`) and 6-Level Strength (`mode="strength"`).
  * Portaled to document.body at z-[9999].
  */
 export function GuidedWorkoutPlayerModal({
   open,
   mode = 'strength',
-  sessionTitle = 'Guided Workout',
-  levelBadge = '',
   slowTempo = false,
   items = [],
   onUpdateSet,
@@ -79,22 +76,23 @@ export function GuidedWorkoutPlayerModal({
   const { t, getExerciseSubtitle } = useLanguage();
 
   const [exIdx, setExIdx] = useState(0);
-  const [stage, setStage] = useState('work'); // 'work' | 'rest'
-  const [voiceOn, setVoiceOn] = useState(() => getVoiceCoachEnabled());
+  const [stage, setStage] = useState('ready'); // 'ready' | 'work' | 'rest'
+  const [autoNext, setAutoNext] = useState(true);
+  const [animSpeed, setAnimSpeed] = useState(1); // 1 | 0.5
+  const [isPaused, setIsPaused] = useState(false);
+  const [audioOn, setAudioOn] = useState(() => getVoiceCoachEnabled() || getSoundEnabled());
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
-  const [formModalOpen, setFormModalOpen] = useState(false);
-  const [checkPopKey, setCheckPopKey] = useState(0);
+  const [formModalTarget, setFormModalTarget] = useState(null); // { id, name, animationType, gearBadge }
+  const [editRestOpen, setEditRestOpen] = useState(false);
+  const [customRestSec, setCustomRestSec] = useState(null);
 
-  // Unified drift-free wall-clock timer (handles 3-2-1-Go Hold Timer AND Rest Countdown)
-  const [timerTotal, setTimerTotal] = useState(60);
-  const [timeLeft, setTimeLeft] = useState(60);
-  const [prepLeft, setPrepLeft] = useState(0);
-  const [goBanner, setGoBanner] = useState(false);
+  // Unified drift-free wall-clock countdown (handles Ready 10s, Active Hold Timer, and Rest Timer)
+  const [timerTotal, setTimerTotal] = useState(READY_DEFAULT_SECONDS);
+  const [timeLeft, setTimeLeft] = useState(READY_DEFAULT_SECONDS);
   const [timerRunning, setTimerRunning] = useState(false);
 
   const endAtRef = useRef(0);
-  const remainingMsRef = useRef(60000);
-  const lastPrepRef = useRef(-1);
+  const remainingMsRef = useRef(READY_DEFAULT_SECONDS * 1000);
   const lastCueRef = useRef(-1);
   const halfwayRef = useRef(false);
 
@@ -102,7 +100,10 @@ export function GuidedWorkoutPlayerModal({
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
-    const onVoiceChange = (e) => setVoiceOn(Boolean(e.detail?.enabled));
+    const onVoiceChange = (e) => {
+      const enabled = Boolean(e.detail?.enabled);
+      setAudioOn(enabled || getSoundEnabled());
+    };
     window.addEventListener('voice-coach-pref-changed', onVoiceChange);
     return () => window.removeEventListener('voice-coach-pref-changed', onVoiceChange);
   }, []);
@@ -117,37 +118,28 @@ export function GuidedWorkoutPlayerModal({
     };
   }, [open]);
 
-  // Jump cleanly to first incomplete exercise when player opens
+  // Initialize cleanly into Step 2 (`READY TO GO!` 10s countdown) when modal opens
   useEffect(() => {
     if (!open || !items.length) return;
     const firstIncomplete = items.findIndex((it) =>
       (it.sets || []).some((s) => !s.completed)
     );
     const startIdx = firstIncomplete >= 0 ? firstIncomplete : 0;
-    const firstItem = items[startIdx];
-    const holdDur = Number(firstItem?.holdSeconds) || 0;
-    const initDur = holdDur > 0 ? holdDur : Number(firstItem?.restSeconds) || 75;
 
     setExIdx(startIdx);
-    setStage('work');
+    setStage('ready');
+    setIsPaused(false);
     setExitConfirmOpen(false);
-    setFormModalOpen(false);
-    setTimerTotal(initDur);
-    setTimeLeft(initDur);
-    setPrepLeft(0);
-    setGoBanner(false);
-    remainingMsRef.current = initDur * 1000;
-    setTimerRunning(false);
-    lastPrepRef.current = -1;
+    setFormModalTarget(null);
+    setEditRestOpen(false);
+    setTimerTotal(READY_DEFAULT_SECONDS);
+    setTimeLeft(READY_DEFAULT_SECONDS);
+    remainingMsRef.current = READY_DEFAULT_SECONDS * 1000;
+    endAtRef.current = Date.now() + READY_DEFAULT_SECONDS * 1000;
+    setTimerRunning(true);
     lastCueRef.current = -1;
     halfwayRef.current = false;
-  }, [open]);
-
-  useEffect(() => {
-    if (!goBanner) return undefined;
-    const id = window.setTimeout(() => setGoBanner(false), 750);
-    return () => window.clearTimeout(id);
-  }, [goBanner]);
+  }, [open, items.length]);
 
   const safeIdx = Math.max(0, Math.min(Math.max(0, items.length - 1), exIdx));
   const currentItem = items[safeIdx] || items[0] || null;
@@ -163,65 +155,117 @@ export function GuidedWorkoutPlayerModal({
   };
   const allSetsDoneForCurrent = nextSetIdx === -1 && setsList.length > 0;
   const isTimedHold = Boolean(currentItem?.isTimed) || Number(currentItem?.holdSeconds) > 0;
-  const primaryColor =
-    currentItem?.primaryColor || (mode === 'strength' ? '#F59E0B' : '#39FF14');
-  const secondaryColor = currentItem?.secondaryColor || '#06B6D4';
 
-  // Compute exact "Up Next" target for the Rest screen
-  const upNextInfo = useMemo(() => {
+  // Overall progress bar percentage (flush along the 50/50 seam)
+  const overallProgressPct = useMemo(() => {
+    if (!items.length) return 0;
+    let total = 0;
+    let done = 0;
+    items.forEach((it) => {
+      const list = it.sets || [];
+      total += Math.max(1, it.totalSets || list.length || 1);
+      done += list.filter((s) => s.completed).length;
+    });
+    if (total === 0) return 0;
+    return Math.min(100, Math.max(4, Math.round((done / total) * 100)));
+  }, [items]);
+
+  // Compute exact UP NEXT item (for Rest Screen Top 45% live animation & header)
+  const upNextData = useMemo(() => {
     if (!currentItem) return null;
     if (nextSetIdx >= 0) {
       return {
-        label: `Set ${nextSetIdx + 1} of ${totalSets}`,
-        title: currentItem.name,
-        gearBadge: currentItem.gearBadge || currentItem.repsLabel || '',
-        isNewExercise: false,
+        item: currentItem,
+        stepLabel: `NEXT ${safeIdx + 1}/${items.length}`,
+        subLabel: `Set ${nextSetIdx + 1}/${totalSets}`,
+        targetText:
+          Number(currentItem.holdSeconds) > 0
+            ? formatClock(currentItem.holdSeconds)
+            : currentItem.isTimed
+              ? formatClock(currentItem.defaultReps || 30)
+              : `× ${setsList[nextSetIdx]?.reps ?? currentItem.defaultReps ?? 10}`,
+        isNextExercise: false,
       };
     }
     const nextItem = items[safeIdx + 1];
     if (nextItem) {
       return {
-        label: `Next Exercise (${safeIdx + 2}/${items.length}) • Set 1/${nextItem.totalSets || 1}`,
-        title: nextItem.name,
-        gearBadge: nextItem.gearBadge || nextItem.repsLabel || '',
-        isNewExercise: true,
+        item: nextItem,
+        stepLabel: `NEXT ${safeIdx + 2}/${items.length}`,
+        subLabel: `Set 1/${nextItem.totalSets || 1}`,
+        targetText:
+          Number(nextItem.holdSeconds) > 0
+            ? formatClock(nextItem.holdSeconds)
+            : nextItem.isTimed
+              ? formatClock(nextItem.defaultReps || 30)
+              : `× ${nextItem.defaultReps ?? 10}`,
+        isNextExercise: true,
       };
     }
     return {
-      label: 'Final Step',
-      title: t('v6.finishSession'),
-      gearBadge: '+100 XP',
-      isNewExercise: false,
+      item: currentItem,
+      stepLabel: `NEXT ${items.length}/${items.length}`,
+      subLabel: t('v6.finishSession'),
+      targetText: 'DONE',
+      isNextExercise: false,
     };
-  }, [currentItem, nextSetIdx, totalSets, items, safeIdx, t]);
+  }, [currentItem, nextSetIdx, safeIdx, items, totalSets, setsList, t]);
+
+  // Start Active Work Stage cleanly for a given exercise
+  const enterWorkStageFor = (targetIdx, shouldAutoStartTimer = true) => {
+    const nextI = Math.max(0, Math.min(items.length - 1, targetIdx));
+    const item = items[nextI];
+    setExIdx(nextI);
+    setStage('work');
+    setIsPaused(false);
+    setEditRestOpen(false);
+    lastCueRef.current = -1;
+    halfwayRef.current = false;
+
+    const timed = Boolean(item?.isTimed) || Number(item?.holdSeconds) > 0;
+    if (timed) {
+      const holdDur = Number(item?.holdSeconds) || Number(item?.defaultReps) || 30;
+      setTimerTotal(holdDur);
+      setTimeLeft(holdDur);
+      remainingMsRef.current = holdDur * 1000;
+      if (shouldAutoStartTimer) {
+        endAtRef.current = Date.now() + holdDur * 1000;
+        setTimerRunning(true);
+      } else {
+        setTimerRunning(false);
+      }
+    } else {
+      setTimerRunning(false);
+      setTimerTotal(0);
+      setTimeLeft(0);
+      remainingMsRef.current = 0;
+    }
+  };
+
+  // Start Royal Blue Rest Stage cleanly
+  const beginRestStage = (seconds) => {
+    const dur = Math.max(10, Number(customRestSec ?? seconds) || (mode === 'strength' ? 60 : 45));
+    unlockAudio();
+    warmUpVoiceCoach();
+    setStage('rest');
+    setIsPaused(false);
+    setEditRestOpen(false);
+    setTimerTotal(dur);
+    setTimeLeft(dur);
+    remainingMsRef.current = dur * 1000;
+    endAtRef.current = Date.now() + dur * 1000;
+    setTimerRunning(true);
+    lastCueRef.current = -1;
+    halfwayRef.current = false;
+    if (getSoundEnabled()) playRestChime();
+    speakRestStartCue();
+  };
 
   // 50ms drift-free wall-clock loop
   useEffect(() => {
-    if (!open || !timerRunning) return undefined;
+    if (!open || !timerRunning || isPaused) return undefined;
     const id = window.setInterval(() => {
       const remMs = endAtRef.current - Date.now();
-      if (prepLeft > 0) {
-        if (remMs <= 0) {
-          const holdDur = Number(currentItem?.holdSeconds) || Number(activeSet?.reps) || 30;
-          setPrepLeft(0);
-          setGoBanner(true);
-          setTimerTotal(holdDur);
-          setTimeLeft(holdDur);
-          remainingMsRef.current = holdDur * 1000;
-          endAtRef.current = Date.now() + holdDur * 1000;
-          lastCueRef.current = -1;
-          halfwayRef.current = false;
-          if (getSoundEnabled()) playGoChime();
-          speakStartCue(true);
-          triggerSetHaptic();
-          return;
-        }
-        remainingMsRef.current = remMs;
-        const nextPrep = Math.ceil(remMs / 1000);
-        setPrepLeft((prev) => (prev === nextPrep ? prev : nextPrep));
-        return;
-      }
-
       if (remMs <= 0) {
         remainingMsRef.current = 0;
         setTimeLeft(0);
@@ -232,22 +276,11 @@ export function GuidedWorkoutPlayerModal({
       setTimeLeft((prev) => (prev === nextSec ? prev : nextSec));
     }, 50);
     return () => window.clearInterval(id);
-  }, [open, timerRunning, prepLeft, currentItem?.holdSeconds, activeSet?.reps]);
+  }, [open, timerRunning, isPaused]);
 
-  // Spoken 3-2-1 prep cues
+  // Spoken halfway + final 3-2-1 / 5-4-3-2-1 cues
   useEffect(() => {
-    if (!open || !timerRunning || prepLeft < 1 || prepLeft > PREP_SECONDS) return;
-    if (lastPrepRef.current !== prepLeft) {
-      lastPrepRef.current = prepLeft;
-      if (getSoundEnabled()) playCountdownBeep(prepLeft);
-      speakCountdownNumber(prepLeft);
-      triggerSetHaptic();
-    }
-  }, [open, timerRunning, prepLeft]);
-
-  // Spoken halfway + final 5-4-3-2-1 cues
-  useEffect(() => {
-    if (!open || !timerRunning || prepLeft > 0) return;
+    if (!open || !timerRunning || isPaused) return;
     if (
       stage === 'work' &&
       timerTotal >= 20 &&
@@ -258,50 +291,64 @@ export function GuidedWorkoutPlayerModal({
       halfwayRef.current = true;
       speakHalfwayCue();
     }
-    if (timeLeft >= 1 && timeLeft <= 5 && lastCueRef.current !== timeLeft) {
+    const cueWindow = stage === 'ready' ? 3 : 5;
+    if (timeLeft >= 1 && timeLeft <= cueWindow && lastCueRef.current !== timeLeft) {
       lastCueRef.current = timeLeft;
       if (timeLeft <= 3 && getSoundEnabled()) playCountdownBeep(timeLeft);
       speakCountdownNumber(timeLeft);
     }
-  }, [open, timerRunning, prepLeft, stage, timerTotal, timeLeft]);
+  }, [open, timerRunning, isPaused, stage, timerTotal, timeLeft]);
 
-  // Auto-transition when Hold Timer OR Rest Countdown reaches 0
+  // Auto-transition when Ready / Hold / Rest hits 0
   useEffect(() => {
-    if (!open || !timerRunning || prepLeft > 0 || timeLeft !== 0) return;
+    if (!open || !timerRunning || isPaused || timeLeft !== 0) return;
+
+    if (stage === 'ready') {
+      if (getSoundEnabled()) playGoChime();
+      speakStartCue(isTimedHold);
+      triggerSetHaptic();
+      enterWorkStageFor(safeIdx, true);
+      return;
+    }
 
     if (stage === 'work' && isTimedHold && currentItem) {
       triggerCelebrateHaptic();
       if (getSoundEnabled()) playCompletionTone();
       const targetIdx = nextSetIdx >= 0 ? nextSetIdx : activeSetIdx;
       onUpdateSet?.(safeIdx, targetIdx, { completed: true });
-      setCheckPopKey((k) => k + 1);
 
       const isFinalSetOverall =
         targetIdx >= totalSets - 1 && safeIdx >= items.length - 1;
       if (isFinalSetOverall) {
         setTimerRunning(false);
+        onClose?.();
+        onCompleteWorkout?.();
         return;
       }
 
-      const restDur = Math.max(15, Number(currentItem.restSeconds) || 60);
-      setStage('rest');
-      setTimerTotal(restDur);
-      setTimeLeft(restDur);
-      remainingMsRef.current = restDur * 1000;
-      endAtRef.current = Date.now() + restDur * 1000;
-      lastCueRef.current = -1;
-      halfwayRef.current = false;
-      speakRestStartCue();
-    } else if (stage === 'rest') {
-      setTimerRunning(false);
+      beginRestStage(Number(currentItem.restSeconds) || (mode === 'strength' ? 60 : 45));
+      return;
+    }
+
+    if (stage === 'rest') {
       if (getSoundEnabled()) playGoChime();
       speakRestCompleteCue();
       triggerCelebrateHaptic();
+
+      if (autoNext) {
+        if (allSetsDoneForCurrent && safeIdx < items.length - 1) {
+          enterWorkStageFor(safeIdx + 1, true);
+        } else {
+          enterWorkStageFor(safeIdx, true);
+        }
+      } else {
+        setTimerRunning(false);
+      }
     }
   }, [
     open,
     timerRunning,
-    prepLeft,
+    isPaused,
     timeLeft,
     stage,
     isTimedHold,
@@ -311,49 +358,69 @@ export function GuidedWorkoutPlayerModal({
     safeIdx,
     totalSets,
     items.length,
+    autoNext,
+    allSetsDoneForCurrent,
+    mode,
     onUpdateSet,
+    onClose,
+    onCompleteWorkout,
   ]);
 
   if (!open || !currentItem) return null;
 
-  const switchToExercise = (targetIdx) => {
-    const nextI = Math.max(0, Math.min(items.length - 1, targetIdx));
-    const item = items[nextI];
-    setExIdx(nextI);
-    setStage('work');
-    setTimerRunning(false);
-    setPrepLeft(0);
-    setGoBanner(false);
-    const holdDur = Number(item?.holdSeconds) || 0;
-    const dur = holdDur > 0 ? holdDur : Number(item?.restSeconds) || 75;
-    setTimerTotal(dur);
-    setTimeLeft(dur);
-    remainingMsRef.current = dur * 1000;
-    lastPrepRef.current = -1;
-    lastCueRef.current = -1;
-    halfwayRef.current = false;
+  const handleToggleAudio = () => {
+    unlockAudio();
+    const next = !audioOn;
+    setAudioOn(next);
+    setVoiceCoachEnabled(next);
+    setSoundEnabled(next);
+    triggerSetHaptic();
   };
 
-  const beginRest = (seconds) => {
-    const dur = Math.max(15, Number(seconds) || 75);
+  const handleTogglePausePlay = () => {
     unlockAudio();
     warmUpVoiceCoach();
-    setStage('rest');
-    setPrepLeft(0);
-    setGoBanner(false);
-    setTimerTotal(dur);
-    setTimeLeft(dur);
-    remainingMsRef.current = dur * 1000;
-    endAtRef.current = Date.now() + dur * 1000;
-    setTimerRunning(true);
-    lastPrepRef.current = -1;
-    lastCueRef.current = -1;
-    halfwayRef.current = false;
-    if (getSoundEnabled()) playRestChime();
-    speakRestStartCue();
+    triggerSetHaptic();
+    if (stage === 'work' && isTimedHold) {
+      if (!timerRunning) {
+        const dur = timeLeft > 0 ? timeLeft : Number(currentItem.holdSeconds) || 30;
+        setTimerTotal(Math.max(timerTotal, dur));
+        setTimeLeft(dur);
+        remainingMsRef.current = dur * 1000;
+        endAtRef.current = Date.now() + dur * 1000;
+        setIsPaused(false);
+        setTimerRunning(true);
+        return;
+      }
+      if (!isPaused) {
+        remainingMsRef.current = Math.max(0, endAtRef.current - Date.now());
+        setIsPaused(true);
+      } else {
+        endAtRef.current = Date.now() + Math.max(100, remainingMsRef.current);
+        setIsPaused(false);
+      }
+      return;
+    }
+    // For rep-based sets, center button toggles animation play/pause cleanly
+    setIsPaused((p) => !p);
   };
 
-  const adjustRestTime = (deltaSec) => {
+  const handleAddReadySeconds = (deltaSec) => {
+    unlockAudio();
+    triggerSetHaptic();
+    const baseMs = Math.max(0, endAtRef.current - Date.now());
+    const nextMs = Math.min(90000, baseMs + deltaSec * 1000);
+    const nextSec = Math.ceil(nextMs / 1000);
+    remainingMsRef.current = nextMs;
+    endAtRef.current = Date.now() + nextMs;
+    setTimeLeft(nextSec);
+    setTimerTotal((prev) => Math.max(prev, nextSec));
+    setTimerRunning(true);
+    setIsPaused(false);
+    lastCueRef.current = -1;
+  };
+
+  const handleAddRestSeconds = (deltaSec) => {
     unlockAudio();
     triggerSetHaptic();
     const baseMs = timerRunning
@@ -366,62 +433,42 @@ export function GuidedWorkoutPlayerModal({
     setTimeLeft(nextSec);
     setTimerTotal((prev) => Math.max(prev, nextSec));
     setTimerRunning(true);
+    setIsPaused(false);
     lastCueRef.current = -1;
   };
 
-  const handleToggleHoldTimer = () => {
+  const handleSelectRestPreset = (sec) => {
     unlockAudio();
-    warmUpVoiceCoach();
-    const holdDur = Number(currentItem.holdSeconds) || Number(activeSet?.reps) || 30;
-    if (timerRunning) {
-      if (prepLeft > 0) {
-        setPrepLeft(0);
-        setTimerRunning(false);
-        return;
-      }
-      remainingMsRef.current = Math.max(0, endAtRef.current - Date.now());
-      setTimerRunning(false);
-      return;
-    }
-    if (timeLeft === 0 || timeLeft === holdDur) {
-      setTimerTotal(holdDur);
-      setTimeLeft(holdDur);
-      setPrepLeft(PREP_SECONDS);
-      setGoBanner(false);
-      lastPrepRef.current = -1;
-      lastCueRef.current = -1;
-      halfwayRef.current = false;
-      remainingMsRef.current = PREP_SECONDS * 1000;
-      endAtRef.current = Date.now() + PREP_SECONDS * 1000;
-      setTimerRunning(true);
-      return;
-    }
-    endAtRef.current = Date.now() + Math.max(100, remainingMsRef.current);
+    triggerSetHaptic();
+    setCustomRestSec(sec);
+    setTimerTotal(sec);
+    setTimeLeft(sec);
+    remainingMsRef.current = sec * 1000;
+    endAtRef.current = Date.now() + sec * 1000;
     setTimerRunning(true);
+    setIsPaused(false);
+    setEditRestOpen(false);
+    lastCueRef.current = -1;
   };
 
   const handleSkipRest = () => {
     triggerSetHaptic();
     setTimerRunning(false);
+    setEditRestOpen(false);
     if (allSetsDoneForCurrent && safeIdx < items.length - 1) {
-      switchToExercise(safeIdx + 1);
+      enterWorkStageFor(safeIdx + 1, true);
     } else {
-      setStage('work');
-      const holdDur = Number(currentItem.holdSeconds) || 0;
-      if (holdDur > 0) {
-        setTimerTotal(holdDur);
-        setTimeLeft(holdDur);
-        remainingMsRef.current = holdDur * 1000;
-      }
+      enterWorkStageFor(safeIdx, true);
     }
   };
 
-  const handleCompleteSetOrFinish = () => {
+  const handleCompleteSetOrAdvance = () => {
     unlockAudio();
+    warmUpVoiceCoach();
     if (allSetsDoneForCurrent) {
       if (safeIdx < items.length - 1) {
         triggerSetHaptic();
-        switchToExercise(safeIdx + 1);
+        enterWorkStageFor(safeIdx + 1, true);
       } else {
         triggerCelebrateHaptic();
         setTimerRunning(false);
@@ -433,7 +480,6 @@ export function GuidedWorkoutPlayerModal({
 
     const targetIdx = nextSetIdx >= 0 ? nextSetIdx : activeSetIdx;
     triggerSetHaptic();
-    setCheckPopKey((k) => k + 1);
     onUpdateSet?.(safeIdx, targetIdx, { completed: true });
 
     const isVeryLastSetOfWorkout =
@@ -446,7 +492,7 @@ export function GuidedWorkoutPlayerModal({
       onClose?.();
       onCompleteWorkout?.();
     } else {
-      beginRest(Number(currentItem.restSeconds) || (mode === 'strength' ? 75 : 60));
+      beginRestStage(Number(currentItem.restSeconds) || (mode === 'strength' ? 60 : 45));
     }
   };
 
@@ -464,141 +510,68 @@ export function GuidedWorkoutPlayerModal({
     onUpdateSet?.(safeIdx, activeSetIdx, { weightKg: nextVal });
   };
 
-  // Ring geometry — balanced clearance so countdown ring never clips behind sticky footer
-  const ringSize = stage === 'rest' ? 176 : 116;
-  const stroke = stage === 'rest' ? 8 : 6.5;
-  const radius = (ringSize - stroke) / 2;
-  const circ = 2 * Math.PI * radius;
-  const pct =
-    prepLeft > 0
-      ? Math.max(0, Math.min(100, (prepLeft / PREP_SECONDS) * 100))
-      : timerTotal > 0
-        ? Math.max(0, Math.min(100, (timeLeft / timerTotal) * 100))
-        : 0;
-  const dashOffset = circ - (pct / 100) * circ;
-  const isCritical = timerRunning && prepLeft === 0 && timeLeft <= 3 && timeLeft > 0;
-  const sinhalaCue = getExerciseSubtitle(currentItem.id);
+  // Ready ring geometry (112px crisp Royal Blue ring)
+  const readyRingSize = 112;
+  const readyStroke = 7;
+  const readyRadius = (readyRingSize - readyStroke) / 2;
+  const readyCirc = 2 * Math.PI * readyRadius;
+  const readyPct = timerTotal > 0 ? Math.max(0, Math.min(100, (timeLeft / timerTotal) * 100)) : 0;
+  const readyOffset = readyCirc - (readyPct / 100) * readyCirc;
+
+  // Render clean studio animation for any given item
+  const renderStudioAnimation = (item, playingFlag, restPreview = false) => {
+    if (!item) return null;
+    if (item.animationType === 'strength') {
+      return (
+        <StrengthFormAnimation
+          exerciseId={item.id}
+          exerciseName={item.name}
+          defaultPlaying={playingFlag}
+          defaultSpeed={animSpeed}
+          slowTempo={slowTempo}
+          showControls={false}
+          minimal={true}
+        />
+      );
+    }
+    return (
+      <ProAthleteAnimation
+        exerciseId={item.id}
+        exerciseName={item.name}
+        isPlaying={playingFlag}
+        isRest={restPreview}
+        defaultSpeed={animSpeed}
+        showControls={false}
+        minimal={true}
+      />
+    );
+  };
+
+  const sinhalaSub = getExerciseSubtitle(currentItem.id);
+  const compactMetaLine =
+    mode === 'strength'
+      ? `${t('v6.setOf', { current: activeSetIdx + 1, total: totalSets })}${
+          currentItem.gearBadge ? ` • ${currentItem.gearBadge}` : ''
+        }`
+      : t('v6.setOf', { current: activeSetIdx + 1, total: totalSets });
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[9999] bg-[#03050A] text-zinc-50 flex justify-center select-none overflow-hidden"
+      className="fixed inset-0 z-[9999] bg-[#F5F7FA] text-[#111827] flex justify-center select-none overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-label="Guided Workout Player"
     >
-      <div className="w-full max-w-lg h-[100dvh] bg-[#050810] sm:border-x sm:border-white/10 shadow-[0_0_80px_rgba(0,0,0,0.9)] flex flex-col overflow-hidden">
-        {/* Top Pinned Commercial Header + Segmented Exercise Progress Bar */}
-        <div className="shrink-0 px-4 pt-[max(0.85rem,env(safe-area-inset-top,0px))] pb-2.5 bg-[#070B14]/96 border-b border-white/10 space-y-2 w-full">
-        {/* Segmented Workout Progress Bar */}
-        <div className="flex items-center gap-1">
-          {items.map((it, idx) => {
-            const itSets = it.sets || [];
-            const itDone = itSets.length > 0 && itSets.every((s) => s.completed);
-            const isCurrent = idx === safeIdx;
-            return (
-              <button
-                key={`${it.slotKey || it.id}-${idx}`}
-                type="button"
-                onClick={() => switchToExercise(idx)}
-                aria-label={`Jump to exercise ${idx + 1}: ${it.name}`}
-                className="flex-1 h-1.5 rounded-full overflow-hidden bg-white/12 transition-all"
-              >
-                <span
-                  className="block h-full rounded-full transition-all duration-300"
-                  style={{
-                    width: itDone ? '100%' : isCurrent ? '60%' : '0%',
-                    backgroundColor: itDone ? '#39FF14' : primaryColor,
-                  }}
-                />
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Meta Row + Action Controls */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[11px] font-mono font-black text-zinc-200 tabular-nums">
-                {t('v6.exerciseOf', { current: safeIdx + 1, total: items.length })}
-              </span>
-              <span className="text-zinc-600">•</span>
-              <span
-                className="text-[11px] font-mono font-black tabular-nums"
-                style={{ color: primaryColor }}
-              >
-                {t('v6.setOf', { current: activeSetIdx + 1, total: totalSets })}
-              </span>
-            </div>
-            {levelBadge ? (
-              <p className="text-[10px] font-mono text-cyan-300 truncate mt-0.5">
-                {levelBadge}
-              </p>
-            ) : (
-              <p className="text-[10px] font-mono text-zinc-400 truncate mt-0.5">
-                {sessionTitle}
-              </p>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setFormModalOpen(true)}
-              className="min-h-[32px] px-2.5 rounded-xl bg-cyan-500/15 border border-cyan-400/45 text-cyan-200 hover:bg-cyan-500/25 text-[10px] font-bold flex items-center gap-1 btn-spring"
-            >
-              <Video size={12} />
-              <span>{t('v6.watchForm')}</span>
-            </button>
-
-            {mode === 'strength' && currentItem.canSwap && onRequestSwap && (
-              <button
-                type="button"
-                onClick={() => onRequestSwap(safeIdx)}
-                className="min-h-[32px] px-2 rounded-xl bg-amber-500/15 border border-amber-400/45 text-amber-200 hover:bg-amber-500/25 text-[10px] font-bold flex items-center gap-1 btn-spring"
-              >
-                <ArrowLeftRight size={11} />
-                <span>{t('v6.swapBtn')}</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setVoiceCoachEnabled(!voiceOn)}
-              aria-label={voiceOn ? 'Mute voice coach' : 'Enable voice coach'}
-              className={`w-8 h-8 rounded-xl border flex items-center justify-center btn-spring ${
-                voiceOn
-                  ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-300'
-                  : 'bg-zinc-900 border-white/12 text-zinc-500'
-              }`}
-            >
-              {voiceOn ? <Mic size={13} /> : <MicOff size={13} />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setExitConfirmOpen(true)}
-              aria-label="Exit guided workout"
-              className="w-8 h-8 rounded-xl bg-zinc-900 border border-white/12 text-zinc-300 hover:text-white flex items-center justify-center btn-spring"
-            >
-              <X size={15} />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Inline Exit Confirmation Banner */}
-      {exitConfirmOpen && (
-        <div className="shrink-0 w-full px-4 pt-2.5">
-          <div className="rounded-2xl bg-rose-950/60 border border-rose-500/50 p-3 flex items-center justify-between gap-2 animate-tab-enter">
-            <p className="text-xs font-bold text-rose-100 leading-snug">
-              {t('v6.exitPrompt')}
-            </p>
-            <div className="flex items-center gap-1.5 shrink-0">
+      <div className="w-full max-w-lg h-[100dvh] bg-white sm:border-x sm:border-[#E8EDF5] flex flex-col overflow-hidden relative">
+        {/* Inline Clean Exit Confirmation Bar */}
+        {exitConfirmOpen && (
+          <div className="absolute inset-x-4 top-[max(0.85rem,env(safe-area-inset-top,0px))] z-40 rounded-2xl bg-white border border-[#E8EDF5] shadow-lg px-4 py-3 flex items-center justify-between gap-3">
+            <p className="text-sm font-bold text-[#111827]">{t('v6.exitPrompt')}</p>
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setExitConfirmOpen(false)}
-                className="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-white/15 text-zinc-200 text-[11px] font-bold"
+                className="px-3.5 py-2 rounded-full bg-[#F1F4F9] text-[#111827] text-xs font-bold"
               >
                 {t('v6.stayBtn')}
               </button>
@@ -608,448 +581,599 @@ export function GuidedWorkoutPlayerModal({
                   setTimerRunning(false);
                   onClose?.();
                 }}
-                className="px-2.5 py-1.5 rounded-lg bg-rose-500 text-zinc-950 text-[11px] font-black"
+                className="px-3.5 py-2 rounded-full bg-[#111827] text-white text-xs font-bold"
               >
                 {t('v6.exitBtn')}
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Main Scrollable Focused Stage (min-h-0 + generous pb-10 prevents timer clipping above CTA) */}
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-3 pb-10 w-full">
-        {stage === 'rest' ? (
-          /* ================= AUTO-REST & "UP NEXT" TRANSITION STAGE ================= */
-          <div
-            key="rest-stage"
-            className="min-h-full flex flex-col items-center justify-center text-center space-y-4 py-3 pb-6 animate-tab-enter"
-          >
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/50 text-cyan-200 text-[11px] font-mono font-black uppercase tracking-widest">
-              {timeLeft === 0 ? t('v6.restDone') : t('v6.restRecover')}
-            </span>
+        {/* ==================================================================== */}
+        {/* STAGE 1 (STEP 2): READY TO GO! PREP SCREEN                           */}
+        {/* ==================================================================== */}
+        {stage === 'ready' && (
+          <div className="flex-1 flex flex-col h-full overflow-hidden">
+            {/* TOP 50%: Pure Uncluttered #F8FAFC Studio Animation */}
+            <div className="relative flex-1 basis-1/2 min-h-0 bg-[#F8FAFC] flex items-center justify-center overflow-hidden">
+              <div className="w-full h-full max-w-[380px] p-4 pt-14 flex items-center justify-center">
+                {renderStudioAnimation(currentItem, true, false)}
+              </div>
 
-            {/* Glowing Circular SVG Rest Countdown */}
-            <div className="relative w-[176px] h-[176px] shrink-0 flex items-center justify-center">
-              <svg width={ringSize} height={ringSize} className="-rotate-90">
-                <circle
-                  cx={ringSize / 2}
-                  cy={ringSize / 2}
-                  r={radius}
-                  fill="none"
-                  stroke="rgba(255,255,255,0.09)"
-                  strokeWidth={stroke}
-                />
-                <circle
-                  cx={ringSize / 2}
-                  cy={ringSize / 2}
-                  r={radius}
-                  fill="none"
-                  stroke={isCritical ? '#F59E0B' : timeLeft === 0 ? '#39FF14' : '#06B6D4'}
-                  strokeWidth={stroke}
-                  strokeLinecap="round"
-                  strokeDasharray={circ}
-                  strokeDashoffset={dashOffset}
-                  className="svg-ring-smooth"
-                  style={{
-                    filter: `drop-shadow(0 0 12px ${
-                      isCritical ? '#F59E0B' : timeLeft === 0 ? '#39FF14' : '#06B6D4'
-                    })`,
-                  }}
-                />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center tabular-nums">
-                <span
-                  className={`font-mono font-black leading-none ${
-                    timeLeft === 0
-                      ? 'text-4xl text-[#39FF14]'
-                      : isCritical
-                        ? 'text-5xl text-amber-300'
-                        : 'text-5xl text-white'
-                  }`}
+              {/* Minimal Corner Circular Icons */}
+              <div className="absolute inset-x-4 top-[max(0.85rem,env(safe-area-inset-top,0px))] flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setExitConfirmOpen(true)}
+                  aria-label="Back"
+                  className="w-10 h-10 rounded-full bg-white/90 border border-[#E8EDF5] text-[#111827] flex items-center justify-center transition-colors hover:bg-white"
                 >
-                  {timeLeft === 0 ? 'GO!' : formatClock(timeLeft)}
-                </span>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 mt-2">
-                  {timerRunning ? 'Synced Voice Coach' : timeLeft === 0 ? 'Ready!' : 'Paused'}
-                </span>
-              </div>
-            </div>
-
-            {/* -15s / Pause / +15s Quick Controls */}
-            <div className="flex items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => adjustRestTime(-15)}
-                className="min-h-[40px] px-3.5 rounded-xl bg-zinc-900 border border-white/15 text-zinc-200 font-mono font-bold text-xs flex items-center gap-1 btn-spring"
-              >
-                <Minus size={13} />
-                <span>15s</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  unlockAudio();
-                  if (timerRunning) {
-                    remainingMsRef.current = Math.max(0, endAtRef.current - Date.now());
-                    setTimerRunning(false);
-                  } else if (remainingMsRef.current > 0) {
-                    endAtRef.current = Date.now() + remainingMsRef.current;
-                    setTimerRunning(true);
-                  }
-                }}
-                className="min-h-[40px] px-4 rounded-xl bg-zinc-800 border border-white/20 text-white font-bold text-xs flex items-center gap-1.5 btn-spring"
-              >
-                {timerRunning ? <Pause size={13} /> : <Play size={13} fill="currentColor" />}
-                <span>{timerRunning ? 'Pause' : 'Resume'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => adjustRestTime(15)}
-                className="min-h-[40px] px-3.5 rounded-xl bg-zinc-900 border border-cyan-500/40 text-cyan-200 font-mono font-bold text-xs flex items-center gap-1 btn-spring"
-              >
-                <Plus size={13} />
-                <span>15s</span>
-              </button>
-            </div>
-
-            {/* "Up Next" Preview Strip */}
-            {upNextInfo && (
-              <div className="w-full rounded-2xl bg-[#0A1120] border border-white/12 p-4 text-left space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-mono font-black uppercase tracking-wider text-amber-300">
-                    {t('v6.upNext')} • {upNextInfo.label}
-                  </span>
-                  {upNextInfo.gearBadge && (
-                    <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[10px] font-mono font-bold shrink-0">
-                      {upNextInfo.gearBadge}
-                    </span>
-                  )}
-                </div>
-                <p className="text-base font-black text-zinc-50 leading-snug">
-                  {upNextInfo.title}
-                </p>
-              </div>
-            )}
-          </div>
-        ) : (
-          /* ================= SINGLE-EXERCISE ACTIVE WORK STAGE ================= */
-          <div key={`work-${currentItem.id}-${safeIdx}`} className="space-y-3 pb-3 animate-tab-enter">
-            {/* Large Crisp Anatomical Pro 2D Animation */}
-            {currentItem.animationType === 'strength' ? (
-              <StrengthFormAnimation
-                exerciseId={currentItem.id}
-                exerciseName={currentItem.name}
-                musclesLabel={currentItem.muscles}
-                gearBadgeLabel={currentItem.animGearBadge || currentItem.gearBadge}
-                slowTempo={slowTempo}
-                compact={true}
-                primaryColor={primaryColor}
-                secondaryColor={secondaryColor}
-              />
-            ) : (
-              <div className="rounded-2xl overflow-hidden border border-white/12 h-44 sm:h-52 bg-[#060A10]">
-                <ProAthleteAnimation
-                  exerciseId={currentItem.id}
-                  exerciseName={currentItem.name}
-                  isPlaying={true}
-                  showControls={true}
-                />
-              </div>
-            )}
-
-            {/* Exercise Headline, Badges & 1-Line Cue */}
-            <div className="space-y-1.5 text-center">
-              <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                {currentItem.gearBadge && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/45 text-amber-200 text-[10px] font-mono font-bold">
-                    <Dumbbell size={10} />
-                    <span>{currentItem.gearBadge}</span>
-                  </span>
-                )}
-                {currentItem.lastHint && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-cyan-500/12 border border-cyan-400/35 text-cyan-200 text-[10px] font-mono font-bold tabular-nums">
-                    <History size={10} />
-                    <span>{currentItem.lastHint}</span>
-                  </span>
-                )}
-              </div>
-
-              <h2 className="text-xl font-black text-white leading-tight px-2">
-                {currentItem.name}
-              </h2>
-
-              {currentItem.cue && (
-                <p className="text-xs text-zinc-300 leading-snug px-2">
-                  {currentItem.cue}
-                </p>
-              )}
-
-              {sinhalaCue && (
-                <p className="text-[11px] text-emerald-300/90 leading-snug px-2">
-                  {sinhalaCue}
-                </p>
-              )}
-            </div>
-
-            {/* Set Completion Dots */}
-            <div className="flex items-center justify-center gap-2 flex-wrap">
-              {setsList.map((s, idx) => (
-                <span
-                  key={s.setNumber || idx}
-                  className={`px-2.5 py-1 rounded-xl border text-[11px] font-mono font-black tabular-nums transition-all ${
-                    s.completed
-                      ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300 animate-check-pop'
-                      : idx === activeSetIdx
-                        ? 'bg-white/10 border-white/45 text-white'
-                        : 'bg-zinc-950 border-white/10 text-zinc-500'
-                  }`}
-                >
-                  {s.completed ? `✓ S${idx + 1}` : `S${idx + 1}`}
-                </span>
-              ))}
-            </div>
-
-            {/* TIMED HOLD TIMER OR ZERO-KEYBOARD +/- STEPPERS */}
-            {isTimedHold ? (
-              <div className="rounded-2xl bg-[#090F1B] border border-cyan-400/30 px-4 py-3.5 flex flex-col items-center gap-3">
-                <div className="relative w-[116px] h-[116px] shrink-0 flex items-center justify-center">
-                  <svg width={ringSize} height={ringSize} className="-rotate-90 overflow-visible">
-                    <circle
-                      cx={ringSize / 2}
-                      cy={ringSize / 2}
-                      r={radius}
-                      fill="none"
-                      stroke="rgba(255,255,255,0.09)"
-                      strokeWidth={stroke}
-                    />
-                    <circle
-                      cx={ringSize / 2}
-                      cy={ringSize / 2}
-                      r={radius}
-                      fill="none"
-                      stroke={prepLeft > 0 ? '#F59E0B' : isCritical ? '#F59E0B' : primaryColor}
-                      strokeWidth={stroke}
-                      strokeLinecap="round"
-                      strokeDasharray={circ}
-                      strokeDashoffset={dashOffset}
-                      className="svg-ring-smooth"
-                      style={{ filter: `drop-shadow(0 0 8px ${primaryColor})` }}
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center tabular-nums">
-                    <span
-                      className={`font-mono font-black leading-none ${
-                        prepLeft > 0
-                          ? 'text-3xl text-amber-300'
-                          : goBanner
-                            ? 'text-xl text-[#39FF14]'
-                            : 'text-[26px] text-white'
-                      }`}
-                    >
-                      {prepLeft > 0 ? prepLeft : goBanner ? 'HOLD!' : formatClock(timeLeft)}
-                    </span>
-                    <span className="text-[9px] font-mono uppercase text-zinc-400 mt-1">
-                      {prepLeft > 0 ? 'Get Ready' : timerRunning ? 'Hold Steady' : '3-2-1-Go'}
-                    </span>
-                  </div>
-                </div>
+                  <ArrowLeft size={18} strokeWidth={2.2} />
+                </button>
 
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={handleToggleHoldTimer}
-                    className="min-h-[40px] px-4 rounded-xl bg-white text-black font-black text-xs flex items-center gap-1.5 btn-spring"
+                    onClick={() =>
+                      setFormModalTarget({
+                        id: currentItem.id,
+                        name: currentItem.name,
+                        animationType: currentItem.animationType,
+                        gearBadge: currentItem.animGearBadge || currentItem.gearBadge,
+                      })
+                    }
+                    aria-label={t('v6.watchForm')}
+                    className="w-10 h-10 rounded-full bg-white/90 border border-[#E8EDF5] text-[#111827] flex items-center justify-center transition-colors hover:bg-white"
                   >
-                    {timerRunning ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
-                    <span>
-                      {prepLeft > 0
-                        ? 'Cancel Prep'
-                        : timerRunning
-                          ? 'Pause Hold'
-                          : 'Start Hold Timer'}
-                    </span>
+                    <HelpCircle size={18} strokeWidth={2} />
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={handleToggleAudio}
+                    aria-label={audioOn ? 'Mute sound' : 'Enable sound'}
+                    className="w-10 h-10 rounded-full bg-white/90 border border-[#E8EDF5] text-[#111827] flex items-center justify-center transition-colors hover:bg-white"
+                  >
+                    {audioOn ? <Volume2 size={18} strokeWidth={2} /> : <VolumeX size={18} strokeWidth={2} className="text-[#9CA3AF]" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* BOTTOM 50%: Pure White Ready Stack */}
+            <div className="flex-1 basis-1/2 min-h-0 bg-white border-t border-[#E8EDF5] px-6 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] flex flex-col items-center justify-between text-center">
+              <div className="space-y-2">
+                <h2 className="text-2xl font-extrabold text-[#0D5BFF] tracking-tight uppercase">
+                  {t('v8.readyToGo')}
+                </h2>
+                <div className="flex items-center justify-center gap-1.5">
+                  <p className="text-base font-bold text-[#111827] leading-snug">
+                    {currentItem.name}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormModalTarget({
+                        id: currentItem.id,
+                        name: currentItem.name,
+                        animationType: currentItem.animationType,
+                        gearBadge: currentItem.animGearBadge || currentItem.gearBadge,
+                      })
+                    }
+                    aria-label={t('v6.watchForm')}
+                    className="w-6 h-6 rounded-full bg-[#F1F4F9] text-[#6B7280] hover:text-[#111827] flex items-center justify-center shrink-0"
+                  >
+                    <HelpCircle size={14} strokeWidth={2} />
+                  </button>
+                </div>
+                {sinhalaSub && (
+                  <p className="text-xs text-[#6B7280] line-clamp-1">{sinhalaSub}</p>
+                )}
+              </div>
+
+              {/* Large 112px Circular Progress Ring + Flanking +15s / Skip */}
+              <div className="w-full max-w-xs flex items-center justify-between gap-4">
+                <button
+                  type="button"
+                  onClick={() => handleAddReadySeconds(15)}
+                  className="h-11 px-4 rounded-full bg-[#F1F4F9] hover:bg-[#E8EDF5] text-[#111827] text-sm font-bold tabular-nums transition-colors"
+                >
+                  +15s
+                </button>
+
+                <div className="relative w-[112px] h-[112px] shrink-0 flex items-center justify-center">
+                  <svg width={readyRingSize} height={readyRingSize} className="-rotate-90">
+                    <circle
+                      cx={readyRingSize / 2}
+                      cy={readyRingSize / 2}
+                      r={readyRadius}
+                      fill="none"
+                      stroke="#E8EDF5"
+                      strokeWidth={readyStroke}
+                    />
+                    <circle
+                      cx={readyRingSize / 2}
+                      cy={readyRingSize / 2}
+                      r={readyRadius}
+                      fill="none"
+                      stroke="#0D5BFF"
+                      strokeWidth={readyStroke}
+                      strokeLinecap="round"
+                      strokeDasharray={readyCirc}
+                      strokeDashoffset={readyOffset}
+                      className="svg-ring-smooth"
+                    />
+                  </svg>
+                  <span className="absolute inset-0 flex items-center justify-center text-4xl font-extrabold text-[#111827] tabular-nums">
+                    {timeLeft}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    unlockAudio();
+                    warmUpVoiceCoach();
+                    triggerSetHaptic();
+                    enterWorkStageFor(safeIdx, true);
+                  }}
+                  aria-label="Skip countdown"
+                  className="h-11 px-4 rounded-full bg-[#F1F4F9] hover:bg-[#E8EDF5] text-[#0D5BFF] text-sm font-bold inline-flex items-center gap-0.5 transition-colors"
+                >
+                  <span>{t('v8.skipBtn')}</span>
+                  <ChevronRight size={16} strokeWidth={2.5} />
+                </button>
+              </div>
+
+              <p className="text-xs font-medium text-[#9CA3AF] tabular-nums">
+                {t('v6.exerciseOf', { current: safeIdx + 1, total: items.length })}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* ==================================================================== */}
+        {/* STAGE 2 (STEP 3): 50/50 ZERO-CLUTTER ACTIVE PLAYER                   */}
+        {/* ==================================================================== */}
+        {stage === 'work' && (
+          <div className="flex-1 flex flex-col h-full overflow-hidden">
+            {/* TOP 50%: Pure #F8FAFC Studio Animation Canvas */}
+            <div className="relative flex-1 basis-1/2 min-h-0 bg-[#F8FAFC] flex items-center justify-center overflow-hidden">
+              <div className="w-full h-full max-w-[380px] p-4 pt-14 flex items-center justify-center">
+                {renderStudioAnimation(currentItem, !isPaused, false)}
+              </div>
+
+              {/* Minimal Translucent Circular Corner Icons */}
+              <div className="absolute inset-x-4 top-[max(0.85rem,env(safe-area-inset-top,0px))] flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExitConfirmOpen(true)}
+                  aria-label="Back"
+                  className="w-10 h-10 rounded-full bg-white/90 border border-[#E8EDF5] text-[#111827] flex items-center justify-center transition-colors hover:bg-white"
+                >
+                  <ArrowLeft size={18} strokeWidth={2.2} />
+                </button>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormModalTarget({
+                        id: currentItem.id,
+                        name: currentItem.name,
+                        animationType: currentItem.animationType,
+                        gearBadge: currentItem.animGearBadge || currentItem.gearBadge,
+                      })
+                    }
+                    aria-label={t('v6.watchForm')}
+                    className="w-10 h-10 rounded-full bg-white/90 border border-[#E8EDF5] text-[#111827] flex items-center justify-center transition-colors hover:bg-white"
+                  >
+                    <HelpCircle size={18} strokeWidth={2} />
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => {
-                      const d = Number(currentItem.holdSeconds) || 30;
-                      setTimerRunning(false);
-                      setPrepLeft(0);
-                      setGoBanner(false);
-                      setTimerTotal(d);
-                      setTimeLeft(d);
-                      remainingMsRef.current = d * 1000;
+                      triggerSetHaptic();
+                      setAnimSpeed((s) => (s === 1 ? 0.5 : 1));
                     }}
-                    aria-label="Reset hold timer"
-                    className="w-10 h-10 rounded-xl bg-zinc-900 border border-white/15 text-zinc-300 flex items-center justify-center btn-spring"
+                    aria-label={animSpeed === 1 ? 'Switch to 0.5x speed' : 'Switch to 1x speed'}
+                    className={`h-10 px-3 rounded-full border text-xs font-bold tabular-nums inline-flex items-center gap-1 transition-colors ${
+                      animSpeed === 0.5
+                        ? 'bg-[#0D5BFF] border-[#0D5BFF] text-white'
+                        : 'bg-white/90 border-[#E8EDF5] text-[#111827] hover:bg-white'
+                    }`}
                   >
-                    <RotateCcw size={14} />
+                    <Gauge size={13} strokeWidth={2} />
+                    <span>{animSpeed === 0.5 ? '0.5x' : '1x'}</span>
+                  </button>
+
+                  {mode === 'strength' && currentItem.canSwap && onRequestSwap && (
+                    <button
+                      type="button"
+                      onClick={() => onRequestSwap(safeIdx)}
+                      aria-label={t('v6.swapBtn')}
+                      className="w-10 h-10 rounded-full bg-white/90 border border-[#E8EDF5] text-[#111827] flex items-center justify-center transition-colors hover:bg-white"
+                    >
+                      <ArrowLeftRight size={16} strokeWidth={2} />
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleToggleAudio}
+                    aria-label={audioOn ? 'Mute sound' : 'Enable sound'}
+                    className="w-10 h-10 rounded-full bg-white/90 border border-[#E8EDF5] text-[#111827] flex items-center justify-center transition-colors hover:bg-white"
+                  >
+                    {audioOn ? <Volume2 size={18} strokeWidth={2} /> : <VolumeX size={18} strokeWidth={2} className="text-[#9CA3AF]" />}
                   </button>
                 </div>
               </div>
-            ) : mode === 'strength' ? (
-              /* Zero-Keyboard Tactile - / + Steppers for Strength Reps & Weight */
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="rounded-2xl bg-[#090F1B] border border-white/12 p-3 space-y-2 text-center">
-                  <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400">
-                    Reps (Set {activeSetIdx + 1})
-                  </p>
-                  <div className="flex items-center justify-between gap-1">
+            </div>
+
+            {/* Thin 3px Royal Blue Workout Progress Bar flush along the 50/50 seam */}
+            <div className="shrink-0 h-[3px] w-full bg-[#E8EDF5]">
+              <div
+                className="h-full bg-[#0D5BFF] transition-all duration-300"
+                style={{ width: `${overallProgressPct}%` }}
+              />
+            </div>
+
+            {/* BOTTOM 50%: Pure White Zero-Clutter Focal Controls */}
+            <div className="flex-1 basis-1/2 min-h-0 bg-white px-6 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] flex flex-col justify-between">
+              {/* 1. Exercise Title + ? Icon + Clean Single Metadata Line */}
+              <div className="text-center space-y-1">
+                <div className="flex items-center justify-center gap-1.5">
+                  <h2 className="text-xl font-extrabold text-[#111827] tracking-tight leading-tight">
+                    {currentItem.name}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormModalTarget({
+                        id: currentItem.id,
+                        name: currentItem.name,
+                        animationType: currentItem.animationType,
+                        gearBadge: currentItem.animGearBadge || currentItem.gearBadge,
+                      })
+                    }
+                    aria-label={t('v6.watchForm')}
+                    className="w-6 h-6 rounded-full bg-[#F1F4F9] text-[#6B7280] hover:text-[#111827] flex items-center justify-center shrink-0"
+                  >
+                    <HelpCircle size={14} strokeWidth={2} />
+                  </button>
+                </div>
+                <p className="text-xs font-semibold text-[#6B7280] tabular-nums">
+                  {compactMetaLine}
+                </p>
+              </div>
+
+              {/* 2. Central Focal Counter (Huge 00:30 OR Bold XX REPS + Royal Blue Complete Set) */}
+              <div className="flex flex-col items-center justify-center space-y-3.5 my-1">
+                {isTimedHold ? (
+                  <div className="text-center space-y-1">
+                    <div className="text-6xl font-extrabold text-[#111827] tracking-tight tabular-nums leading-none">
+                      {formatClock(timeLeft)}
+                    </div>
+                    {allSetsDoneForCurrent && (
+                      <button
+                        type="button"
+                        onClick={handleCompleteSetOrAdvance}
+                        className="mt-2 h-11 px-6 rounded-full bg-gradient-to-r from-[#00B4FF] to-[#0D5BFF] text-white text-sm font-bold inline-flex items-center gap-1.5"
+                      >
+                        <span>
+                          {safeIdx < items.length - 1
+                            ? t('v6.nextExercise')
+                            : t('v6.finishSession')}
+                        </span>
+                        <ChevronRight size={16} />
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="w-full space-y-3">
+                    <div className="flex items-center justify-center gap-5">
+                      {mode === 'strength' && (
+                        <button
+                          type="button"
+                          onClick={() => adjustActiveReps(-1)}
+                          aria-label="Decrease reps"
+                          className="w-10 h-10 rounded-full bg-[#F1F4F9] hover:bg-[#E8EDF5] text-[#111827] flex items-center justify-center transition-colors"
+                        >
+                          <Minus size={16} strokeWidth={2.4} />
+                        </button>
+                      )}
+
+                      <div className="text-center">
+                        <span className="text-5xl font-extrabold text-[#111827] tracking-tight tabular-nums leading-none">
+                          {mode === 'strength'
+                            ? `${activeSet?.reps ?? 10}`
+                            : currentItem.repsLabel || `${totalSets} sets`}
+                        </span>
+                        {mode === 'strength' && (
+                          <span className="ml-2 text-lg font-extrabold text-[#6B7280] uppercase tracking-wide">
+                            REPS
+                          </span>
+                        )}
+                      </div>
+
+                      {mode === 'strength' && (
+                        <button
+                          type="button"
+                          onClick={() => adjustActiveReps(1)}
+                          aria-label="Increase reps"
+                          className="w-10 h-10 rounded-full bg-[#F1F4F9] hover:bg-[#E8EDF5] text-[#111827] flex items-center justify-center transition-colors"
+                        >
+                          <Plus size={16} strokeWidth={2.4} />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Subtle inline weight adjuster only when strength weight > 0 */}
+                    {mode === 'strength' && Number(activeSet?.weightKg) > 0 && (
+                      <div className="flex items-center justify-center gap-2 text-xs font-semibold text-[#6B7280] tabular-nums">
+                        <button
+                          type="button"
+                          onClick={() => adjustActiveWeight(-0.5)}
+                          aria-label="Decrease weight"
+                          className="w-6 h-6 rounded-full bg-[#F1F4F9] text-[#111827] flex items-center justify-center"
+                        >
+                          <Minus size={11} />
+                        </button>
+                        <span>{formatWeight(activeSet.weightKg)} kg</span>
+                        <button
+                          type="button"
+                          onClick={() => adjustActiveWeight(0.5)}
+                          aria-label="Increase weight"
+                          className="w-6 h-6 rounded-full bg-[#F1F4F9] text-[#111827] flex items-center justify-center"
+                        >
+                          <Plus size={11} />
+                        </button>
+                      </div>
+                    )}
+
                     <button
                       type="button"
-                      onClick={() => adjustActiveReps(-1)}
-                      aria-label="Decrease reps"
-                      className="w-10 h-10 rounded-xl bg-zinc-900 border border-white/15 text-zinc-100 flex items-center justify-center btn-spring"
+                      onClick={handleCompleteSetOrAdvance}
+                      className="w-full h-[52px] rounded-full bg-gradient-to-r from-[#00B4FF] to-[#0D5BFF] text-white font-bold text-base flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition-transform"
                     >
-                      <Minus size={16} />
-                    </button>
-                    <span className="text-2xl font-mono font-black text-white tabular-nums">
-                      {activeSet?.reps ?? 10}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => adjustActiveReps(1)}
-                      aria-label="Increase reps"
-                      className="w-10 h-10 rounded-xl bg-zinc-900 border border-white/15 text-zinc-100 flex items-center justify-center btn-spring"
-                    >
-                      <Plus size={16} />
+                      <Check size={18} strokeWidth={2.8} />
+                      <span>
+                        {allSetsDoneForCurrent
+                          ? safeIdx < items.length - 1
+                            ? t('v6.nextExercise')
+                            : t('v6.finishSession')
+                          : t('v6.completeSetBtn', { set: activeSetIdx + 1 })}
+                      </span>
                     </button>
                   </div>
+                )}
+              </div>
+
+              {/* 3. Compact Auto Next Toggle + Thumb-Friendly Media Row */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-xs font-semibold text-[#6B7280]">
+                    {t('v8.autoNext')}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={autoNext}
+                    onClick={() => {
+                      triggerSetHaptic();
+                      setAutoNext((v) => !v);
+                    }}
+                    className={`w-11 h-6 rounded-full p-0.5 transition-colors flex items-center ${
+                      autoNext ? 'bg-[#0D5BFF]' : 'bg-[#E5E7EB]'
+                    }`}
+                  >
+                    <span
+                      className={`w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
+                        autoNext ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
                 </div>
 
-                <div className="rounded-2xl bg-[#090F1B] border border-white/12 p-3 space-y-2 text-center">
-                  <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400">
-                    Weight (kg)
-                  </p>
-                  <div className="flex items-center justify-between gap-1">
-                    <button
-                      type="button"
-                      onClick={() => adjustActiveWeight(-0.5)}
-                      aria-label="Decrease weight"
-                      className="w-10 h-10 rounded-xl bg-zinc-900 border border-white/15 text-cyan-200 flex items-center justify-center btn-spring"
-                    >
-                      <Minus size={16} />
-                    </button>
-                    <span className="text-2xl font-mono font-black text-cyan-300 tabular-nums">
-                      {Number(activeSet?.weightKg) > 0 ? formatWeight(activeSet.weightKg) : 'BW'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => adjustActiveWeight(0.5)}
-                      aria-label="Increase weight"
-                      className="w-10 h-10 rounded-xl bg-zinc-900 border border-white/15 text-cyan-200 flex items-center justify-center btn-spring"
-                    >
-                      <Plus size={16} />
-                    </button>
-                  </div>
+                {/* Bottom Media Row: SkipBack (64px) | Wide Pause/Play | SkipForward (64px) */}
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={safeIdx === 0}
+                    onClick={() => {
+                      triggerSetHaptic();
+                      enterWorkStageFor(safeIdx - 1, true);
+                    }}
+                    aria-label={t('v6.prevExercise')}
+                    className="w-16 h-16 rounded-2xl bg-[#F1F4F9] hover:bg-[#E8EDF5] text-[#111827] flex items-center justify-center disabled:opacity-35 transition-colors shrink-0"
+                  >
+                    <SkipBack size={22} strokeWidth={2.2} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleTogglePausePlay}
+                    aria-label={isPaused || (isTimedHold && !timerRunning) ? 'Play' : 'Pause'}
+                    className={`flex-1 h-16 rounded-2xl flex items-center justify-center gap-2 font-bold text-base transition-colors ${
+                      isPaused || (isTimedHold && !timerRunning)
+                        ? 'bg-[#0D5BFF] text-white'
+                        : 'bg-[#F1F4F9] hover:bg-[#E8EDF5] text-[#111827]'
+                    }`}
+                  >
+                    {isPaused || (isTimedHold && !timerRunning) ? (
+                      <Play size={24} fill="currentColor" />
+                    ) : (
+                      <Pause size={24} fill="currentColor" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerSetHaptic();
+                      if (safeIdx < items.length - 1) {
+                        enterWorkStageFor(safeIdx + 1, true);
+                      } else {
+                        setTimerRunning(false);
+                        onClose?.();
+                        onCompleteWorkout?.();
+                      }
+                    }}
+                    aria-label={t('v6.nextExercise')}
+                    className="w-16 h-16 rounded-2xl bg-[#F1F4F9] hover:bg-[#E8EDF5] text-[#111827] flex items-center justify-center transition-colors shrink-0"
+                  >
+                    <SkipForward size={22} strokeWidth={2.2} />
+                  </button>
                 </div>
               </div>
-            ) : (
-              /* Clean Rep Target Card for Rep-based Handstand Drills */
-              <div className="rounded-2xl bg-[#090F1B] border border-emerald-400/25 p-3.5 text-center">
-                <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-300">
-                  Target — Set {activeSetIdx + 1} of {totalSets}
-                </p>
-                <p className="text-lg font-mono font-black text-white mt-0.5">
-                  {currentItem.repsLabel || `${totalSets} sets`}
-                </p>
-              </div>
-            )}
+            </div>
           </div>
         )}
-      </div>
 
-      {/* Sticky Bottom Thumb-Zone Controls */}
-      <div className="relative z-20 shrink-0 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))] bg-[#070B14]/98 border-t border-white/10 shadow-[0_-12px_28px_rgba(5,8,16,0.92)] space-y-2 w-full">
-        {stage === 'rest' ? (
-          <button
-            type="button"
-            onClick={handleSkipRest}
-            className="w-full min-h-[56px] rounded-2xl bg-gradient-to-r from-[#06B6D4] to-[#39FF14] text-zinc-950 font-black text-base flex items-center justify-center gap-2 shadow-[0_0_26px_rgba(6,182,212,0.38)] btn-spring"
-          >
-            <SkipForward size={18} strokeWidth={2.5} />
-            <span>
-              {allSetsDoneForCurrent && safeIdx < items.length - 1
-                ? `${t('v6.skipRest')} → ${t('v6.nextExercise')}`
-                : `${t('v6.skipRest')} → Set ${activeSetIdx + 1}`}
-            </span>
-          </button>
-        ) : (
-          <button
-            key={`cta-${checkPopKey}`}
-            type="button"
-            onClick={handleCompleteSetOrFinish}
-            className="w-full min-h-[56px] rounded-2xl font-black text-base text-zinc-950 flex items-center justify-center gap-2 btn-spring animate-check-pop"
-            style={{
-              background: `linear-gradient(90deg, ${primaryColor}, ${secondaryColor})`,
-              boxShadow: `0 0 28px ${primaryColor}55`,
-            }}
-          >
-            {allSetsDoneForCurrent ? (
-              safeIdx < items.length - 1 ? (
-                <>
-                  <span>{t('v6.nextExercise')}</span>
-                  <ChevronRight size={18} strokeWidth={2.6} />
-                </>
-              ) : (
-                <>
-                  <Sparkles size={18} strokeWidth={2.4} />
-                  <span>{t('v6.finishSession')}</span>
-                </>
-              )
-            ) : (
-              <>
-                <Check size={20} strokeWidth={3} />
-                <span>
-                  {t('v6.completeSetBtn', { set: activeSetIdx + 1 })}
-                </span>
-              </>
-            )}
-          </button>
+        {/* ==================================================================== */}
+        {/* STAGE 3 (STEP 4): BOLD ROYAL BLUE REST SCREEN                        */}
+        {/* ==================================================================== */}
+        {stage === 'rest' && (
+          <div className="flex-1 flex flex-col h-full bg-[#F8FAFC] overflow-hidden">
+            {/* TOP 45%: Live Studio Preview of NEXT Exercise */}
+            <div className="relative h-[45%] min-h-0 bg-[#F8FAFC] flex items-center justify-center overflow-hidden">
+              <div className="w-full h-full max-w-[360px] p-4 pt-14 flex items-center justify-center">
+                {renderStudioAnimation(upNextData?.item || currentItem, true, true)}
+              </div>
+
+              <div className="absolute inset-x-4 top-[max(0.85rem,env(safe-area-inset-top,0px))] flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setExitConfirmOpen(true)}
+                  aria-label="Back"
+                  className="w-10 h-10 rounded-full bg-white/90 border border-[#E8EDF5] text-[#111827] flex items-center justify-center"
+                >
+                  <ArrowLeft size={18} strokeWidth={2.2} />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleAudio}
+                  aria-label={audioOn ? 'Mute sound' : 'Enable sound'}
+                  className="w-10 h-10 rounded-full bg-white/90 border border-[#E8EDF5] text-[#111827] flex items-center justify-center"
+                >
+                  {audioOn ? <Volume2 size={18} strokeWidth={2} /> : <VolumeX size={18} strokeWidth={2} className="text-[#9CA3AF]" />}
+                </button>
+              </div>
+            </div>
+
+            {/* BOTTOM 55%: Bold Royal Blue Sheet */}
+            <div className="h-[55%] min-h-0 bg-gradient-to-b from-[#0D5BFF] to-[#0047E1] rounded-t-[28px] text-white px-6 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] flex flex-col justify-between">
+              {/* Top Bar: NEXT X/Y + Next Exercise Name | Target */}
+              {upNextData && (
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-white/75 tabular-nums">
+                      {upNextData.stepLabel} • {upNextData.subLabel}
+                    </p>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <p className="text-base font-bold text-white truncate">
+                        {upNextData.item?.name}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormModalTarget({
+                            id: upNextData.item.id,
+                            name: upNextData.item.name,
+                            animationType: upNextData.item.animationType,
+                            gearBadge: upNextData.item.animGearBadge || upNextData.item.gearBadge,
+                          })
+                        }
+                        aria-label={t('v6.watchForm')}
+                        className="w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center shrink-0"
+                      >
+                        <HelpCircle size={13} strokeWidth={2.2} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <span className="text-base font-extrabold text-white/95 tabular-nums shrink-0 pt-3">
+                    {upNextData.targetText}
+                  </span>
+                </div>
+              )}
+
+              {/* Center: REST + Huge White Countdown + Inline Edit Rest Time */}
+              <div className="text-center space-y-2.5 my-1">
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/80">
+                  {t('v8.restLabel')}
+                </p>
+                <div className="text-6xl font-extrabold text-white tracking-tight tabular-nums leading-none">
+                  {formatClock(timeLeft)}
+                </div>
+
+                {editRestOpen ? (
+                  <div className="inline-flex items-center gap-1.5 bg-white/15 rounded-full p-1">
+                    {REST_PRESETS.map((sec) => (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() => handleSelectRestPreset(sec)}
+                        className={`px-2.5 py-1 rounded-full text-xs font-bold tabular-nums transition-colors ${
+                          (customRestSec ?? timerTotal) === sec
+                            ? 'bg-white text-[#0D5BFF]'
+                            : 'text-white hover:bg-white/15'
+                        }`}
+                      >
+                        {sec}s
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerSetHaptic();
+                      setEditRestOpen(true);
+                    }}
+                    className="inline-flex items-center justify-center px-4 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-colors"
+                  >
+                    {t('v8.editRestTime')}
+                  </button>
+                )}
+              </div>
+
+              {/* Bottom Two Equal-Height Large Pills: +20s | Skip */}
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleAddRestSeconds(20)}
+                  className="h-14 rounded-full bg-white/20 hover:bg-white/30 text-white font-bold text-base tabular-nums transition-colors"
+                >
+                  +20s
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSkipRest}
+                  className="h-14 rounded-full bg-white hover:bg-white/95 text-[#0D5BFF] font-extrabold text-base transition-colors"
+                >
+                  {t('v8.skipBtn')}
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
-        {/* Quick Exercise Navigation */}
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            disabled={safeIdx === 0}
-            onClick={() => switchToExercise(safeIdx - 1)}
-            className="min-h-[38px] rounded-xl bg-zinc-900 border border-white/10 text-zinc-300 font-bold text-xs flex items-center justify-center gap-1 disabled:opacity-35 btn-spring"
-          >
-            <ChevronLeft size={14} />
-            <span>{t('v6.prevExercise')}</span>
-          </button>
-          <button
-            type="button"
-            disabled={safeIdx >= items.length - 1}
-            onClick={() => switchToExercise(safeIdx + 1)}
-            className="min-h-[38px] rounded-xl bg-zinc-900 border border-white/10 text-zinc-300 font-bold text-xs flex items-center justify-center gap-1 disabled:opacity-35 btn-spring"
-          >
-            <span>{t('v6.nextExercise')}</span>
-            <ChevronRight size={14} />
-          </button>
-        </div>
-      </div>
-
-      {/* In-Player Watch Form Breakdown Modal (portaled cleanly on top) */}
-      {formModalOpen && (
-        <Suspense fallback={null}>
-          <FormVideoModal
-            open={true}
-            onClose={() => setFormModalOpen(false)}
-            exerciseId={currentItem.id}
-            exerciseName={currentItem.name}
-            animationType={currentItem.animationType}
-            gearBadgeLabel={currentItem.animGearBadge || currentItem.gearBadge}
-            slowTempo={slowTempo}
-            primaryColor={primaryColor}
-            secondaryColor={secondaryColor}
-          />
-        </Suspense>
-      )}
+        {/* In-Player Watch Form Breakdown Modal */}
+        {formModalTarget && (
+          <Suspense fallback={null}>
+            <FormVideoModal
+              open={true}
+              onClose={() => setFormModalTarget(null)}
+              exerciseId={formModalTarget.id}
+              exerciseName={formModalTarget.name}
+              animationType={formModalTarget.animationType}
+              gearBadgeLabel={formModalTarget.gearBadge}
+              slowTempo={slowTempo}
+            />
+          </Suspense>
+        )}
       </div>
     </div>
   );

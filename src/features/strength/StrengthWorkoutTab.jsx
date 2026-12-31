@@ -1,29 +1,26 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ArrowLeft,
   ArrowLeftRight,
-  Award,
+  ArrowRight,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
-  Dumbbell,
   Flame,
-  Gauge,
-  HeartPulse,
   History,
-  LockOpen,
   Maximize2,
   Minus,
   Play,
   Plus,
   RotateCcw,
-  ShieldAlert,
-  Sparkles,
-  Video,
+  Settings,
+  Trophy,
   Wind,
   X,
+  Zap,
 } from 'lucide-react';
 import { StrengthFormAnimation } from '../../components/strength/StrengthFormAnimation';
 import {
@@ -71,17 +68,13 @@ const BreathingVisualizerModal = lazy(() =>
   import('../../components/wellness/BreathingVisualizerModal')
 );
 
-const BURST_PARTICLES = [
-  { tx: '-88px', ty: '-72px', color: '#F97316', size: 9 },
-  { tx: '86px', ty: '-76px', color: '#06B6D4', size: 10 },
-  { tx: '-105px', ty: '8px', color: '#EC4899', size: 8 },
-  { tx: '104px', ty: '14px', color: '#8B5CF6', size: 9 },
-  { tx: '-54px', ty: '-98px', color: '#F59E0B', size: 7 },
-  { tx: '58px', ty: '-96px', color: '#10B981', size: 8 },
-  { tx: '-74px', ty: '70px', color: '#38BDF8', size: 8 },
-  { tx: '76px', ty: '66px', color: '#F472B6', size: 9 },
-  { tx: '0px', ty: '-108px', color: '#39FF14', size: 10 },
-  { tx: '0px', ty: '92px', color: '#F59E0B', size: 7 },
+const STUDIO_CONFETTI = [
+  { x: '14%', y: '18px', color: '#0D5BFF', size: 7, rot: '18deg' },
+  { x: '26%', y: '34px', color: '#F59E0B', size: 6, rot: '-24deg' },
+  { x: '38%', y: '14px', color: '#38BDF8', size: 6, rot: '35deg' },
+  { x: '62%', y: '16px', color: '#F59E0B', size: 7, rot: '-18deg' },
+  { x: '74%', y: '32px', color: '#0D5BFF', size: 6, rot: '22deg' },
+  { x: '86%', y: '20px', color: '#38BDF8', size: 7, rot: '-30deg' },
 ];
 
 function buildSetsForExercise(ex, draftSets) {
@@ -119,6 +112,8 @@ function getStrengthFocusTags(cycleDay) {
 }
 
 function StrengthUnlockModal({ summary, onClose, onGoToNextDay, onOpenBreathing }) {
+  const { t } = useLanguage();
+
   useEffect(() => {
     if (!summary || typeof document === 'undefined') return undefined;
     const prev = document.body.style.overflow;
@@ -129,133 +124,156 @@ function StrengthUnlockModal({ summary, onClose, onGoToNextDay, onOpenBreathing 
   }, [summary]);
 
   if (!summary) return null;
-  const theme = getDayTheme(summary.cycleDay);
   const nextPlan = getStrengthDayPlan(summary.unlockedNextDay);
   const sessionGrade = summary.setsCompleted >= summary.totalSets ? 'S' : 'A+';
   const recapMuscles =
     Array.isArray(summary.musclesTrained) && summary.musclesTrained.length > 0
       ? summary.musclesTrained
       : getStrengthFocusTags(summary.cycleDay);
+  const exerciseCount = summary.exerciseCount || (summary.cycleDay === 4 ? 4 : 8);
+  const thirdMetricValue =
+    summary.totalVolumeKg > 0
+      ? `${Math.round(summary.totalVolumeKg).toLocaleString()} kg`
+      : `${Math.round((summary.durationMinutes || 20) * 7)}`;
+  const thirdMetricLabel =
+    summary.totalVolumeKg > 0 ? t('v8.metricTonnage') : t('v8.metricKcal');
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[9999] bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-[9999] bg-black/55 backdrop-blur-sm flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Strength Day Unlocked Summary"
+      aria-label="Workout Complete"
     >
-      <div className="relative w-full max-w-sm max-h-[90dvh] overflow-y-auto strength-card rounded-3xl p-5 border border-white/15 celebration-modal-in">
-        <div className="pointer-events-none absolute left-1/2 top-20 -translate-x-1/2 -translate-y-1/2">
-          {BURST_PARTICLES.map((p, idx) => (
+      <div className="relative w-full max-w-sm max-h-[92dvh] overflow-y-auto bg-white rounded-[28px] p-5 border border-[#E8EDF5] shadow-2xl celebration-modal-in text-[#111827]">
+        {/* Tasteful Blue & Gold Top Confetti Dots */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-16 overflow-hidden">
+          {STUDIO_CONFETTI.map((dot, idx) => (
             <span
               key={idx}
-              className="burst-particle absolute rounded-full"
+              className="absolute rounded-sm opacity-75"
               style={{
-                width: p.size,
-                height: p.size,
-                backgroundColor: p.color,
-                boxShadow: `0 0 12px ${p.color}`,
-                '--tx': p.tx,
-                '--ty': p.ty,
+                left: dot.x,
+                top: dot.y,
+                width: dot.size,
+                height: dot.size,
+                backgroundColor: dot.color,
+                transform: `rotate(${dot.rot})`,
               }}
             />
           ))}
         </div>
 
-        <div className={`pointer-events-none absolute inset-0 ${theme.headerAura}`} />
-
         <button
           type="button"
           onClick={onClose}
           aria-label="Close strength summary"
-          className="absolute top-3.5 right-3.5 w-8 h-8 rounded-xl bg-zinc-900/90 border border-white/10 text-zinc-400 hover:text-white flex items-center justify-center z-10"
+          className="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#F1F4F9] text-[#6B7280] hover:text-[#111827] flex items-center justify-center z-10 transition-colors"
         >
-          <X size={15} />
+          <X size={16} />
         </button>
 
-        <div className="relative z-10 text-center space-y-3 pt-2">
-          <div
-            className="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-zinc-950 shadow-xl"
-            style={{
-              background: `linear-gradient(135deg, ${theme.primaryHex}, ${theme.secondaryHex})`,
-              boxShadow: `0 0 32px ${theme.glowRgba}`,
-            }}
-          >
-            <Award size={32} strokeWidth={2.4} />
+        <div className="relative z-10 text-center space-y-4 pt-3">
+          {/* Clean Trophy Emblem */}
+          <div className="w-16 h-16 mx-auto rounded-full bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-center">
+            <Trophy size={30} strokeWidth={2} className="text-[#D97706]" />
           </div>
 
-          <div className="space-y-1">
-            <div className="flex items-center justify-center gap-1.5">
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/18 border border-emerald-400/50 text-[10px] font-mono font-black uppercase tracking-wider text-emerald-300">
-                {summary.isReplay ? 'Replay Mode Logged ✓' : 'Strength Day Unlocked ✓'}
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/18 border border-amber-400/50 text-[10px] font-mono font-black text-amber-200">
-                +100 XP
+          {/* Headline + Day Done + Emerald Completed Badge */}
+          <div className="space-y-1.5">
+            <h3 className="text-2xl font-extrabold text-[#0D5BFF] tracking-tight uppercase leading-none">
+              {t('v8.workoutComplete')}
+            </h3>
+            <p className="text-base font-extrabold text-[#111827] tracking-tight">
+              {t('v8.dayDone', { day: summary.completedDay })}
+            </p>
+            <div className="flex items-center justify-center pt-0.5">
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
+                <CheckCircle2 size={13} strokeWidth={2.4} />
+                <span>{summary.isReplay ? 'Replay Logged' : t('v8.completedBadge')}</span>
               </span>
             </div>
-
-            <h3 className="text-lg font-black text-zinc-50 leading-tight pt-0.5">
-              {summary.dayTitle}
-            </h3>
-
-            {!summary.isReplay && !summary.endlessMasteryUnlocked && (
-              <p className="text-xs font-extrabold text-[#39FF14] flex items-center justify-center gap-1">
-                <LockOpen size={13} />
-                <span>Next: Day {summary.unlockedNextDay} — {nextPlan.name} (Level {nextPlan.level})</span>
-              </p>
-            )}
-            {summary.endlessMasteryUnlocked && !summary.isReplay && (
-              <p className="text-xs font-extrabold text-yellow-300">
-                All 168 Days Complete! Endless Mastery Mode Unlocked!
-              </p>
-            )}
-            {summary.isReplay && (
-              <p className="text-xs text-cyan-200">
-                Extra volume &amp; XP logged safely. Your active progression stays on Day {summary.unlockedNextDay}.
-              </p>
-            )}
           </div>
 
-          {/* Pro Session Recap: S / A+ Grade, Animated XP Bar & Muscles Trained */}
+          {/* 3 Crisp White Metric Cards: MINUTES | EXERCISES | TONNAGE / KCAL */}
+          <div className="grid grid-cols-3 gap-2 tabular-nums">
+            <div className="rounded-2xl bg-[#F8FAFC] border border-[#E8EDF5] p-3">
+              <p className="text-lg font-extrabold text-[#111827] leading-none">
+                {summary.durationMinutes || 25}
+              </p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280] mt-1.5">
+                {t('v8.metricMinutes')}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[#F8FAFC] border border-[#E8EDF5] p-3">
+              <p className="text-lg font-extrabold text-[#111827] leading-none">
+                {exerciseCount}
+              </p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280] mt-1.5">
+                {t('v8.metricExercises')}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[#F8FAFC] border border-[#E8EDF5] p-3">
+              <p className="text-base font-extrabold text-[#111827] leading-none truncate">
+                {thirdMetricValue}
+              </p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280] mt-1.5">
+                {thirdMetricLabel}
+              </p>
+            </div>
+          </div>
+
+          {/* Compact Royal Blue +XP Pill & Amber Level Pill */}
+          <div className="flex items-center justify-center gap-2 flex-wrap tabular-nums">
+            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#0D5BFF] text-xs font-bold">
+              <Zap size={13} strokeWidth={2.3} />
+              <span>+100 XP</span>
+            </span>
+            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/35 text-[#D97706] text-xs font-bold">
+              <Flame size={13} strokeWidth={2.3} />
+              <span>Level {summary.level}</span>
+            </span>
+          </div>
+
+          {/* Clean White Session Recap (S / A+ Grade & Animated XP Bar) */}
           <SessionRecapBanner
+            variant="light"
             grade={sessionGrade}
             xpEarned={100}
             prevXp={summary.prevXp || 0}
             musclesTrained={recapMuscles}
           />
 
-          <div className="grid grid-cols-3 gap-2 pt-1 tabular-nums">
-            <div className="rounded-xl bg-[#070C16]/90 border border-white/10 p-2.5">
-              <p className="text-[9px] font-mono uppercase text-zinc-500">Sets</p>
-              <p className="text-base font-mono font-black text-zinc-50 mt-0.5">
-                {summary.setsCompleted}/{summary.totalSets}
-              </p>
-            </div>
-            <div className="rounded-xl bg-[#070C16]/90 border border-white/10 p-2.5">
-              <p className="text-[9px] font-mono uppercase text-zinc-500">Tonnage</p>
-              <p className="text-base font-mono font-black text-[#F59E0B] mt-0.5">
-                {summary.totalVolumeKg > 0
-                  ? `${Math.round(summary.totalVolumeKg).toLocaleString()} kg`
-                  : `${summary.totalReps} reps`}
-              </p>
-            </div>
-            <div className="rounded-xl bg-[#070C16]/90 border border-white/10 p-2.5">
-              <p className="text-[9px] font-mono uppercase text-zinc-500">XP Earned</p>
-              <p className="text-base font-mono font-black text-[#39FF14] mt-0.5">
-                +100
-              </p>
-            </div>
+          {/* Centered Official App Emblem + 1-Line Summary */}
+          <div className="pt-1 flex flex-col items-center space-y-2">
+            <img
+              src="/images/app-logo.png"
+              alt="Handstand Pro"
+              className="w-16 h-16 rounded-2xl object-cover border border-[#E8EDF5] shadow-sm"
+            />
+            <p className="text-xs font-medium text-[#6B7280] leading-relaxed px-2">
+              {summary.isReplay
+                ? `Extra volume logged safely. Active progression remains on Day ${summary.unlockedNextDay}.`
+                : summary.endlessMasteryUnlocked
+                  ? 'All 168 Strength days completed — Endless Mastery unlocked.'
+                  : `Next unlocked: Day ${summary.unlockedNextDay} — ${nextPlan.name}.`}
+            </p>
           </div>
 
-          <div className="rounded-xl bg-emerald-950/50 border border-emerald-500/40 px-3 py-2 text-[11px] text-emerald-200 flex items-center justify-center gap-1.5">
-            <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
-            <span>
-              Synced to Weekly Strip, Muscle Recovery Map &amp; Daily Routine.
-            </span>
-          </div>
+          {/* Full-Width Royal Blue CONTINUE Pill + Clean Outlined SHARE RESULTS Pill */}
+          <div className="space-y-2.5 pt-1">
+            <button
+              type="button"
+              onClick={summary.isReplay || summary.endlessMasteryUnlocked ? onClose : onGoToNextDay}
+              className="w-full h-14 rounded-full bg-gradient-to-r from-[#00B4FF] to-[#0D5BFF] text-white font-bold text-base flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition-transform"
+            >
+              <span>{t('v8.continueBtn')}</span>
+              <ArrowRight size={18} strokeWidth={2.5} />
+            </button>
 
-          <div className="space-y-2 pt-1">
             <ShareWorkoutButton
+              variant="light"
+              label={t('v8.shareResults')}
               eyebrow={`LEVEL ${summary.level} STRENGTH • DAY ${summary.completedDay}/168`}
               title={summary.dayTitle}
               subtitle={summary.isReplay ? 'Practice Replay Session (+100 XP)' : 'Strength Day Unlocked (+100 XP)'}
@@ -266,32 +284,20 @@ function StrengthUnlockModal({ summary, onClose, onGoToNextDay, onOpenBreathing 
                   : `${summary.setsCompleted}/${summary.totalSets} SETS`
               }
               secondaryStat={`${summary.setsCompleted} sets logged • ${summary.durationMinutes} min`}
-              accentPrimary={theme.primaryHex}
-              accentSecondary={theme.secondaryHex}
+              accentPrimary="#0D5BFF"
+              accentSecondary="#38BDF8"
             />
 
             {onOpenBreathing && (
               <button
                 type="button"
                 onClick={onOpenBreathing}
-                className="w-full min-h-[40px] rounded-xl bg-cyan-500/12 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-500/20 font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+                className="w-full py-2 text-xs font-semibold text-[#6B7280] hover:text-[#0D5BFF] inline-flex items-center justify-center gap-1.5 transition-colors"
               >
-                <Wind size={14} />
-                <span>Breathe &amp; Recover (4-7-8)</span>
+                <Wind size={13} />
+                <span>{t('v4.breatheBtn')} (4-7-8)</span>
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={summary.isReplay || summary.endlessMasteryUnlocked ? onClose : onGoToNextDay}
-              className={`w-full min-h-[44px] rounded-xl font-extrabold text-sm transition-all btn-spring ${theme.gradientBtn}`}
-            >
-              {summary.isReplay
-                ? 'Done'
-                : summary.endlessMasteryUnlocked
-                  ? 'Enter Endless Mastery →'
-                  : `Continue to Day ${summary.unlockedNextDay} →`}
-            </button>
           </div>
         </div>
       </div>
@@ -412,11 +418,8 @@ export function StrengthWorkoutTab({
       getProgramDayDraft(userId, programDay, toLocalDateString())
     )
   );
-  const [expandedAnimMap, setExpandedAnimMap] = useState(() => {
-    const initial = {};
-    for (const ex of dayPlan.exercises) initial[ex.id] = true;
-    return initial;
-  });
+  const [expandedAnimMap, setExpandedAnimMap] = useState({});
+  const [showWarmupTimer, setShowWarmupTimer] = useState(false);
 
   // Auto-start Floating Rest Bar state
   const [restOpen, setRestOpen] = useState(false);
@@ -460,9 +463,8 @@ export function StrengthWorkoutTab({
         getProgramDayDraft(userId, programDay, toLocalDateString())
       )
     );
-    const nextOpen = {};
-    for (const ex of nextPlan.exercises) nextOpen[ex.id] = true;
-    setExpandedAnimMap(nextOpen);
+    setExpandedAnimMap({});
+    setShowWarmupTimer(false);
     setRestOpen(false);
     sessionStartRef.current = Date.now();
   }, [programDay, userId]);
@@ -680,7 +682,7 @@ export function StrengthWorkoutTab({
       if (getSoundEnabled()) playCompletionTone();
       triggerCelebrateHaptic();
       triggerConfettiBurst({
-        colors: [dayTheme.primaryHex, dayTheme.secondaryHex, '#39FF14', '#FACC15', '#F8FAFC'],
+        colors: ['#0D5BFF', '#38BDF8', '#F59E0B', '#FBBF24', '#10B981'],
       });
       setRestOpen(false);
       setGuidedOpen(false);
@@ -693,6 +695,7 @@ export function StrengthWorkoutTab({
         dayTitle: dayPlan.dayTitle,
         setsCompleted: doneSetsCount,
         totalSets: Math.max(1, totalSets),
+        exerciseCount: activeExercises.length,
         totalVolumeKg,
         totalReps,
         durationMinutes: elapsedMin,
@@ -777,101 +780,125 @@ export function StrengthWorkoutTab({
     ? `Lv.${dayPlan.level} • ${dayPlan.tempoBadge}`
     : `Lv.${dayPlan.level} • ${dayPlan.levelName}`;
 
+  const formatExerciseMetaLine = (ex) => {
+    if (ex.isTimed) {
+      const sec = Number(ex.defaultReps) || 30;
+      const m = Math.floor(sec / 60);
+      const r = sec % 60;
+      return `${ex.sets} × ${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+    const loadLabel =
+      isBodyweightMode || ex.gearBadge === 'Bodyweight Mode'
+        ? 'Bodyweight'
+        : ex.gearBadge || 'Bodyweight';
+    return `${ex.sets} × ${ex.repsLabel} • ${loadLabel}`;
+  };
+
   return (
     <div className="space-y-4 animate-tab-enter">
-      {/* Replay Mode Banner */}
-      {isReplayMode && (
-        <div className="rounded-2xl px-3.5 py-2.5 bg-cyan-500/14 border border-cyan-400/45 flex items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 min-w-0">
-            <RotateCcw size={14} className="text-cyan-300 shrink-0" />
-            <span className="text-cyan-100 font-semibold truncate">
-              Replay Mode • Active day is Day {unlockedDay}
-            </span>
-          </div>
-          {programDay !== unlockedDay && onReturnToActiveDay && (
+      {/* V8 CLEAN WHITE PLAY STORE DAY PREVIEW SHEET */}
+      <div className="rounded-[28px] overflow-hidden bg-white border border-[#E8EDF5] shadow-sm text-[#111827]">
+        {/* Top Hero Photo Banner (/images/day-header.jpeg) */}
+        <div className="relative h-48 sm:h-52 w-full overflow-hidden bg-[#111827]">
+          <img
+            src="/images/day-header.jpeg"
+            alt={dayPlan.dayTitle}
+            className="w-full h-full object-cover object-top"
+          />
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(17,24,39,0.48) 0%, rgba(17,24,39,0.12) 55%, rgba(17,24,39,0.48) 100%)',
+            }}
+          />
+
+          <div className="absolute inset-x-3.5 top-3.5 flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={onReturnToActiveDay}
-              className="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 text-[10px] font-mono font-bold shrink-0 btn-spring"
+              onClick={onOpenLevelsTab}
+              aria-label="Open Strength Levels"
+              className="h-9 px-3 rounded-full bg-black/40 backdrop-blur-md text-white text-xs font-bold inline-flex items-center gap-1.5 hover:bg-black/55 transition-colors"
             >
-              Day {unlockedDay} →
+              <ArrowLeft size={14} strokeWidth={2.2} />
+              <span>Level {dayPlan.level}</span>
             </button>
-          )}
-        </div>
-      )}
 
-      {/* Hero Active Strength Day Card */}
-      <div
-        className={`relative overflow-hidden strength-card rounded-3xl p-4 sm:p-5 space-y-3 border border-t-white/25 bg-[radial-gradient(ellipse_92%_58%_at_18%_0%,rgba(245,158,11,0.16),rgba(6,182,212,0.1)_46%,rgba(8,12,20,0.96)_88%)] shadow-[0_14px_40px_rgba(0,0,0,0.55)] transition-all duration-300 ${dayTheme.borderAccent}`}
-      >
-        <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-amber-300/65 to-transparent" />
-        <div className={`pointer-events-none absolute inset-0 ${dayTheme.headerAura}`} />
-
-        <div className="relative flex items-center justify-between gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={onOpenLevelsTab}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-black btn-spring ${dayTheme.badgeClass}`}
-          >
-            <Dumbbell size={11} />
-            <span>
-              Level {dayPlan.level}: {dayPlan.levelName}
-            </span>
-          </button>
-
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-950/75 border border-white/15 text-[10px] font-mono text-zinc-200 tabular-nums">
-            <Clock size={10} style={{ color: dayTheme.primaryHex }} />
-            <span>
-              Day {dayPlan.programDay}/{TOTAL_STRENGTH_DAYS} • Cycle {dayPlan.cycleInLevel}/7
-            </span>
-          </span>
-        </div>
-
-        <div className="relative flex items-end justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-base font-black text-zinc-50 leading-snug">
-              {dayPlan.dayTitle}
-            </h2>
-            <p className="text-[11px] text-zinc-300/90 mt-0.5">{dayPlan.subtitle}</p>
-          </div>
-
-          <div className="text-right tabular-nums shrink-0">
-            <p
-              className="text-sm font-mono font-black"
-              style={{ color: dayTheme.primaryHex }}
-            >
-              {completedSets}/{totalSets}
-            </p>
-            <p className="text-[10px] text-zinc-500">Sets</p>
-          </div>
-        </div>
-
-        {/* Today's Focus Micro-Strip (3-Second Clarity) */}
-        <div className="relative rounded-2xl bg-[#060B14]/88 border border-white/[0.09] px-3 py-2.5 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">
-              <Sparkles size={11} />
-              <span>{t('v7.todaysFocus')}</span>
-            </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-cyan-200 tabular-nums">
-              <Clock size={11} className="text-cyan-400" />
-              <span>{dayPlan.isRestDay ? '~15 min' : '~45 min'}</span>
-            </span>
-          </div>
-          <div className="flex items-center flex-wrap gap-1.5">
-            {getStrengthFocusTags(dayPlan.cycleDay).map((tag) => (
-              <span
-                key={tag}
-                className="px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500/14 to-cyan-500/14 border border-amber-400/30 text-[10px] font-semibold text-amber-100"
+            {!dayPlan.isRestDay && onOpenGearTab && (
+              <button
+                type="button"
+                onClick={onOpenGearTab}
+                className="h-9 px-3 rounded-full bg-black/40 backdrop-blur-md text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-black/55 transition-colors"
               >
-                {tag}
-              </span>
-            ))}
+                <Settings size={13} strokeWidth={2} />
+                <span>{isBodyweightMode ? t('v7.bwModeActive') : t('strength.subGear')}</span>
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Prominent Primary CTA: Start Guided Workout + Compact OLED Focus Mode */}
-        <div className="relative flex items-center gap-2 pt-0.5">
+        {/* Overlapping Pure White Rounded Sheet */}
+        <div className="relative -mt-6 rounded-t-[28px] bg-white px-5 pt-6 pb-6 space-y-5">
+          {/* Replay Banner (Clean Studio Light) */}
+          {isReplayMode && (
+            <div className="rounded-2xl px-3.5 py-2.5 bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-between gap-2 text-xs">
+              <span className="text-[#1E3A8A] font-semibold truncate flex items-center gap-1.5">
+                <RotateCcw size={13} className="text-[#0D5BFF] shrink-0" />
+                <span>Replay Mode • Active: Day {unlockedDay}</span>
+              </span>
+              {programDay !== unlockedDay && onReturnToActiveDay && (
+                <button
+                  type="button"
+                  onClick={onReturnToActiveDay}
+                  className="px-2.5 py-1 rounded-full bg-[#0D5BFF] text-white text-[11px] font-bold shrink-0"
+                >
+                  Day {unlockedDay}
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Headline Row: DAY X + Meta + Quick Focus Icon */}
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-3xl font-extrabold text-[#111827] tracking-tight leading-none">
+                DAY {dayPlan.programDay}
+              </h2>
+              <p className="text-xs font-medium text-[#6B7280] mt-1.5 truncate">
+                Level {dayPlan.level} • {dayPlan.name}
+                {dayPlan.tempoBadge ? ` • ${dayPlan.tempoBadge}` : ''}
+              </p>
+              <div className="mt-2.5 flex items-center gap-4 text-xs font-semibold text-[#6B7280] tabular-nums flex-wrap">
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock size={14} strokeWidth={2} className="text-[#0D5BFF]" />
+                  <span>{dayPlan.isRestDay ? '~15 mins' : '~45 mins'}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Flame size={14} strokeWidth={2} className="text-[#D97706]" />
+                  <span>{activeExercises.length} {t('v8.exercisesTitle')}</span>
+                </span>
+                {liveVolume.totalVolumeKg > 0 && (
+                  <span className="text-[#0D5BFF] font-bold">
+                    {liveVolume.totalVolumeKg.toLocaleString()} kg
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {!dayPlan.isRestDay && (
+              <button
+                type="button"
+                onClick={() => setFocusOpen(true)}
+                aria-label={t('workout.focusMode')}
+                title={t('workout.focusMode')}
+                className="w-10 h-10 rounded-full bg-[#F1F4F9] border border-[#E8EDF5] text-[#111827] hover:bg-[#E8EDF5] flex items-center justify-center shrink-0 transition-colors"
+              >
+                <Maximize2 size={16} strokeWidth={2} />
+              </button>
+            )}
+          </div>
+
+          {/* PRIMARY TALL ROYAL BLUE PILL CTA */}
           <button
             type="button"
             onClick={() => {
@@ -879,520 +906,303 @@ export function StrengthWorkoutTab({
               triggerSetHaptic();
               setGuidedOpen(true);
             }}
-            className={`flex-1 min-h-[46px] px-4 rounded-xl font-black text-sm flex items-center justify-center gap-2 btn-spring ${dayTheme.gradientBtn}`}
+            className="w-full h-14 rounded-full bg-gradient-to-r from-[#00B4FF] to-[#0D5BFF] text-white font-bold text-lg flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition-transform"
           >
-            <Play size={16} fill="currentColor" />
-            <span>{t('v6.startGuidedWorkout')}</span>
+            <Play size={18} fill="currentColor" />
+            <span>{t('v8.startWorkout')}</span>
           </button>
 
-          {!dayPlan.isRestDay && (
-            <button
-              type="button"
-              onClick={() => setFocusOpen(true)}
-              aria-label={t('workout.focusMode')}
-              title={t('workout.focusMode')}
-              className="min-h-[46px] px-3 rounded-xl bg-black/75 border border-white/20 text-zinc-100 hover:border-white/45 text-xs font-bold flex items-center gap-1.5 shrink-0 btn-spring"
-            >
-              <Maximize2 size={14} strokeWidth={2.2} />
-              <span className="hidden sm:inline">{t('workout.focusMode')}</span>
-            </button>
-          )}
-        </div>
-
-        {/* Level Tempo / Rest / Gear Badges */}
-        <div className="relative flex items-center gap-1.5 flex-wrap">
-          <span className="px-2 py-0.5 rounded-lg bg-black/50 border border-white/10 text-[10px] font-mono text-zinc-300">
-            {dayPlan.intensityBadge}
-          </span>
-          <span className="px-2 py-0.5 rounded-lg bg-black/50 border border-white/10 text-[10px] font-mono text-cyan-300">
-            {dayPlan.restSeconds}s rest
-          </span>
-          {dayPlan.tempoBadge && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-violet-500/20 border border-violet-400/50 text-[10px] font-mono font-bold text-violet-200">
-              <Gauge size={10} />
-              <span>{dayPlan.tempoBadge}</span>
-            </span>
-          )}
-          {!dayPlan.isRestDay && onOpenGearTab && (
-            <button
-              type="button"
-              onClick={onOpenGearTab}
-              className={`ml-auto px-2 py-0.5 rounded-lg border text-[10px] font-mono font-bold transition-colors inline-flex items-center gap-1 ${
-                isBodyweightMode
-                  ? 'bg-emerald-500/18 border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/25'
-                  : 'bg-amber-500/15 border-amber-400/40 text-amber-200 hover:bg-amber-500/25'
-              }`}
-            >
-              {isBodyweightMode ? (
-                <>
-                  <Flame size={10} />
-                  <span>{t('v7.bwModeActive')}</span>
-                </>
-              ) : (
-                <span>
-                  My Gear: {formatKg(normalizedGear.heavy)}/{formatKg(normalizedGear.pair)}/{formatKg(normalizedGear.light)}/{formatKg(normalizedGear.plate)}kg
-                </span>
-              )}
-            </button>
-          )}
-        </div>
-
-        {/* Live Session Volume / Tonnage Bar */}
-        {!dayPlan.isRestDay && (
-          <div className="relative rounded-xl bg-black/45 border border-white/10 px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
-            <span className="text-zinc-400 flex items-center gap-1.5">
-              <Flame size={12} style={{ color: dayTheme.primaryHex }} />
-              <span>{t('v4.sessionVolume')}</span>
-            </span>
-            <span className="font-black text-zinc-100">
-              {liveVolume.totalVolumeKg > 0
-                ? `${liveVolume.totalVolumeKg.toLocaleString()} kg lifted`
-                : '0 kg lifted'}
-              {liveVolume.bodyweightReps > 0 ? ` • ${liveVolume.bodyweightReps} BW reps` : ''}
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* CYCLE DAY 4: ACTIVE RECOVERY & MOBILITY (4 DRILLS) */}
-      {dayPlan.isRestDay ? (
-        <div className="space-y-4">
-          <div className="rounded-2xl p-4 bg-gradient-to-br from-emerald-950/75 via-[#0B161C] to-teal-950/60 border border-emerald-400/50 shadow-[0_0_24px_rgba(16,185,129,0.18)] space-y-2.5">
-            <div className="flex items-center gap-2 text-emerald-300 text-xs font-mono font-bold uppercase tracking-wider">
-              <HeartPulse size={15} />
-              <span>Active Recovery &amp; Mobility (4 Drills)</span>
+          {/* EXERCISES SECTION */}
+          <div className="space-y-4 pt-1">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-extrabold text-[#111827] tracking-tight">
+                {t('v8.exercisesTitle')}
+              </h3>
+              <span className="text-xs font-bold text-[#6B7280] tabular-nums">
+                {completedSets}/{totalSets} sets
+              </span>
             </div>
-            <h3 className="text-sm font-extrabold text-zinc-50">
-              Zero Heavy Lifting — Restore Joints, Wrists &amp; Nervous System
-            </h3>
-            <div className="rounded-xl bg-amber-500/12 border border-amber-400/40 p-2.5 flex items-start gap-2">
-              <ShieldAlert size={15} className="text-[#F59E0B] shrink-0 mt-0.5" />
-              <p className="text-[11px] text-amber-100/95 leading-snug">
-                Tendons grow stronger on recovery days. Complete these 4 gentle mobility &amp; breathing drills to unlock Day {Math.min(TOTAL_STRENGTH_DAYS, dayPlan.programDay + 1)}.
-              </p>
-            </div>
-          </div>
 
-          <div className="space-y-4">
-            {activeExercises.map((drill, idx) => {
-              const sets = setsBySlot[drill.slotKey] || [];
-              const doneCount = sets.filter((s) => s.completed).length;
-              const isExpanded = Boolean(expandedAnimMap[drill.slotKey]);
-              return (
-                <div
-                  key={drill.slotKey}
-                  className="strength-card rounded-2xl p-4 space-y-3 border border-emerald-400/30"
-                >
-                  <div className="flex items-start justify-between gap-2">
+            {/* Clean Warm Up Sub-Heading (Strength Training Days) */}
+            {!dayPlan.isRestDay && (
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-[#9CA3AF] pb-1">
+                  {t('v8.warmUpSection')}
+                </p>
+                <div className="border-t border-[#EDF0F5]">
+                  <div className="py-3 flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-black ${dayTheme.indexBadge}`}>
-                          #{idx + 1}
-                        </span>
-                        <span className={`text-[10px] font-mono font-semibold border px-2 py-0.5 rounded-full ${dayTheme.repsPill}`}>
-                          {drill.sets} × {drill.repsLabel}
-                        </span>
-                      </div>
-                      <h3 className="text-sm font-extrabold text-zinc-50 mt-1.5 leading-snug">
-                        {drill.name}
-                      </h3>
-                      {getExerciseSubtitle(drill.id) && (
-                        <p className="text-[11px] text-emerald-200/90 mt-0.5 leading-snug">
-                          {getExerciseSubtitle(drill.id)}
-                        </p>
-                      )}
-                      <p className="text-[11px] text-zinc-400 mt-1">{drill.shortCue}</p>
-                    </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setFormModal({
-                            id: drill.id,
-                            name: drill.name,
-                            gearBadge: 'Recovery',
-                          })
-                        }
-                        className="min-h-[28px] px-2 rounded-lg bg-cyan-500/12 border border-cyan-400/40 text-cyan-200 text-[10px] font-bold flex items-center gap-1 btn-spring"
-                      >
-                        <Video size={11} />
-                        <span>{t('v6.watchForm')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleAnim(drill.slotKey)}
-                        aria-label={isExpanded ? 'Hide animation' : 'Show animation'}
-                        className="w-7 h-7 rounded-lg bg-zinc-900 border border-white/10 text-zinc-400 hover:text-zinc-100 flex items-center justify-center shrink-0"
-                      >
-                        {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                      </button>
-                    </div>
-                  </div>
-
-                  {isExpanded && (
-                    <StrengthFormAnimation
-                      exerciseId={drill.id}
-                      exerciseName={drill.name}
-                      cues={drill.cues}
-                      musclesLabel={drill.muscles}
-                      gearBadgeLabel="Recovery"
-                      primaryColor={dayTheme.primaryHex}
-                      secondaryColor={dayTheme.secondaryHex}
-                    />
-                  )}
-
-                  {drill.launchBreathing ? (
-                    <button
-                      type="button"
-                      onClick={() => setBreatheModal({ open: true, mode: 'box' })}
-                      className="w-full min-h-[44px] rounded-xl bg-gradient-to-r from-[#06B6D4] via-[#14B8A6] to-[#39FF14] text-zinc-950 font-black text-xs flex items-center justify-center gap-2 shadow-[0_0_18px_rgba(6,182,212,0.3)] btn-spring"
-                    >
-                      <Wind size={15} />
-                      <span>Launch 4-4-4-4 Box Breathing Visualizer (3 min)</span>
-                    </button>
-                  ) : (
-                    <PlankHoldTimer
-                      title={`${drill.name} • Timer`}
-                      presets={drill.holdPresets || [45, 60]}
-                      defaultSeconds={drill.defaultReps || 45}
-                      onHoldCompleted={(sec) => handleTimedHoldFinished(drill, sec)}
-                    />
-                  )}
-
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {sets.map((s, sIdx) => (
-                      <button
-                        key={s.setNumber}
-                        type="button"
-                        onClick={() => toggleSetComplete(drill, sIdx)}
-                        className={`min-h-[36px] px-3 rounded-xl border text-xs font-mono font-bold flex items-center gap-1.5 transition-all btn-spring ${
-                          s.completed
-                            ? `${dayTheme.checkActive} animate-check-pop`
-                            : 'bg-[#080E18] border-white/15 text-zinc-300 hover:border-emerald-400/50'
-                        }`}
-                      >
-                        <Check size={13} strokeWidth={2.8} />
-                        <span>
-                          Set {s.setNumber} ({drill.repsLabel})
-                        </span>
-                      </button>
-                    ))}
-                    <span className="ml-auto text-[10px] font-mono text-zinc-500 tabular-nums">
-                      {doneCount}/{sets.length} done
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        <>
-          <InlineBlockTimer
-            title="Warm-up • 6 Mins"
-            subtitle="Joint circles, wrist prep, scapular activation & light dynamic reps"
-            durationSeconds={6 * 60}
-            accent={dayPlan.cycleDay === 2 ? 'cyan' : 'amber'}
-          />
-
-          {/* 8 TARGETED STRENGTH EXERCISES WITH ZERO-KEYBOARD STEPPERS, WATCH FORM & SWAP */}
-          <div className="space-y-4">
-            {activeExercises.map((exercise, exIndex) => {
-              const sets = setsBySlot[exercise.slotKey] || [];
-              const doneCount = sets.filter((s) => s.completed).length;
-              const allDone = doneCount === sets.length && sets.length > 0;
-              const isAnimExpanded = Boolean(expandedAnimMap[exercise.slotKey]);
-              const lastLabel = lastSessionHints[exercise.id];
-
-              return (
-                <div
-                  key={exercise.slotKey}
-                  className={`strength-card rounded-2xl p-4 space-y-3 border transition-all ${
-                    allDone
-                      ? 'border-emerald-400/55 shadow-[0_0_24px_rgba(16,185,129,0.16)]'
-                      : 'border-white/12'
-                  }`}
-                >
-                  {/* Exercise Header */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-black ${dayTheme.indexBadge}`}
-                        >
-                          #{exIndex + 1}
-                        </span>
-                        <span
-                          className={`text-[10px] font-mono font-semibold border px-2 py-0.5 rounded-full ${dayTheme.repsPill}`}
-                        >
-                          {exercise.sets} × {exercise.repsLabel}
-                        </span>
-                        <span
-                          className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
-                            exercise.gearBadge === 'Bodyweight Mode'
-                              ? 'bg-emerald-500/18 border-emerald-400/50 text-emerald-200'
-                              : 'bg-amber-500/15 border-amber-400/40 text-amber-200'
-                          }`}
-                        >
-                          {exercise.gearBadge}
-                        </span>
-                        {exercise.isSwapped && (
-                          <span className="text-[9px] font-mono font-black uppercase px-1.5 py-0.5 rounded-full bg-fuchsia-500/18 border border-fuchsia-400/45 text-fuchsia-200">
-                            Swapped
-                          </span>
-                        )}
-                      </div>
-
-                      <h3 className="text-sm font-extrabold text-zinc-50 mt-1.5 leading-snug">
-                        {exercise.name}
-                      </h3>
-
-                      {getExerciseSubtitle(exercise.id) && (
-                        <p className="text-[11px] text-amber-200/90 mt-0.5 leading-snug">
-                          {getExerciseSubtitle(exercise.id)}
-                        </p>
-                      )}
-
-                      {lastLabel && (
-                        <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-mono font-bold text-cyan-200 bg-cyan-500/12 border border-cyan-400/35 px-2 py-0.5 rounded-full tabular-nums">
-                          <History size={10} />
-                          <span>{lastLabel}</span>
-                        </p>
-                      )}
-
-                      <p className="mt-1.5 text-[11px] text-zinc-300/90 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1 leading-snug">
-                        {exercise.shortCue}
+                      <p className="text-[15px] font-bold text-[#111827]">
+                        Joint &amp; Wrist Mobility Warm-Up
                       </p>
-
-                      {(isBodyweightMode || exercise.gearBadge === 'Bodyweight Mode') &&
-                        exercise.gearType !== 'bodyweight' && (
-                          <p className="mt-1 text-[10px] font-semibold text-emerald-300/95 bg-emerald-950/35 border border-emerald-500/35 rounded-lg px-2 py-1 leading-snug">
-                            {t('v7.bwModeSwapHint')}
-                          </p>
-                        )}
-
-                      {exercise.levelHint && (
-                        <p className="mt-1 text-[10px] font-mono font-bold text-violet-300">
-                          ★ Level {dayPlan.level}: {exercise.levelHint}
-                        </p>
-                      )}
+                      <p className="text-xs font-medium text-[#6B7280] mt-0.5 tabular-nums">
+                        06:00 • Dynamic prep
+                      </p>
                     </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border tabular-nums ${
-                          allDone
-                            ? 'bg-emerald-500/20 border-emerald-400/55 text-emerald-300'
-                            : 'bg-zinc-900 border-white/10 text-zinc-300'
-                        }`}
-                      >
-                        {doneCount}/{sets.length}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => toggleAnim(exercise.slotKey)}
-                        aria-label={isAnimExpanded ? 'Hide form guide' : 'Show form guide'}
-                        className="w-7 h-7 rounded-lg bg-zinc-900 border border-white/10 text-zinc-400 hover:text-zinc-100 flex items-center justify-center"
-                      >
-                        {isAnimExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Compact Utility Row: Watch Form + 1-Tap Swap */}
-                  <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        setFormModal({
-                          id: exercise.id,
-                          name: exercise.name,
-                          gearBadge: exercise.animGearBadge || exercise.gearBadge,
-                        })
-                      }
-                      className="flex-1 min-h-[34px] px-2.5 rounded-xl bg-cyan-500/12 border border-cyan-400/35 text-cyan-200 hover:bg-cyan-500/20 text-[11px] font-bold flex items-center justify-center gap-1.5 btn-spring"
+                      onClick={() => setShowWarmupTimer((v) => !v)}
+                      className="px-3.5 py-1.5 rounded-full bg-[#F1F4F9] hover:bg-[#E8EDF5] text-[#111827] text-xs font-bold shrink-0"
                     >
-                      <Video size={13} />
-                      <span>{t('v6.watchForm')}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSwapSlot(exercise.originalExercise)}
-                      className="flex-1 min-h-[34px] px-2.5 rounded-xl bg-amber-500/12 border border-amber-400/35 text-amber-200 hover:bg-amber-500/20 text-[11px] font-bold flex items-center justify-center gap-1.5 btn-spring"
-                    >
-                      <ArrowLeftRight size={13} />
-                      <span>{exercise.isSwapped ? t('v6.swappedBtn') : t('v6.swapExerciseBtn')}</span>
+                      {showWarmupTimer ? 'Hide' : 'Timer'}
                     </button>
                   </div>
-
-                  {/* Dedicated Pro 2D SVG Exercise Form Animation (with Slow Eccentric Tempo on Levels 3+) */}
-                  {isAnimExpanded && (
-                    <StrengthFormAnimation
-                      exerciseId={exercise.id}
-                      exerciseName={exercise.name}
-                      cues={exercise.cues}
-                      musclesLabel={exercise.muscles}
-                      gearBadgeLabel={exercise.animGearBadge}
-                      slowTempo={isSlowTempo}
-                      primaryColor={dayTheme.primaryHex}
-                      secondaryColor={dayTheme.secondaryHex}
-                    />
-                  )}
-
-                  {/* Built-in Hold Timer for Timed Strength Exercises */}
-                  {exercise.isTimed && (
-                    <PlankHoldTimer
-                      title={`${exercise.name} • Hold Timer`}
-                      presets={exercise.holdPresets || [30, 40, 45]}
-                      defaultSeconds={exercise.defaultReps || 30}
-                      onHoldCompleted={(sec) => handleTimedHoldFinished(exercise, sec)}
-                    />
-                  )}
-
-                  {/* Zero-Keyboard Tactile -/+ Stepper Set Logging Table */}
-                  <div className="space-y-1.5 pt-1">
-                    <div className="grid grid-cols-[28px_1fr_1fr_40px] gap-1.5 px-1 text-[9px] font-mono uppercase tracking-wider text-zinc-500">
-                      <span>Set</span>
-                      <span className="text-center">{exercise.isTimed ? 'Hold (s)' : 'Reps'}</span>
-                      <span className="text-center">{exercise.unitHint || 'kg'}</span>
-                      <span className="text-right">Done</span>
+                  {showWarmupTimer && (
+                    <div className="pb-3 rounded-xl bg-[#0F172A] p-2 mb-2">
+                      <InlineBlockTimer
+                        title="Warm-up • 6 Mins"
+                        subtitle="Joint circles, wrist prep & light dynamic reps"
+                        durationSeconds={6 * 60}
+                        accent="amber"
+                      />
                     </div>
+                  )}
+                </div>
+              </div>
+            )}
 
-                    {sets.map((s, sIdx) => (
-                      <div
-                        key={s.setNumber}
-                        className={`grid grid-cols-[28px_1fr_1fr_40px] gap-1.5 items-center rounded-xl px-2 py-1.5 border transition-all duration-200 ${
-                          s.completed
-                            ? dayTheme.rowCompleted
-                            : 'bg-[#080E18]/90 border-white/[0.08]'
-                        }`}
-                      >
-                        <span className="text-[11px] font-mono font-bold text-zinc-400">
-                          S{s.setNumber}
-                        </span>
+            {/* Training / Recovery Sub-Heading + Ultra-Clean Hairline Rows */}
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#9CA3AF] pb-1">
+                {dayPlan.isRestDay ? 'Recovery' : t('v8.trainingSection')}
+              </p>
 
-                        {/* Reps / Seconds Zero-Keyboard Stepper */}
-                        <div className="flex items-center justify-between rounded-lg bg-zinc-950/90 border border-white/10 p-0.5">
-                          <button
-                            type="button"
-                            onClick={() => adjustSetReps(exercise.slotKey, sIdx, exercise.isTimed ? -5 : -1)}
-                            aria-label={`Decrease set ${s.setNumber} ${exercise.isTimed ? 'seconds' : 'reps'}`}
-                            className="w-7 h-7 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-300 flex items-center justify-center btn-spring"
-                          >
-                            <Minus size={12} />
-                          </button>
-                          <span className="text-xs font-mono font-black text-zinc-100 tabular-nums px-1">
-                            {s.reps}{exercise.isTimed ? 's' : ''}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => adjustSetReps(exercise.slotKey, sIdx, exercise.isTimed ? 5 : 1)}
-                            aria-label={`Increase set ${s.setNumber} ${exercise.isTimed ? 'seconds' : 'reps'}`}
-                            className="w-7 h-7 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-300 flex items-center justify-center btn-spring"
-                          >
-                            <Plus size={12} />
-                          </button>
-                        </div>
+              <div className="border-t border-[#EDF0F5]">
+                {activeExercises.map((exercise) => {
+                  const sets = setsBySlot[exercise.slotKey] || [];
+                  const doneCount = sets.filter((s) => s.completed).length;
+                  const allDone = doneCount === sets.length && sets.length > 0;
+                  const isRowExpanded = Boolean(expandedAnimMap[exercise.slotKey]);
+                  const lastLabel = lastSessionHints[exercise.id];
 
-                        {/* Weight (kg) Zero-Keyboard Stepper */}
-                        <div className="flex items-center justify-between rounded-lg bg-zinc-950/90 border border-white/10 p-0.5">
-                          <button
-                            type="button"
-                            onClick={() => adjustSetWeight(exercise.slotKey, sIdx, -0.5)}
-                            aria-label={`Decrease set ${s.setNumber} weight`}
-                            className="w-7 h-7 rounded-md bg-zinc-900 hover:bg-zinc-800 text-cyan-300 flex items-center justify-center btn-spring"
-                          >
-                            <Minus size={12} />
-                          </button>
-                          <span className="text-xs font-mono font-black text-cyan-200 tabular-nums px-1">
-                            {Number(s.weightKg) > 0 ? formatKg(s.weightKg) : 'BW'}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => adjustSetWeight(exercise.slotKey, sIdx, 0.5)}
-                            aria-label={`Increase set ${s.setNumber} weight`}
-                            className="w-7 h-7 rounded-md bg-zinc-900 hover:bg-zinc-800 text-cyan-300 flex items-center justify-center btn-spring"
-                          >
-                            <Plus size={12} />
-                          </button>
-                        </div>
-
+                  return (
+                    <div
+                      key={exercise.slotKey}
+                      className="border-b border-[#EDF0F5] last:border-b-0"
+                    >
+                      <div className="flex items-center gap-3.5 py-3">
+                        {/* Left: Clean 72x56 Light-Studio Live Animation Thumbnail */}
                         <button
                           type="button"
-                          onClick={() => toggleSetComplete(exercise, sIdx)}
-                          aria-label={`Mark ${exercise.name} set ${s.setNumber} complete`}
-                          className={`ml-auto w-9 h-9 rounded-xl border flex items-center justify-center transition-all btn-spring ${
-                            s.completed
-                              ? `${dayTheme.checkActive} animate-check-pop`
-                              : 'bg-zinc-900 border-white/15 text-zinc-500 hover:border-white/40 hover:text-zinc-200'
-                          }`}
+                          onClick={() =>
+                            setFormModal({
+                              id: exercise.id,
+                              name: exercise.name,
+                              gearBadge: exercise.animGearBadge || exercise.gearBadge,
+                            })
+                          }
+                          aria-label={`View form for ${exercise.name}`}
+                          className="w-[72px] h-[56px] rounded-xl overflow-hidden bg-[#F8FAFC] border border-[#E8EDF5] shrink-0"
                         >
-                          <Check size={16} strokeWidth={2.8} />
+                          <StrengthFormAnimation
+                            exerciseId={exercise.id}
+                            exerciseName={exercise.name}
+                            slowTempo={isSlowTempo}
+                            showControls={false}
+                            minimal={true}
+                          />
                         </button>
+
+                        {/* Center: Bold Exercise Name + Single Muted Metadata Line */}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFormModal({
+                              id: exercise.id,
+                              name: exercise.name,
+                              gearBadge: exercise.animGearBadge || exercise.gearBadge,
+                            })
+                          }
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <p className="text-[15px] font-bold text-[#111827] leading-snug truncate">
+                            {exercise.name}
+                          </p>
+                          <p className="text-xs font-medium text-[#6B7280] mt-0.5 tabular-nums truncate">
+                            {formatExerciseMetaLine(exercise)}
+                            {doneCount > 0 && (
+                              <span className={allDone ? ' text-emerald-600 font-bold' : ' text-[#0D5BFF] font-bold'}>
+                                {` • ${doneCount}/${sets.length}`}
+                              </span>
+                            )}
+                          </p>
+                        </button>
+
+                        {/* Right: Clean Subtle Swap Icon + Expand Steppers Chevron */}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {!dayPlan.isRestDay && (
+                            <button
+                              type="button"
+                              onClick={() => setSwapSlot(exercise.originalExercise)}
+                              aria-label={t('v6.swapExerciseBtn')}
+                              className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
+                                exercise.isSwapped
+                                  ? 'bg-[#EFF6FF] text-[#0D5BFF]'
+                                  : 'bg-[#F1F4F9] hover:bg-[#E8EDF5] text-[#6B7280] hover:text-[#111827]'
+                              }`}
+                            >
+                              <ArrowLeftRight size={15} strokeWidth={2} />
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => toggleAnim(exercise.slotKey)}
+                            aria-label={isRowExpanded ? 'Hide set tracker' : 'Show set tracker'}
+                            className="w-9 h-9 rounded-full bg-[#F1F4F9] hover:bg-[#E8EDF5] text-[#6B7280] hover:text-[#111827] flex items-center justify-center transition-colors"
+                          >
+                            {isRowExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                          </button>
+                        </div>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
+
+                      {/* Optional Expanded Inline Manual Set Steppers / Breathing / Hold Timer */}
+                      {isRowExpanded && (
+                        <div className="pb-4 space-y-2.5">
+                          {(getExerciseSubtitle(exercise.id) || lastLabel) && (
+                            <div className="flex items-center justify-between gap-2 text-xs text-[#6B7280]">
+                              <span className="truncate">
+                                {getExerciseSubtitle(exercise.id) || exercise.shortCue}
+                              </span>
+                              {lastLabel && (
+                                <span className="inline-flex items-center gap-1 font-semibold text-[#0D5BFF] shrink-0 tabular-nums">
+                                  <History size={11} />
+                                  <span>{lastLabel}</span>
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          {isBodyweightMode && exercise.gearType !== 'bodyweight' && (
+                            <p className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+                              {t('v7.bwModeSwapHint')}
+                            </p>
+                          )}
+
+                          {exercise.launchBreathing ? (
+                            <button
+                              type="button"
+                              onClick={() => setBreatheModal({ open: true, mode: 'box' })}
+                              className="w-full h-11 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#0D5BFF] font-bold text-xs flex items-center justify-center gap-2"
+                            >
+                              <Wind size={15} />
+                              <span>Launch 4-4-4-4 Box Breathing (3 min)</span>
+                            </button>
+                          ) : exercise.isTimed ? (
+                            <div className="rounded-xl bg-[#0F172A] p-2">
+                              <PlankHoldTimer
+                                title={`${exercise.name} • Hold Timer`}
+                                presets={exercise.holdPresets || [30, 40, 45]}
+                                defaultSeconds={exercise.defaultReps || 30}
+                                onHoldCompleted={(sec) => handleTimedHoldFinished(exercise, sec)}
+                              />
+                            </div>
+                          ) : null}
+
+                          {/* Clean Studio Light Zero-Keyboard -/+ Steppers */}
+                          <div className="space-y-1.5">
+                            {sets.map((s, sIdx) => (
+                              <div
+                                key={s.setNumber}
+                                className={`grid grid-cols-[28px_1fr_1fr_40px] gap-1.5 items-center rounded-xl px-2.5 py-1.5 border ${
+                                  s.completed
+                                    ? 'bg-[#EFF6FF] border-[#BFDBFE]'
+                                    : 'bg-[#F8FAFC] border-[#E8EDF5]'
+                                }`}
+                              >
+                                <span className="text-xs font-bold text-[#6B7280] tabular-nums">
+                                  S{s.setNumber}
+                                </span>
+
+                                <div className="flex items-center justify-between rounded-lg bg-white border border-[#E8EDF5] p-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => adjustSetReps(exercise.slotKey, sIdx, exercise.isTimed ? -5 : -1)}
+                                    aria-label="Decrease reps"
+                                    className="w-7 h-7 rounded-md bg-[#F1F4F9] text-[#111827] flex items-center justify-center"
+                                  >
+                                    <Minus size={12} />
+                                  </button>
+                                  <span className="text-xs font-bold text-[#111827] tabular-nums px-1">
+                                    {s.reps}{exercise.isTimed ? 's' : ''}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => adjustSetReps(exercise.slotKey, sIdx, exercise.isTimed ? 5 : 1)}
+                                    aria-label="Increase reps"
+                                    className="w-7 h-7 rounded-md bg-[#F1F4F9] text-[#111827] flex items-center justify-center"
+                                  >
+                                    <Plus size={12} />
+                                  </button>
+                                </div>
+
+                                <div className="flex items-center justify-between rounded-lg bg-white border border-[#E8EDF5] p-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => adjustSetWeight(exercise.slotKey, sIdx, -0.5)}
+                                    aria-label="Decrease weight"
+                                    className="w-7 h-7 rounded-md bg-[#F1F4F9] text-[#111827] flex items-center justify-center"
+                                  >
+                                    <Minus size={12} />
+                                  </button>
+                                  <span className="text-xs font-bold text-[#111827] tabular-nums px-1">
+                                    {Number(s.weightKg) > 0 ? `${formatKg(s.weightKg)}kg` : 'BW'}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => adjustSetWeight(exercise.slotKey, sIdx, 0.5)}
+                                    aria-label="Increase weight"
+                                    className="w-7 h-7 rounded-md bg-[#F1F4F9] text-[#111827] flex items-center justify-center"
+                                  >
+                                    <Plus size={12} />
+                                  </button>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => toggleSetComplete(exercise, sIdx)}
+                                  aria-label={`Complete set ${s.setNumber}`}
+                                  className={`ml-auto w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
+                                    s.completed
+                                      ? 'bg-[#0D5BFF] text-white'
+                                      : 'bg-white border border-[#D1D5DB] text-[#9CA3AF] hover:border-[#0D5BFF]'
+                                  }`}
+                                >
+                                  <Check size={15} strokeWidth={2.8} />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
-          <InlineBlockTimer
-            title="Cool-down • 5 Mins"
-            subtitle="Gentle shoulder stretch, wrist decompression & calm nasal exhales"
-            durationSeconds={5 * 60}
-            accent="cyan"
-            tone="calm"
-          />
-        </>
-      )}
-
-      {/* COMPLETE STRENGTH DAY CTA */}
-      <div className={`strength-card rounded-2xl p-4 border space-y-2.5 ${dayTheme.borderAccent}`}>
-        <div className="flex items-center justify-between text-xs gap-2">
-          <span className="text-zinc-300 flex items-center gap-1.5 truncate">
-            <Flame size={14} style={{ color: dayTheme.primaryHex }} className="shrink-0" />
-            <span className="truncate">
-              {isReplayMode ? 'Safe Replay Mode (+100 XP)' : 'Sequential Day Unlock (+100 XP)'}
-            </span>
-          </span>
-          <span
-            className="font-mono font-bold text-[11px] shrink-0"
-            style={{ color: dayTheme.secondaryHex }}
-          >
-            {isReplayMode
-              ? `Active: D${unlockedDay}`
-              : dayPlan.programDay < TOTAL_STRENGTH_DAYS
-                ? `Unlocks D${dayPlan.programDay + 1}`
-                : 'Final Day 168'}
-          </span>
+          {/* Bottom Complete Strength Day CTA */}
+          <div className="pt-2 space-y-2">
+            <button
+              type="button"
+              onClick={handleCompleteWorkout}
+              disabled={submitting}
+              className="w-full h-[52px] rounded-full bg-[#111827] hover:bg-[#1F2937] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+            >
+              <CheckCircle2 size={16} />
+              <span>
+                {submitting
+                  ? 'Saving Session...'
+                  : isReplayMode
+                    ? `Log Day ${dayPlan.programDay} Replay`
+                    : dayPlan.programDay >= TOTAL_STRENGTH_DAYS
+                      ? 'Complete Final Day 168'
+                      : `Mark Day ${dayPlan.programDay} Complete`}
+              </span>
+            </button>
+          </div>
         </div>
-
-        <button
-          type="button"
-          onClick={handleCompleteWorkout}
-          disabled={submitting}
-          className={`w-full min-h-[50px] rounded-xl font-black text-sm flex items-center justify-center gap-2 hover:brightness-105 btn-spring disabled:opacity-60 ${dayTheme.gradientBtn}`}
-        >
-          <Sparkles size={16} />
-          <span>
-            {submitting
-              ? 'Saving Session...'
-              : isReplayMode
-                ? `Log Day ${dayPlan.programDay} Replay (+100 XP)`
-                : dayPlan.programDay >= TOTAL_STRENGTH_DAYS
-                  ? 'Complete Final Day 168 & Unlock Endless Mastery'
-                  : dayPlan.isRestDay
-                    ? `Complete Recovery Day ${dayPlan.programDay} & Unlock Day ${dayPlan.programDay + 1}`
-                    : `Complete Day ${dayPlan.programDay} & Unlock Day ${dayPlan.programDay + 1}`}
-          </span>
-        </button>
-
-        <p className="text-[11px] text-zinc-500 text-center">
-          Day {Math.min(TOTAL_STRENGTH_DAYS, dayPlan.programDay + 1)} unlocks automatically when Day {dayPlan.programDay} is finished.
-        </p>
       </div>
 
       {/* Auto-Start Glassmorphic Floating Rest Pill directly above BottomTabBar (z-40) */}
@@ -1401,8 +1211,8 @@ export function StrengthWorkoutTab({
         triggerKey={restTriggerKey}
         initialSeconds={dayPlan.restSeconds || 75}
         contextLabel={restContext}
-        primaryColor={dayTheme.primaryHex}
-        secondaryColor={dayTheme.secondaryHex}
+        primaryColor="#0D5BFF"
+        secondaryColor="#38BDF8"
         onClose={() => setRestOpen(false)}
       />
 

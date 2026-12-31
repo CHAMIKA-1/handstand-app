@@ -456,6 +456,28 @@ export const TRANSLATIONS = {
     'v7.emptyVaultOneDesc':
       'You have 1 photo stored privately on this device. Add a second photo anytime to unlock the Before & After slider.',
     'v7.emptyLeaderboardCta': 'Join Leaderboard Now',
+
+    // V8: Cinematic Launch Splash, Studio White Workout Flow & Clean Celebration
+    'v8.splashSubtitle': 'Master Gravity • Build Real Strength',
+    'v8.splashLoading': 'Loading your plan...',
+    'v8.startWorkout': 'Start Workout',
+    'v8.exercisesTitle': 'Exercises',
+    'v8.warmUpSection': 'Warm Up',
+    'v8.trainingSection': 'Training',
+    'v8.readyToGo': 'READY TO GO!',
+    'v8.skipBtn': 'Skip',
+    'v8.autoNext': 'Auto Next',
+    'v8.restLabel': 'REST',
+    'v8.editRestTime': 'Edit Rest Time',
+    'v8.workoutComplete': 'WORKOUT COMPLETE!',
+    'v8.dayDone': 'DAY {day} DONE!',
+    'v8.completedBadge': 'Completed',
+    'v8.metricMinutes': 'MINUTES',
+    'v8.metricExercises': 'EXERCISES',
+    'v8.metricKcal': 'KCAL',
+    'v8.metricTonnage': 'TONNAGE',
+    'v8.continueBtn': 'CONTINUE',
+    'v8.shareResults': 'SHARE RESULTS',
   },
   si: {
     // Bottom Navigation Tabs (V5 Clean 5-Tab Shell + legacy aliases)
@@ -880,6 +902,28 @@ export const TRANSLATIONS = {
     'v7.emptyVaultOneDesc':
       'ඔබ ඡායාරූප 1ක් උපාංගයේ සුරකින ලදී. පෙර/පසු Slider විවෘත කිරීමට දෙවන ඡායාරූපයක් එක් කරන්න.',
     'v7.emptyLeaderboardCta': 'දැන් ප්‍රමුඛ පුවරුවට එක්වන්න',
+
+    // V8: Cinematic Launch Splash, Studio White Workout Flow & Clean Celebration
+    'v8.splashSubtitle': 'ගුරුත්වාකර්ෂණය ජයගෙන සැබෑ ශක්තිය ගොඩනඟන්න',
+    'v8.splashLoading': 'ඔබේ සැලැස්ම සූදානම් කරමින්...',
+    'v8.startWorkout': 'ව්‍යායාමය අරඹන්න',
+    'v8.exercisesTitle': 'ව්‍යායාම',
+    'v8.warmUpSection': 'උණුසුම් ව්‍යායාම',
+    'v8.trainingSection': 'ප්‍රධාන පුහුණුව',
+    'v8.readyToGo': 'සූදානම් වන්න!',
+    'v8.skipBtn': 'මඟහරින්න',
+    'v8.autoNext': 'ස්වයංක්‍රීය ඊළඟ',
+    'v8.restLabel': 'විවේකය',
+    'v8.editRestTime': 'විවේක කාලය සකසන්න',
+    'v8.workoutComplete': 'ව්‍යායාමය සම්පූර්ණයි!',
+    'v8.dayDone': 'දින {day} අවසන්!',
+    'v8.completedBadge': 'සම්පූර්ණ කළා',
+    'v8.metricMinutes': 'මිනිත්තු',
+    'v8.metricExercises': 'ව්‍යායාම',
+    'v8.metricKcal': 'කැලරි',
+    'v8.metricTonnage': 'එසවූ බර',
+    'v8.continueBtn': 'ඉදිරියට යන්න',
+    'v8.shareResults': 'ප්‍රතිඵල බෙදාගන්න',
   },
 };
 

@@ -11,8 +11,9 @@ export function ShareWorkoutButton({
   statLabel,
   statValue,
   secondaryStat = '',
-  accentPrimary = '#39FF14',
-  accentSecondary = '#06B6D4',
+  accentPrimary = '#0D5BFF',
+  accentSecondary = '#38BDF8',
+  variant = 'dark',
   className = '',
   label = 'Share Workout Card',
 }) {
@@ -60,21 +61,27 @@ export function ShareWorkoutButton({
     }
   };
 
+  const isLight = variant === 'light';
+
   return (
     <button
       type="button"
       onClick={handleShare}
       disabled={busy}
-      className={`w-full min-h-[42px] rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/15 text-zinc-100 font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-60 ${className}`}
+      className={`${
+        isLight
+          ? 'w-full h-12 rounded-full bg-white hover:bg-[#F8FAFC] border border-[#E8EDF5] text-[#111827] font-bold text-sm flex items-center justify-center gap-2 transition-colors active:scale-[0.98] disabled:opacity-60'
+          : 'w-full min-h-[42px] rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/15 text-zinc-100 font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-60'
+      } ${className}`}
     >
       {busy ? (
         <>
-          <Loader2 size={14} className="animate-spin" />
+          <Loader2 size={15} className="animate-spin" />
           <span>Creating 1080×1920 Poster...</span>
         </>
       ) : (
         <>
-          <Share2 size={14} strokeWidth={2} />
+          <Share2 size={15} strokeWidth={2} />
           <span>{label}</span>
         </>
       )}

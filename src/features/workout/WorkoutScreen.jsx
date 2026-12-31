@@ -280,6 +280,8 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
         isReplay: Boolean(res?.wasReplay),
         setsCompleted: 1,
         totalSets: 1,
+        durationMinutes: Number(currentDayInfo?.estimatedMinutes) || 10,
+        exerciseCount: Math.max(1, currentDayInfo?.blocks?.length || 3),
         musclesTrained: ['Mobility', 'Wrists', 'Recovery'],
         prevXp: prevXpSnapshot,
       });
@@ -699,6 +701,8 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
         isReplay={Boolean(unlockModal?.isReplay)}
         setsCompleted={unlockModal?.setsCompleted || 0}
         totalSets={unlockModal?.totalSets || 0}
+        durationMinutes={unlockModal?.durationMinutes || 10}
+        exerciseCount={unlockModal?.exerciseCount || 3}
         musclesTrained={unlockModal?.musclesTrained || []}
         prevXp={unlockModal?.prevXp || 0}
         onGoToNextDay={() => {

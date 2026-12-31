@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AppShell } from './features/navigation/AppShell';
+import { AppSplashScreen } from './components/branding/AppSplashScreen';
 import { WorkoutScreen } from './features/workout/WorkoutScreen';
 import { PhaseTestScreen } from './features/progression/PhaseTestScreen';
 import { PlacementScreen } from './features/progression/PlacementScreen';
@@ -28,7 +29,9 @@ function LazyScreen({ children }) {
 
 export function App() {
   return (
-    <Routes>
+    <>
+      <AppSplashScreen />
+      <Routes>
       <Route element={<AppShell />}>
         {/* Tab 1: Handstand (eagerly loaded for instant first paint; /workout, /handstand & /roadmap cleanly aliased) */}
         <Route
@@ -196,6 +199,7 @@ export function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
+    </>
   );
 }
 
