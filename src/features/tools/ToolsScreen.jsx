@@ -234,7 +234,7 @@ export function ToolsScreen() {
               key={card.id}
               type="button"
               onClick={() => handleOpenTool(card.id)}
-              className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] hover:border-[#0D5BFF]/40 hover:shadow-md p-4 text-left flex flex-col justify-between gap-3.5 min-h-[156px] transition-all duration-200 active:scale-[0.98] outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30 group"
+              className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_4px_20px_rgba(13,91,255,0.05)] hover:border-[#0D5BFF]/35 hover:shadow-[0_8px_24px_rgba(13,91,255,0.08)] p-4 text-left flex flex-col justify-between gap-3.5 min-h-[156px] transition-all duration-200 active:scale-[0.98] outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30 group"
             >
               <div className="flex items-start justify-between gap-2">
                 <div

@@ -46,6 +46,10 @@ export function ExerciseSwapSheet({
       aria-label={t('v6.swapTitle')}
     >
       <div className="w-full max-w-md max-h-[86dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-2xl">
+        {/* Clean Mobile Bottom-Sheet Drag Handle */}
+        <div className="flex justify-center pt-2.5 sm:hidden">
+          <div className="w-10 h-1 rounded-full bg-[#CBD5E1]" />
+        </div>
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between gap-2 px-5 py-4 border-b border-[var(--app-border,#E8EDF5)]">
           <div className="flex items-center gap-3 min-w-0">

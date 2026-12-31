@@ -84,7 +84,7 @@ export function BottomTabBar({ wide = false }) {
                 <span
                   className={`flex items-center justify-center rounded-full transition-colors duration-200 ${
                     isActive
-                      ? 'bg-[#EEF4FF] dark:bg-[#0D5BFF]/20 px-3.5 py-1'
+                      ? 'bg-[#EAF2FF] dark:bg-[#0D5BFF]/20 px-3.5 py-1'
                       : 'px-3.5 py-1 bg-transparent'
                   }`}
                 >

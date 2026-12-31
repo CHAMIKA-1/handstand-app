@@ -312,6 +312,10 @@ export function HoldStopwatchModal({ open, onClose, userId, onHoldSaved }) {
       aria-label={t('v81.holdTimerTitle')}
     >
       <div className="w-full max-w-md rounded-t-[28px] sm:rounded-[28px] bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-2xl p-5 space-y-5 text-[var(--app-text,#111827)]">
+        {/* Clean Mobile Bottom-Sheet Drag Handle */}
+        <div className="flex justify-center sm:hidden -mt-1.5 -mb-2">
+          <div className="w-10 h-1 rounded-full bg-[#CBD5E1]" />
+        </div>
         {/* Header */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">

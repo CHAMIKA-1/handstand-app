@@ -83,7 +83,17 @@ export function TodayCard({
             alt="6-Month Handstand Challenge"
             className="absolute inset-0 w-full h-full object-cover object-[78%_center] opacity-100"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0D5BFF] via-[#0D5BFF]/80 via-55% to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0D5BFF] via-[#0D5BFF]/82 via-52% to-transparent" />
+          {/* Subtle 6% luxury geometric wing/arc watermark behind left typography */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 240 220"
+            className="pointer-events-none absolute -left-6 -top-4 w-48 h-48 text-white opacity-[0.06]"
+            fill="none"
+          >
+            <path d="M12 180 C44 96, 118 44, 218 26" stroke="currentColor" strokeWidth="18" strokeLinecap="round" />
+            <path d="M32 204 C68 134, 134 90, 224 72" stroke="currentColor" strokeWidth="11" strokeLinecap="round" />
+          </svg>
 
           <div className="relative z-10 max-w-[66%] space-y-1">
             <p className="text-[11px] font-bold uppercase tracking-wider text-white/85">
@@ -149,7 +159,16 @@ export function TodayCard({
             alt="6-Level Strength Challenge"
             className="absolute inset-0 w-full h-full object-cover object-[78%_center] opacity-100"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0F172A] via-[#0F172A]/80 via-55% to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0F172A] via-[#0F172A]/82 via-52% to-transparent" />
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 240 220"
+            className="pointer-events-none absolute -left-6 -top-4 w-48 h-48 text-white opacity-[0.06]"
+            fill="none"
+          >
+            <path d="M12 180 C44 96, 118 44, 218 26" stroke="currentColor" strokeWidth="18" strokeLinecap="round" />
+            <path d="M32 204 C68 134, 134 90, 224 72" stroke="currentColor" strokeWidth="11" strokeLinecap="round" />
+          </svg>
 
           <div className="relative z-10 max-w-[68%] space-y-1">
             <p className="text-[11px] font-bold uppercase tracking-wider text-white/85 tabular-nums">

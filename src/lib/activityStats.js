@@ -166,6 +166,33 @@ export function computeUnifiedActivityStats({
     strLogs.reduce((acc, s) => acc + Math.max(10, Number(s?.duration_minutes) || 40), 0) +
     expCount * 10;
 
+  // Daily training minutes map for the current Mon-Sun Weekly Bar Chart
+  const minutesByDate = new Map();
+  for (const s of recentSessions) {
+    if (!s?.date) continue;
+    minutesByDate.set(s.date, (minutesByDate.get(s.date) || 0) + (Number(s.durationMin) || 0));
+  }
+  const dayOfWeek = todayDate.getDay(); // 0=Sun..6=Sat
+  const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const monday = new Date(todayDate);
+  monday.setHours(12, 0, 0, 0);
+  monday.setDate(todayDate.getDate() + mondayOffset);
+
+  const SHORT_DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  const weeklyMinutes = SHORT_DAYS.map((label, idx) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + idx);
+    const ds = toLocalDateString(d);
+    const mins = minutesByDate.get(ds) || 0;
+    return {
+      label,
+      dateStr: ds,
+      minutes: mins,
+      isToday: ds === todayStr,
+    };
+  });
+  const weeklyTotalMinutes = weeklyMinutes.reduce((sum, item) => sum + item.minutes, 0);
+
   return {
     activeDateSet,
     frozenDateSet,
@@ -175,6 +202,8 @@ export function computeUnifiedActivityStats({
     totalWorkouts,
     totalKcal,
     totalMinutes,
+    weeklyMinutes,
+    weeklyTotalMinutes,
     recentSessions: recentSessions.slice(0, 12),
   };
 }

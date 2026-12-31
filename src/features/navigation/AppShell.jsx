@@ -148,9 +148,10 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen w-full bg-[var(--app-bg,#F5F7FA)] text-[var(--app-text,#111827)] flex flex-col items-center sm:px-4 relative overflow-x-clip transition-colors duration-200">
-      {/* Centered clean studio shell */}
+      {/* Centered clean studio shell with soft Ice-Blue top atmospheric wash */}
       <div
-        className={`w-full mx-auto min-h-screen bg-[var(--app-bg,#F5F7FA)] flex flex-col relative sm:border-x sm:border-[var(--app-border,#E8EDF5)] ${
+        style={{ background: 'var(--app-bg-wash, var(--app-bg, #F5F7FA))' }}
+        className={`w-full mx-auto min-h-screen flex flex-col relative sm:border-x sm:border-[var(--app-border,#E8EDF5)] ${
           isAdminRoute ? 'max-w-5xl' : 'max-w-lg'
         }`}
       >

@@ -49,6 +49,7 @@ import {
   PlankHoldTimer,
 } from './StrengthTimerControls';
 import { FloatingRestBar } from '../../components/workout/FloatingRestBar';
+import { MuscleFocusCard } from '../../components/workout/MuscleFocusCard';
 import { SessionRecapBanner } from '../../components/workout/SessionRecapBanner';
 import { ShareWorkoutButton } from '../../components/common/ShareWorkoutButton';
 import { triggerConfettiBurst } from '../../components/common/ConfettiBurst';
@@ -792,49 +793,85 @@ export function StrengthWorkoutTab({
 
   return (
     <div className="space-y-4 animate-tab-enter">
-      {/* V8 CLEAN WHITE PLAY STORE DAY PREVIEW SHEET */}
-      <div className="rounded-[28px] overflow-hidden bg-white border border-[#E8EDF5] shadow-sm text-[#111827]">
-        {/* Top Hero Photo Banner (/images/day-header.jpeg) */}
-        <div className="relative h-48 sm:h-52 w-full overflow-hidden bg-[#111827]">
-          <img
-            src="/images/day-header.jpeg"
-            alt={dayPlan.dayTitle}
-            className="w-full h-full object-cover object-top"
-          />
-          <div
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(17,24,39,0.48) 0%, rgba(17,24,39,0.12) 55%, rgba(17,24,39,0.48) 100%)',
-            }}
-          />
-
-          <div className="absolute inset-x-3.5 top-3.5 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={onOpenLevelsTab}
-              aria-label="Open Strength Levels"
-              className="h-9 px-3 rounded-full bg-black/40 backdrop-blur-md text-white text-xs font-bold inline-flex items-center gap-1.5 hover:bg-black/55 transition-colors"
-            >
-              <ArrowLeft size={14} strokeWidth={2.2} />
-              <span>Level {dayPlan.level}</span>
-            </button>
-
-            {!dayPlan.isRestDay && onOpenGearTab && (
+      {/* V8.1 CLEAN WHITE PLAY STORE DAY PREVIEW SHEET */}
+      <div className="rounded-[28px] overflow-hidden bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_4px_20px_rgba(13,91,255,0.05)] text-[var(--app-text,#111827)]">
+        {/* Calming Ice-Blue Recovery Hero Banner on Day 4, or Athletic Photo Banner on Push/Pull/Legs */}
+        {dayPlan.isRestDay ? (
+          <div className="relative bg-gradient-to-br from-[#EFF6FF] to-[#DBEAFE] px-5 pt-4 pb-10">
+            <div className="flex items-center justify-between gap-2 mb-4">
               <button
                 type="button"
-                onClick={onOpenGearTab}
-                className="h-9 px-3 rounded-full bg-black/40 backdrop-blur-md text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-black/55 transition-colors"
+                onClick={onOpenLevelsTab}
+                aria-label="Open Strength Levels"
+                className="h-9 px-3 rounded-full bg-white/85 border border-[#BFDBFE] text-[#0D5BFF] text-xs font-bold inline-flex items-center gap-1.5 hover:bg-white transition-colors"
               >
-                <Settings size={13} strokeWidth={2} />
-                <span>{isBodyweightMode ? t('v7.bwModeActive') : t('strength.subGear')}</span>
+                <ArrowLeft size={14} strokeWidth={2.2} />
+                <span>Level {dayPlan.level}</span>
               </button>
-            )}
+
+              <span className="px-3 py-1 rounded-full bg-white/85 text-[#0D5BFF] text-[11px] font-bold">
+                Active Recovery
+              </span>
+            </div>
+
+            <div className="flex items-center gap-3.5">
+              <img
+                src="/images/focus-recovery.jpeg"
+                alt="Active Recovery & Mobility"
+                className="w-16 h-16 rounded-2xl object-cover border-2 border-white shadow-sm shrink-0"
+              />
+              <div className="min-w-0">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#0D5BFF]">
+                  RECOVERY &amp; MOBILITY DAY
+                </p>
+                <p className="text-sm font-bold text-[#1E3A8A] leading-snug mt-0.5">
+                  Decompress wrists, open shoulders &amp; reset your CNS for the next heavy cycle.
+                </p>
+              </div>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="relative h-48 sm:h-52 w-full overflow-hidden bg-[#111827]">
+            <img
+              src="/images/day-header.jpeg"
+              alt={dayPlan.dayTitle}
+              className="w-full h-full object-cover object-top"
+            />
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(17,24,39,0.48) 0%, rgba(17,24,39,0.12) 55%, rgba(17,24,39,0.48) 100%)',
+              }}
+            />
+
+            <div className="absolute inset-x-3.5 top-3.5 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={onOpenLevelsTab}
+                aria-label="Open Strength Levels"
+                className="h-9 px-3 rounded-full bg-black/40 backdrop-blur-md text-white text-xs font-bold inline-flex items-center gap-1.5 hover:bg-black/55 transition-colors"
+              >
+                <ArrowLeft size={14} strokeWidth={2.2} />
+                <span>Level {dayPlan.level}</span>
+              </button>
+
+              {onOpenGearTab && (
+                <button
+                  type="button"
+                  onClick={onOpenGearTab}
+                  className="h-9 px-3 rounded-full bg-black/40 backdrop-blur-md text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-black/55 transition-colors"
+                >
+                  <Settings size={13} strokeWidth={2} />
+                  <span>{isBodyweightMode ? t('v7.bwModeActive') : t('strength.subGear')}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Overlapping Pure White Rounded Sheet */}
-        <div className="relative -mt-6 rounded-t-[28px] bg-white px-5 pt-6 pb-6 space-y-5">
+        <div className="relative -mt-6 rounded-t-[28px] bg-[var(--app-surface,#FFFFFF)] px-5 pt-6 pb-6 space-y-5">
           {/* Replay Banner (Clean Studio Light) */}
           {isReplayMode && (
             <div className="rounded-2xl px-3.5 py-2.5 bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-between gap-2 text-xs">
@@ -902,11 +939,24 @@ export function StrengthWorkoutTab({
               triggerSetHaptic();
               setGuidedOpen(true);
             }}
-            className="w-full h-14 rounded-full bg-gradient-to-r from-[#00B4FF] to-[#0D5BFF] text-white font-bold text-lg flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition-transform"
+            className="w-full h-14 rounded-full bg-gradient-to-r from-[#00B4FF] to-[#0D5BFF] text-white font-bold text-lg flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition-transform duration-150"
           >
             <Play size={18} fill="currentColor" />
             <span>{t('v8.startWorkout')}</span>
           </button>
+
+          {/* Interactive Muscle Focus Flat-Vector SVG Card */}
+          <MuscleFocusCard
+            focusType={
+              dayPlan.cycleDay === 1
+                ? 'push'
+                : dayPlan.cycleDay === 2
+                  ? 'pull'
+                  : dayPlan.cycleDay === 3
+                    ? 'legs'
+                    : 'recovery'
+            }
+          />
 
           {/* EXERCISES SECTION */}
           <div className="space-y-4 pt-1">

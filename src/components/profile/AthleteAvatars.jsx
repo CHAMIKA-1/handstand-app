@@ -199,7 +199,7 @@ export function UserAvatar({
   return (
     <div
       style={{ width: size, height: size }}
-      className={`relative rounded-full shrink-0 overflow-hidden ring-2 ring-[#0D5BFF]/20 shadow-sm bg-[#F1F4F9] flex items-center justify-center ${className}`}
+      className={`relative rounded-full shrink-0 overflow-hidden ring-2 ring-[#0D5BFF]/20 shadow-sm bg-[#EFF5FF] flex items-center justify-center ${className}`}
     >
       {showPhoto ? (
         <img

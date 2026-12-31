@@ -71,6 +71,7 @@ import {
   SlidersHorizontal,
   Smartphone,
   Sun,
+  Timer,
   TriangleAlert,
   Trophy,
   X,
@@ -307,6 +308,9 @@ function WeightLogModal({ open, initialWeightKg, unit, onSave, onClose }) {
       aria-label="Log body weight"
     >
       <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-2xl p-5 space-y-4">
+        <div className="flex justify-center sm:hidden -mt-1.5 -mb-1">
+          <div className="w-10 h-1 rounded-full bg-[#CBD5E1]" />
+        </div>
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-lg font-extrabold tracking-tight text-[var(--app-text,#111827)]">
@@ -430,6 +434,9 @@ function BmiEditModal({ open, initialHeightCm, initialWeightKg, onSave, onClose 
       aria-label="Edit Height and Weight for BMI"
     >
       <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-2xl p-5 space-y-4">
+        <div className="flex justify-center sm:hidden -mt-1.5 -mb-1">
+          <div className="w-10 h-1 rounded-full bg-[#CBD5E1]" />
+        </div>
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-lg font-extrabold tracking-tight text-[var(--app-text,#111827)]">
@@ -696,8 +703,33 @@ export function ProfileScreen() {
       currentStreak: unified.currentStreak,
       personalBestStreak: unified.personalBestStreak,
       trainedToday: unified.trainedToday,
+      weeklyMinutes: unified.weeklyMinutes,
+      weeklyTotalMinutes: unified.weeklyTotalMinutes,
     };
   }, [workoutLogs, badgeData.strengthLogs, badgeData.expressLogs, completedDays, progression, freezeState?.frozenDates]);
+
+  const longestHoldSec = useMemo(() => {
+    const fromRows = (badgeData.holds || []).reduce((max, h) => {
+      const sec =
+        Number(h?.duration_sec) ||
+        (Number(h?.duration_ms) ? Number(h.duration_ms) / 1000 : 0);
+      return Math.max(max, Number.isFinite(sec) ? sec : 0);
+    }, 0);
+    let stored = 0;
+    if (user?.id && typeof window !== 'undefined' && window.localStorage) {
+      try {
+        stored = Number(window.localStorage.getItem(`v8_longest_hold_sec_${user.id}`)) || 0;
+      } catch {
+        stored = 0;
+      }
+    }
+    return Number(Math.max(fromRows, stored).toFixed(1));
+  }, [badgeData.holds, user?.id]);
+
+  const maxWeeklyBarMin = useMemo(() => {
+    const maxVal = Math.max(...(activitySummary.weeklyMinutes || []).map((d) => d.minutes), 0);
+    return Math.max(30, maxVal);
+  }, [activitySummary.weeklyMinutes]);
 
   const trainedToday = activitySummary.trainedToday;
 
@@ -1102,7 +1134,7 @@ export function ProfileScreen() {
       />
 
       {/* 2. Top 3-Metric Summary Card (Workouts | Kcal | Minutes) */}
-      <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] px-3 py-4">
+      <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_4px_20px_rgba(13,91,255,0.05)] px-3 py-4">
         <div className="grid grid-cols-3 divide-x divide-[var(--app-border,#E8EDF5)] text-center">
           <div className="px-2 space-y-1">
             <div className="w-8 h-8 mx-auto rounded-xl bg-[#EEF4FF] text-[#0D5BFF] flex items-center justify-center">
@@ -1137,6 +1169,66 @@ export function ProfileScreen() {
             </p>
             <p className="text-[11px] font-medium text-[var(--app-text-secondary,#6B7280)]">
               {t('v8.report.minutes')}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* 2B. PR Trophy Strip (Longest Hold | Best Streak | Total Sessions) */}
+      <div className="grid grid-cols-3 gap-2.5">
+        <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_4px_20px_rgba(13,91,255,0.05)] p-3 space-y-2">
+          <div className="flex items-center justify-between gap-1">
+            <div className="w-7 h-7 rounded-xl bg-[#EEF4FF] text-[#0D5BFF] flex items-center justify-center shrink-0">
+              <Timer size={14} strokeWidth={2.2} />
+            </div>
+            <span className="px-1.5 py-0.5 rounded-full bg-amber-50 text-[#D97706] text-[9px] font-extrabold tracking-wide">
+              PR
+            </span>
+          </div>
+          <div>
+            <p className="text-base font-extrabold tracking-tight tabular-nums text-[var(--app-text,#111827)] leading-tight">
+              {longestHoldSec > 0 ? `${longestHoldSec.toFixed(1)}s` : '0.0s'}
+            </p>
+            <p className="text-[10px] font-semibold text-[var(--app-text-secondary,#6B7280)] truncate mt-0.5">
+              {t('v81.longestHold')}
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_4px_20px_rgba(13,91,255,0.05)] p-3 space-y-2">
+          <div className="flex items-center justify-between gap-1">
+            <div className="w-7 h-7 rounded-xl bg-amber-50 text-[#D97706] flex items-center justify-center shrink-0">
+              <Trophy size={14} strokeWidth={2.2} />
+            </div>
+            <span className="px-1.5 py-0.5 rounded-full bg-amber-50 text-[#D97706] text-[9px] font-extrabold tracking-wide">
+              PR
+            </span>
+          </div>
+          <div>
+            <p className="text-base font-extrabold tracking-tight tabular-nums text-[var(--app-text,#111827)] leading-tight">
+              {activitySummary.personalBestStreak}d
+            </p>
+            <p className="text-[10px] font-semibold text-[var(--app-text-secondary,#6B7280)] truncate mt-0.5">
+              {t('v81.bestStreak')}
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_4px_20px_rgba(13,91,255,0.05)] p-3 space-y-2">
+          <div className="flex items-center justify-between gap-1">
+            <div className="w-7 h-7 rounded-xl bg-[#EEF4FF] text-[#0D5BFF] flex items-center justify-center shrink-0">
+              <CheckCircle2 size={14} strokeWidth={2.2} />
+            </div>
+            <span className="px-1.5 py-0.5 rounded-full bg-[#EEF4FF] text-[#0D5BFF] text-[9px] font-extrabold tracking-wide">
+              LOG
+            </span>
+          </div>
+          <div>
+            <p className="text-base font-extrabold tracking-tight tabular-nums text-[var(--app-text,#111827)] leading-tight">
+              {activitySummary.totalWorkouts}
+            </p>
+            <p className="text-[10px] font-semibold text-[var(--app-text-secondary,#6B7280)] truncate mt-0.5">
+              {t('v81.totalSessions')}
             </p>
           </div>
         </div>
@@ -1285,6 +1377,58 @@ export function ProfileScreen() {
               )}
             </div>
           )}
+        </div>
+      </div>
+
+      {/* 3B. Weekly Training Minutes Bar Chart (M T W T F S S) */}
+      <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_4px_20px_rgba(13,91,255,0.05)] p-4 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-extrabold tracking-tight text-[var(--app-text,#111827)]">
+              {t('v81.weeklyMinutes')}
+            </h3>
+            <p className="text-[11px] text-[var(--app-text-secondary,#6B7280)]">
+              Mon – Sun active training duration
+            </p>
+          </div>
+          <span className="px-3 py-1 rounded-full bg-[#EEF4FF] text-[#0D5BFF] text-xs font-extrabold tabular-nums">
+            {activitySummary.weeklyTotalMinutes} min
+          </span>
+        </div>
+
+        <div className="grid grid-cols-7 gap-2 items-end h-[116px] pt-3 px-1">
+          {(activitySummary.weeklyMinutes || []).map((day) => {
+            const pct =
+              day.minutes > 0
+                ? Math.max(16, Math.round((day.minutes / maxWeeklyBarMin) * 100))
+                : 0;
+            return (
+              <div key={day.dateStr} className="flex flex-col items-center justify-end h-full gap-1.5">
+                <span className="text-[10px] font-bold tabular-nums text-[var(--app-text-secondary,#6B7280)] h-3.5 leading-none">
+                  {day.minutes > 0 ? `${day.minutes}m` : ''}
+                </span>
+                <div className="w-full max-w-[26px] flex-1 rounded-t-xl rounded-b-md bg-[var(--app-subtle,#F1F4F9)] flex items-end overflow-hidden">
+                  {day.minutes > 0 ? (
+                    <div
+                      className="w-full rounded-t-xl bg-gradient-to-t from-[#0D5BFF] to-[#38BDF8] transition-all duration-500"
+                      style={{ height: `${pct}%` }}
+                    />
+                  ) : (
+                    <div className="w-full h-1 bg-[var(--app-border,#E8EDF5)]" />
+                  )}
+                </div>
+                <span
+                  className={`text-[11px] font-bold ${
+                    day.isToday
+                      ? 'text-[#0D5BFF]'
+                      : 'text-[var(--app-text-muted,#9CA3AF)]'
+                  }`}
+                >
+                  {day.label}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
 

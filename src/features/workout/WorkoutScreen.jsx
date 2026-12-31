@@ -48,6 +48,7 @@ import { TodayCard } from './TodayCard';
 import { WeekAccordion } from './WeekAccordion';
 import { FreestandingHoldView } from './FreestandingHoldView';
 import { HandstandUnlockModal } from './HandstandUnlockModal';
+import { MuscleFocusCard } from '../../components/workout/MuscleFocusCard';
 import { playCompletionTone, unlockAudio, getSoundEnabled } from './audioCues';
 import { triggerCelebrateHaptic, triggerSetHaptic } from '../../lib/haptics';
 
@@ -576,6 +577,13 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
             onCompleteRestDay={handleCompleteRestDay}
             onOpenRoadmap={() => setSubTab('roadmap')}
             isRestCompleting={isRestCompleting}
+          />
+
+          {/* Compact Collapsible Muscle Focus Card (Today's Handstand Target Zones) */}
+          <MuscleFocusCard
+            focusType={currentDayInfo?.type === 'rest' ? 'recovery' : 'handstand'}
+            collapsible={true}
+            defaultExpanded={false}
           />
 
           {/* 3. Body Focus Quick Hub */}
