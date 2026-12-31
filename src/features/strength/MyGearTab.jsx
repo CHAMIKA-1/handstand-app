@@ -9,7 +9,6 @@ import {
   Plus,
   RotateCcw,
   Save,
-  Sparkles,
   Sun,
 } from 'lucide-react';
 import {
@@ -25,6 +24,8 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { useToast } from '../../components/common/ToastContext';
 import { triggerSetHaptic } from '../../lib/haptics';
 
+const PULLUP_BAR_KEY = 'v8_has_pullup_bar';
+
 const GEAR_SLOTS = [
   {
     key: 'heavy',
@@ -32,8 +33,7 @@ const GEAR_SLOTS = [
     descKey: 'gear.heavyDesc',
     unit: 'kg',
     step: 0.5,
-    accent: 'text-orange-300 border-orange-400/40 bg-orange-500/12',
-    examples: 'Goblet Squat • Single-Arm Row • Glute Bridge • Sumo Squat • Calf Raise • Suitcase Carry',
+    examples: 'Goblet Squat • Single-Arm Row • Glute Bridge • Sumo Squat • Calf Raise',
   },
   {
     key: 'pair',
@@ -41,8 +41,7 @@ const GEAR_SLOTS = [
     descKey: 'gear.pairDesc',
     unit: 'kg each',
     step: 0.5,
-    accent: 'text-cyan-300 border-cyan-400/40 bg-cyan-500/12',
-    examples: 'Floor Press • Floor Flyes • Overhead Press • Shrugs • Bicep & Hammer Curls • Split Squat • RDL',
+    examples: 'Floor Press • Floor Flyes • Overhead Press • Curls • Split Squat • RDL',
   },
   {
     key: 'light',
@@ -50,7 +49,6 @@ const GEAR_SLOTS = [
     descKey: 'gear.lightDesc',
     unit: 'kg',
     step: 0.5,
-    accent: 'text-violet-300 border-violet-400/40 bg-violet-500/12',
     examples: 'Strict Single-Arm Lateral Raise • Bent-Over Single-Arm Rear Delt Fly',
   },
   {
@@ -59,8 +57,7 @@ const GEAR_SLOTS = [
     descKey: 'gear.plateDesc',
     unit: 'kg each',
     step: 0.5,
-    accent: 'text-emerald-300 border-emerald-400/40 bg-emerald-500/12',
-    examples: 'Plate Wrist & Reverse Curls • Double Plate Pinch Hold • Weighted Back Extensions',
+    examples: 'Plate Wrist & Reverse Curls • Double Plate Pinch Hold • Back Extensions',
   },
 ];
 
@@ -76,6 +73,15 @@ export function MyGearTab({ appProfile, onUpdateAppProfile }) {
 
   const [draft, setDraft] = useState(savedGear);
   const [saving, setSaving] = useState(false);
+  const [hasPullupBar, setHasPullupBar] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      const saved = window.localStorage.getItem(PULLUP_BAR_KEY);
+      return saved === null ? true : saved === '1';
+    } catch {
+      return true;
+    }
+  });
 
   useEffect(() => {
     setDraft(normalizeStrengthGear(appProfile?.strength_gear));
@@ -108,6 +114,19 @@ export function MyGearTab({ appProfile, onUpdateAppProfile }) {
     const parsed = Number(rawVal);
     if (!Number.isFinite(parsed)) return;
     setDraft((prev) => ({ ...prev, [key]: Math.max(0, Math.min(200, parsed)) }));
+  };
+
+  const handleTogglePullupBar = () => {
+    triggerSetHaptic();
+    setHasPullupBar((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(PULLUP_BAR_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
   };
 
   const handleSaveGear = async () => {
@@ -186,117 +205,161 @@ export function MyGearTab({ appProfile, onUpdateAppProfile }) {
 
   return (
     <div className="space-y-4">
-      {/* Intro Hero */}
-      <div className="strength-card rounded-2xl p-4 border border-amber-500/30 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-amber-300">
-            <Dumbbell size={14} />
-            <span>{t('gear.eyebrow')}</span>
-          </div>
-          <button
-            type="button"
-            onClick={handleResetDefault}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-900 border border-white/12 text-[10px] font-mono font-bold text-zinc-300 hover:text-white hover:border-white/30 transition-colors"
-          >
-            <RotateCcw size={11} />
-            <span>{t('gear.resetBtn')}</span>
-          </button>
-        </div>
-
-        <h2 className="text-base font-black text-zinc-50 leading-tight">
-          {t('gear.title')}
-        </h2>
-        <p className="text-xs text-zinc-400 leading-relaxed">
-          {t('gear.subtitle')}
-        </p>
-
-        {/* 1-Tap Quick Gear Presets (Universal Bodyweight Mode + Standard + Pro Default) */}
-        <div className="flex flex-wrap gap-1.5 pt-0.5">
-          <button
-            type="button"
-            onClick={handleApplyBodyweightOnly}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-all active:scale-[0.97] ${
-              isBodyweightMode
-                ? 'bg-emerald-500/20 border-emerald-400/65 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.22)]'
-                : 'bg-emerald-950/35 border-emerald-500/35 text-emerald-300 hover:border-emerald-400/60'
-            }`}
-          >
-            <Flame size={12} />
-            <span>{t('v7.bwModePreset')}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleApplyStandardPreset}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-cyan-950/35 border border-cyan-500/30 text-cyan-200 hover:border-cyan-400/60 text-[11px] font-bold transition-all active:scale-[0.97]"
-          >
-            <span>{t('v7.stdPresetBtn')}</span>
-          </button>
-        </div>
-
-        {/* Live Dynamic Badge Preview */}
-        {isBodyweightMode ? (
-          <div className="rounded-xl bg-emerald-950/40 border border-emerald-500/40 px-3 py-2 flex items-start gap-2">
-            <Flame size={14} className="text-emerald-300 shrink-0 mt-0.5" />
-            <div className="text-[11px] leading-snug">
-              <span className="font-black text-emerald-200 block">{t('v7.bwModeActive')}</span>
-              <span className="text-zinc-300">{t('v7.bwModeDesc')}</span>
+      {/* Crisp Studio Equipment Hero Banner (/images/gear-banner.jpeg) */}
+      <div className="rounded-2xl overflow-hidden bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
+        <div className="relative h-40 w-full overflow-hidden bg-[#111827]">
+          <img
+            src="/images/gear-banner.jpeg"
+            alt="Home Strength Gear"
+            className="w-full h-full object-cover object-center"
+          />
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(17,24,39,0.18) 0%, rgba(17,24,39,0.72) 100%)',
+            }}
+          />
+          <div className="absolute inset-x-4 bottom-3.5 flex items-end justify-between gap-2">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-white/80">
+                {t('gear.eyebrow')}
+              </p>
+              <h2 className="text-lg font-extrabold text-white tracking-tight leading-tight">
+                {t('gear.title')}
+              </h2>
             </div>
+            <button
+              type="button"
+              onClick={handleResetDefault}
+              className="h-8 px-3 rounded-full bg-white/90 hover:bg-white text-[#111827] text-xs font-bold inline-flex items-center gap-1 shrink-0"
+            >
+              <RotateCcw size={12} />
+              <span>{t('gear.resetBtn')}</span>
+            </button>
           </div>
-        ) : (
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            <span className="px-2 py-0.5 rounded-full bg-orange-500/15 border border-orange-400/40 text-orange-200 text-[10px] font-mono font-bold">
-              Heavy: {previewGear.heavy > 0 ? `${formatKg(previewGear.heavy)} kg` : 'Bodyweight'}
-            </span>
-            <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 text-[10px] font-mono font-bold">
-              Pair: {previewGear.pair > 0 ? `${formatKg(previewGear.pair)} kg × 2` : 'Bodyweight'}
-            </span>
-            <span className="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/40 text-violet-200 text-[10px] font-mono font-bold">
-              Light: {previewGear.light > 0 ? `${formatKg(previewGear.light)} kg` : 'Bodyweight'}
-            </span>
-            <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-[10px] font-mono font-bold">
-              Plates: {previewGear.plate > 0 ? `${formatKg(previewGear.plate)} kg × 2` : 'Bodyweight'}
-            </span>
+        </div>
+
+        <div className="p-4 space-y-3">
+          <p className="text-xs text-[var(--app-text-secondary,#6B7280)] leading-relaxed">
+            {t('gear.subtitle')}
+          </p>
+
+          {/* 1-Tap Presets */}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleApplyStandardPreset}
+              className="h-9 px-3.5 rounded-full bg-[var(--app-subtle,#F1F4F9)] hover:bg-[#E8EDF5] text-[var(--app-text,#111827)] text-xs font-bold transition-colors"
+            >
+              {t('v7.stdPresetBtn')}
+            </button>
+            <button
+              type="button"
+              onClick={handleResetDefault}
+              className="h-9 px-3.5 rounded-full bg-[var(--app-subtle,#F1F4F9)] hover:bg-[#E8EDF5] text-[var(--app-text,#111827)] text-xs font-bold transition-colors"
+            >
+              Pro (13/6.5/5/2 kg)
+            </button>
           </div>
-        )}
+        </div>
       </div>
 
-      {/* 4 Adjustable Equipment Slot Cards */}
+      {/* Bodyweight Only Mode Toggle Card */}
+      <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex items-center justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
+            <Flame size={18} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-[var(--app-text,#111827)]">
+              {t('v7.bwModePreset')}
+            </p>
+            <p className="text-xs text-[var(--app-text-secondary,#6B7280)] mt-0.5 leading-snug">
+              {t('v7.bwModeDesc')}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          role="switch"
+          aria-checked={isBodyweightMode}
+          onClick={() => (isBodyweightMode ? handleResetDefault() : handleApplyBodyweightOnly())}
+          className={`shrink-0 w-12 h-7 rounded-full p-0.5 transition-colors flex items-center ${
+            isBodyweightMode ? 'bg-[#0D5BFF]' : 'bg-[#DDE3EC]'
+          }`}
+        >
+          <span
+            className={`w-6 h-6 rounded-full bg-white shadow-sm transition-transform ${
+              isBodyweightMode ? 'translate-x-5' : 'translate-x-0'
+            }`}
+          />
+        </button>
+      </div>
+
+      {/* Pull-Up Bar Availability Toggle Card */}
+      <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex items-center justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#0D5BFF] flex items-center justify-center shrink-0">
+            <Dumbbell size={18} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-[var(--app-text,#111827)]">
+              {t('v8.pullupBarTitle')}
+            </p>
+            <p className="text-xs text-[var(--app-text-secondary,#6B7280)] mt-0.5 leading-snug">
+              {t('v8.pullupBarDesc')}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          role="switch"
+          aria-checked={hasPullupBar}
+          onClick={handleTogglePullupBar}
+          className={`shrink-0 w-12 h-7 rounded-full p-0.5 transition-colors flex items-center ${
+            hasPullupBar ? 'bg-[#0D5BFF]' : 'bg-[#DDE3EC]'
+          }`}
+        >
+          <span
+            className={`w-6 h-6 rounded-full bg-white shadow-sm transition-transform ${
+              hasPullupBar ? 'translate-x-5' : 'translate-x-0'
+            }`}
+          />
+        </button>
+      </div>
+
+      {/* 4 Adjustable Weight Selector Cards */}
       <div className="space-y-2.5">
         {GEAR_SLOTS.map((slot) => {
           const val = draft[slot.key];
           return (
             <div
               key={slot.key}
-              className="strength-card rounded-2xl p-3.5 border border-white/12 space-y-2.5"
+              className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] space-y-3"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={`px-2 py-0.5 rounded-md border text-[9px] font-mono font-black uppercase ${slot.accent}`}
-                    >
-                      {slot.key}
-                    </span>
-                    <h3 className="text-sm font-extrabold text-zinc-100 truncate">
-                      {t(slot.titleKey)}
-                    </h3>
-                  </div>
-                  <p className="text-[11px] text-zinc-400 mt-0.5">{t(slot.descKey)}</p>
+                  <h3 className="text-sm font-bold text-[var(--app-text,#111827)] truncate">
+                    {t(slot.titleKey)}
+                  </h3>
+                  <p className="text-xs text-[var(--app-text-secondary,#6B7280)] mt-0.5">
+                    {t(slot.descKey)}
+                  </p>
                 </div>
-
-                <span className="text-[10px] font-mono text-zinc-400 shrink-0">
+                <span className="text-xs font-semibold text-[var(--app-text-muted,#9CA3AF)] shrink-0">
                   {slot.unit}
                 </span>
               </div>
 
-              {/* Numeric Stepper Control */}
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => adjustSlot(slot.key, -slot.step)}
                   aria-label={`Decrease ${t(slot.titleKey)}`}
-                  className="w-10 h-10 rounded-xl bg-zinc-900 border border-white/12 text-zinc-200 hover:border-white/30 flex items-center justify-center active:scale-95 transition-all shrink-0"
+                  className="w-10 h-10 rounded-full bg-[var(--app-subtle,#F1F4F9)] hover:bg-[#E8EDF5] text-[var(--app-text,#111827)] flex items-center justify-center shrink-0 transition-colors"
                 >
                   <Minus size={15} />
                 </button>
@@ -311,9 +374,9 @@ export function MyGearTab({ appProfile, onUpdateAppProfile }) {
                     aria-label={t(slot.titleKey)}
                     value={val}
                     onChange={(e) => setSlotRaw(slot.key, e.target.value)}
-                    className="w-full min-h-[40px] rounded-xl bg-[#070C15] border border-white/15 px-3 pr-14 text-center text-base font-mono font-black text-zinc-50 focus:outline-none focus:border-amber-400 tabular-nums"
+                    className="w-full h-10 rounded-xl bg-[var(--app-subtle,#F8FAFC)] border border-[var(--app-border,#E8EDF5)] px-3 pr-14 text-center text-base font-extrabold text-[var(--app-text,#111827)] focus:border-[#0D5BFF] tabular-nums"
                   />
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-zinc-400">
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-medium text-[var(--app-text-muted,#9CA3AF)]">
                     {slot.unit}
                   </span>
                 </div>
@@ -322,13 +385,13 @@ export function MyGearTab({ appProfile, onUpdateAppProfile }) {
                   type="button"
                   onClick={() => adjustSlot(slot.key, slot.step)}
                   aria-label={`Increase ${t(slot.titleKey)}`}
-                  className="w-10 h-10 rounded-xl bg-zinc-900 border border-white/12 text-zinc-200 hover:border-white/30 flex items-center justify-center active:scale-95 transition-all shrink-0"
+                  className="w-10 h-10 rounded-full bg-[var(--app-subtle,#F1F4F9)] hover:bg-[#E8EDF5] text-[var(--app-text,#111827)] flex items-center justify-center shrink-0 transition-colors"
                 >
                   <Plus size={15} />
                 </button>
               </div>
 
-              <p className="text-[10px] text-zinc-500 leading-snug">
+              <p className="text-[11px] text-[var(--app-text-muted,#9CA3AF)] leading-snug">
                 {slot.examples}
               </p>
             </div>
@@ -341,19 +404,19 @@ export function MyGearTab({ appProfile, onUpdateAppProfile }) {
         type="button"
         onClick={handleSaveGear}
         disabled={saving}
-        className={`w-full min-h-[46px] rounded-xl font-black text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
+        className={`w-full h-12 rounded-full font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
           isDirty
-            ? 'bg-gradient-to-r from-[#F97316] via-[#F59E0B] to-[#39FF14] text-zinc-950 shadow-[0_0_24px_rgba(245,158,11,0.35)]'
-            : 'bg-emerald-500/15 border border-emerald-400/45 text-emerald-200 hover:bg-emerald-500/22'
+            ? 'bg-gradient-to-r from-[#00B4FF] to-[#0D5BFF] text-white shadow-sm'
+            : 'bg-emerald-50 border border-emerald-200 text-emerald-700'
         }`}
       >
         {isDirty ? <Save size={15} /> : <CheckCircle2 size={15} />}
         <span>{saving ? 'Saving Gear...' : isDirty ? t('gear.saveBtn') : t('gear.syncedBtn')}</span>
       </button>
 
-      {/* Training Schedule Mode Configurator (AM/PM Split vs Combined) */}
-      <div className="strength-card rounded-2xl p-4 border border-cyan-500/30 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-cyan-300">
+      {/* Training Schedule Mode Configurator */}
+      <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] space-y-3">
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#0D5BFF]">
           <Clock size={14} />
           <span>{t('split.sectionTitle')}</span>
         </div>
@@ -362,25 +425,27 @@ export function MyGearTab({ appProfile, onUpdateAppProfile }) {
           <button
             type="button"
             onClick={() => handleSelectSplitMode(TRAINING_SPLIT_MODES.SPLIT_AM_PM)}
-            className={`rounded-2xl p-3.5 border text-left flex items-start gap-3 transition-all ${
+            className={`rounded-2xl p-3.5 border text-left flex items-start gap-3 transition-colors ${
               splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
-                ? 'bg-gradient-to-r from-cyan-500/18 to-emerald-500/14 border-cyan-400/65 shadow-[0_0_18px_rgba(6,182,212,0.2)]'
-                : 'bg-[#070C15] border-white/10 hover:border-white/25'
+                ? 'bg-[#EFF6FF] border-[#0D5BFF]'
+                : 'bg-[var(--app-subtle,#F8FAFC)] border-[var(--app-border,#E8EDF5)]'
             }`}
           >
-            <div className="w-9 h-9 rounded-xl bg-cyan-500/18 border border-cyan-400/45 text-cyan-300 flex items-center justify-center shrink-0">
-              <Sun size={17} />
+            <div className="w-9 h-9 rounded-full bg-white border border-[#E8EDF5] text-[#0D5BFF] flex items-center justify-center shrink-0">
+              <Sun size={16} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-black text-zinc-50">{t('split.amPmTitle')}</p>
+                <p className="text-xs font-extrabold text-[var(--app-text,#111827)]">
+                  {t('split.amPmTitle')}
+                </p>
                 {splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM && (
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-[9px] font-mono font-black text-emerald-300">
-                    ACTIVE
+                  <span className="px-2 py-0.5 rounded-full bg-[#0D5BFF] text-[10px] font-bold text-white">
+                    Active
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+              <p className="text-xs text-[var(--app-text-secondary,#6B7280)] mt-0.5 leading-snug">
                 {t('split.amPmDesc')}
               </p>
             </div>
@@ -389,35 +454,32 @@ export function MyGearTab({ appProfile, onUpdateAppProfile }) {
           <button
             type="button"
             onClick={() => handleSelectSplitMode(TRAINING_SPLIT_MODES.COMBINED)}
-            className={`rounded-2xl p-3.5 border text-left flex items-start gap-3 transition-all ${
+            className={`rounded-2xl p-3.5 border text-left flex items-start gap-3 transition-colors ${
               splitMode === TRAINING_SPLIT_MODES.COMBINED
-                ? 'bg-gradient-to-r from-amber-500/18 to-violet-500/14 border-amber-400/65 shadow-[0_0_18px_rgba(245,158,11,0.2)]'
-                : 'bg-[#070C15] border-white/10 hover:border-white/25'
+                ? 'bg-[#EFF6FF] border-[#0D5BFF]'
+                : 'bg-[var(--app-subtle,#F8FAFC)] border-[var(--app-border,#E8EDF5)]'
             }`}
           >
-            <div className="w-9 h-9 rounded-xl bg-amber-500/18 border border-amber-400/45 text-amber-300 flex items-center justify-center shrink-0">
-              <Layers size={17} />
+            <div className="w-9 h-9 rounded-full bg-white border border-[#E8EDF5] text-[#D97706] flex items-center justify-center shrink-0">
+              <Layers size={16} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-black text-zinc-50">{t('split.combinedTitle')}</p>
+                <p className="text-xs font-extrabold text-[var(--app-text,#111827)]">
+                  {t('split.combinedTitle')}
+                </p>
                 {splitMode === TRAINING_SPLIT_MODES.COMBINED && (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-[9px] font-mono font-black text-amber-200">
-                    ACTIVE
+                  <span className="px-2 py-0.5 rounded-full bg-[#0D5BFF] text-[10px] font-bold text-white">
+                    Active
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+              <p className="text-xs text-[var(--app-text-secondary,#6B7280)] mt-0.5 leading-snug">
                 {t('split.combinedDesc')}
               </p>
             </div>
           </button>
         </div>
-
-        <p className="text-[10px] text-zinc-500 flex items-center gap-1.5">
-          <Sparkles size={11} className="text-cyan-400 shrink-0" />
-          <span>Synced with the AM/PM pill on your Handstand Home screen and Profile Settings.</span>
-        </p>
       </div>
     </div>
   );

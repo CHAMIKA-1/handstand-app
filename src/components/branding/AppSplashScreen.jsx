@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 import { useLanguage } from '../../features/i18n/LanguageContext';
 
 const SPLASH_SESSION_KEY = 'v8_splash_shown';
-const AUTO_DISMISS_MS = 1350;
-const FADE_OUT_MS = 260;
+const AUTO_DISMISS_MS = 2150;
+const FADE_OUT_MS = 350;
 
 /**
  * V8 Cinematic Native Launch Splash Screen.
@@ -65,7 +65,7 @@ export function AppSplashScreen() {
       role="status"
       aria-label="Loading Handstand Pro"
       onClick={handleSkipNow}
-      className={`fixed inset-0 z-[10000] bg-[#080C16] flex flex-col justify-end select-none cursor-pointer transition-opacity duration-200 ease-out ${
+      className={`fixed inset-0 z-[10000] bg-[#080C16] flex flex-col justify-end select-none cursor-pointer transition-opacity duration-300 ease-out ${
         fading ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >

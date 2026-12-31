@@ -1,14 +1,14 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
-import { HelpCircle, Shield, WifiOff } from 'lucide-react';
+import { Flame, HelpCircle, Moon, Shield, Sun, WifiOff } from 'lucide-react';
 import { BottomTabBar } from './BottomTabBar';
-import { BrandLogo } from './BrandLogo';
 import { PWAInstallBanner } from './PWAInstallBanner';
 import { SWUpdateToast } from './SWUpdateToast';
 import { useAuth } from '../auth/useAuth';
 import { useProgression } from '../progression/useProgression';
 import { useUserAppProfile } from '../profile/UserAppProfileContext';
 import { useLanguage } from '../i18n/LanguageContext';
+import { useTheme } from '../../context/ThemeContext';
 import { isAdminUser } from '../admin/adminAuth';
 import { getLocalStrengthProgression } from '../strength/strengthProgressionRepo';
 
@@ -42,6 +42,7 @@ export function AppShell() {
     closeSetupWizard,
   } = useUserAppProfile();
   const { lang, setLang } = useLanguage();
+  const { isDark, toggleTheme } = useTheme();
 
   const [helpOpen, setHelpOpen] = useState(false);
   const [wizardDismissed, setWizardDismissed] = useState(false);
@@ -78,9 +79,7 @@ export function AppShell() {
     ].includes(location.pathname) || location.pathname.endsWith('/active');
 
   const isAdminRoute = location.pathname === '/admin';
-  const isStrengthRoute = location.pathname.startsWith('/strength');
-  const currentPhase = progression?.current_phase || 1;
-  const currentDay = progression?.current_unlocked_day || 1;
+  const streakCount = Number(progression?.current_streak) || 0;
 
   // Auto-open the 4-Step First-Run Setup Wizard once for brand-new accounts (0 completed days)
   const hasCompletedScreening = Boolean(
@@ -124,84 +123,64 @@ export function AppShell() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#04070D] text-zinc-100 flex flex-col items-center sm:px-4 relative overflow-x-clip">
-      {/* Symmetrical centered ambient studio backdrop for wide/desktop viewports */}
+    <div className="min-h-screen w-full bg-[var(--app-bg,#F5F7FA)] text-[var(--app-text,#111827)] flex flex-col items-center sm:px-4 relative overflow-x-clip transition-colors duration-200">
+      {/* Centered clean studio shell */}
       <div
-        className={`pointer-events-none fixed inset-0 transition-all duration-300 ${
-          isStrengthRoute
-            ? 'bg-[radial-gradient(ellipse_62%_42%_at_50%_0%,rgba(249,115,22,0.16),rgba(139,92,246,0.08)_46%,transparent_76%)]'
-            : 'bg-[radial-gradient(ellipse_62%_42%_at_50%_0%,var(--accent-soft,rgba(6,182,212,0.15)),transparent_74%)]'
-        }`}
-      />
-
-      {/* Centered balanced app shell: wide dashboard on /admin, refined max-w-lg frame elsewhere */}
-      <div
-        className={`w-full mx-auto min-h-screen bg-[#080C14] flex flex-col relative sm:border-x sm:border-white/[0.1] sm:shadow-[0_0_90px_rgba(0,0,0,0.88)] ${
+        className={`w-full mx-auto min-h-screen bg-[var(--app-bg,#F5F7FA)] flex flex-col relative sm:border-x sm:border-[var(--app-border,#E8EDF5)] ${
           isAdminRoute ? 'max-w-5xl' : 'max-w-lg'
         }`}
       >
         {!isMinimalLayout && (
-          <header className="sticky top-0 z-40 bg-[#080C14]/90 backdrop-blur-2xl border-b border-white/10 px-4 sm:px-5 pt-safe py-2.5 flex items-center justify-between gap-2">
-            <Link to="/" className="flex items-center gap-2.5 min-w-0">
-              <BrandLogo size={36} rounded="rounded-xl" />
-              <div className="min-w-0">
-                <h1 className="text-sm font-black tracking-tight text-slate-50 flex items-center gap-1 truncate leading-tight">
-                  <span>Handstand</span>
-                  <span className="bg-gradient-to-r from-[#FBBF24] via-[#F59E0B] to-[#06B6D4] bg-clip-text text-transparent">
-                    Pro
-                  </span>
-                </h1>
-                <div className="flex items-center gap-1.5 mt-0.5 tabular-nums">
-                  <span className="hidden sm:inline text-[9px] font-medium text-zinc-400 truncate">
-                    6-Month Handstand &amp; Strength
-                  </span>
-                  <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-gradient-to-r from-amber-500/15 to-cyan-500/15 text-amber-200 border border-amber-400/30">
-                    {`P${currentPhase} • D${currentDay}`}
-                  </span>
-                </div>
-              </div>
+          <header className="sticky top-0 z-40 h-14 bg-[var(--app-surface,#FFFFFF)]/95 backdrop-blur-md border-b border-[var(--app-border,#E8EDF5)] px-4 flex items-center justify-between gap-2 transition-colors duration-200">
+            {/* Left: Winged Emblem + Crisp HANDSTAND PRO Wordmark */}
+            <Link
+              to="/"
+              className="flex items-center gap-2.5 min-w-0 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30 rounded-lg"
+            >
+              <img
+                src="/images/app-logo.png"
+                alt="Handstand Pro"
+                className="w-8 h-8 rounded-lg object-cover shrink-0 border border-[var(--app-border,#E8EDF5)] bg-[#0B1220]"
+              />
+              <span className="text-[15px] font-extrabold tracking-tight uppercase text-[var(--app-text,#111827)] truncate">
+                HANDSTAND <span className="text-[#0D5BFF]">PRO</span>
+              </span>
             </Link>
 
+            {/* Right: Clean Native Action Cluster */}
             <div className="flex items-center gap-1.5 shrink-0">
               {!isOnline && (
                 <span
                   title="Offline Mode — progress saves locally and syncs when online"
-                  className="px-2 py-1 rounded-full bg-amber-950/80 border border-amber-500/40 text-amber-300 text-[10px] font-mono font-bold flex items-center gap-1"
+                  className="w-7 h-7 rounded-full bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center"
                 >
-                  <WifiOff size={11} strokeWidth={2} />
-                  <span className="hidden sm:inline">Offline</span>
+                  <WifiOff size={13} strokeWidth={2} />
                 </span>
               )}
 
-              {showAdminEntry && (
-                <Link
-                  to="/admin"
-                  aria-label="Open Admin Panel"
-                  className={`min-h-[32px] px-2.5 py-1 rounded-full border text-[11px] font-bold flex items-center gap-1 transition-all ${
-                    isAdminRoute
-                      ? 'bg-[#22C55E] text-zinc-950 border-[#22C55E]'
-                      : 'bg-zinc-900/90 border-cyan-500/40 text-cyan-300 hover:bg-cyan-950/60'
-                  }`}
-                >
-                  <Shield size={12} strokeWidth={2} />
-                  <span>Admin</span>
-                </Link>
-              )}
+              {/* Compact Coral Streak Pill */}
+              <div
+                title={`${streakCount}-day streak`}
+                className="h-8 px-2 rounded-full bg-[var(--app-subtle,#F1F4F9)] flex items-center gap-1 text-xs font-bold text-[var(--app-text,#111827)] tabular-nums"
+              >
+                <Flame size={13} strokeWidth={2.2} className="text-[#EF4444] fill-[#EF4444]" />
+                <span>{streakCount}</span>
+              </div>
 
-              {/* Compact EN | සිං Language Toggle Pill */}
+              {/* Compact EN / සිං Pill Toggle */}
               <div
                 role="group"
                 aria-label="Language switcher"
-                className="flex items-center p-0.5 rounded-full bg-zinc-900/95 border border-white/12 text-[10px] font-bold"
+                className="flex items-center p-0.5 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[10px] font-bold"
               >
                 <button
                   type="button"
                   onClick={() => setLang('en')}
                   aria-pressed={lang === 'en'}
-                  className={`px-2 py-0.5 rounded-full transition-all ${
+                  className={`px-2 py-1 rounded-full transition-colors ${
                     lang === 'en'
-                      ? 'bg-[var(--accent-primary,#39FF14)] text-zinc-950 font-black shadow-[0_0_10px_var(--accent-glow,rgba(57,255,20,0.35))]'
-                      : 'text-zinc-400 hover:text-zinc-100'
+                      ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] shadow-sm'
+                      : 'text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)]'
                   }`}
                 >
                   EN
@@ -210,37 +189,56 @@ export function AppShell() {
                   type="button"
                   onClick={() => setLang('si')}
                   aria-pressed={lang === 'si'}
-                  className={`px-2 py-0.5 rounded-full transition-all ${
+                  className={`px-2 py-1 rounded-full transition-colors ${
                     lang === 'si'
-                      ? 'bg-[var(--accent-primary,#39FF14)] text-zinc-950 font-black shadow-[0_0_10px_var(--accent-glow,rgba(57,255,20,0.35))]'
-                      : 'text-zinc-400 hover:text-zinc-100'
+                      ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] shadow-sm'
+                      : 'text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)]'
                   }`}
                 >
                   සිං
                 </button>
               </div>
 
+              {/* Clean Theme Toggle Icon */}
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                className="w-8 h-8 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)] flex items-center justify-center transition-colors"
+              >
+                {isDark ? <Sun size={15} strokeWidth={2} /> : <Moon size={15} strokeWidth={2} />}
+              </button>
+
+              {/* Clean Help / Tour Icon */}
               <button
                 type="button"
                 onClick={() => setHelpOpen(true)}
                 aria-label="Open Help & Safety Center"
-                className="w-8 h-8 rounded-full bg-zinc-900/90 border border-white/12 text-zinc-300 hover:text-cyan-300 hover:border-cyan-400/50 flex items-center justify-center transition-colors"
+                className="w-8 h-8 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)] flex items-center justify-center transition-colors"
               >
-                <HelpCircle size={15} strokeWidth={1.9} />
+                <HelpCircle size={15} strokeWidth={2} />
               </button>
 
-              <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-zinc-900/90 border border-white/10 tabular-nums">
-                <span
-                  className="inline-block w-2 h-2 rounded-full animate-pulse"
-                  style={{ backgroundColor: 'var(--accent-primary, #39FF14)' }}
-                />
-                <span className="text-[11px] font-mono text-zinc-300">{`D${currentDay}`}</span>
-              </div>
+              {/* Subtle Compact Admin Shield Icon (ONLY for authorized admin) */}
+              {showAdminEntry && (
+                <Link
+                  to="/admin"
+                  aria-label="Open Admin Panel"
+                  title="Admin Panel"
+                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
+                    isAdminRoute
+                      ? 'bg-[#0D5BFF] text-white'
+                      : 'bg-[var(--app-subtle,#F1F4F9)] text-[#0D5BFF] hover:bg-[#E8EDF5]'
+                  }`}
+                >
+                  <Shield size={14} strokeWidth={2.2} />
+                </Link>
+              )}
             </div>
           </header>
         )}
 
-        <main className={`flex-1 flex flex-col px-4 sm:px-5 py-4 relative z-10 ${!isMinimalLayout ? 'pb-nav-safe' : ''}`}>
+        <main className={`flex-1 flex flex-col px-4 py-4 relative z-10 ${!isMinimalLayout ? 'pb-nav-safe' : ''}`}>
           {!isMinimalLayout && !isAdminRoute && <PWAInstallBanner />}
           <Outlet />
         </main>

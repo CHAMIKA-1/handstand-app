@@ -478,6 +478,12 @@ export const TRANSLATIONS = {
     'v8.metricTonnage': 'TONNAGE',
     'v8.continueBtn': 'CONTINUE',
     'v8.shareResults': 'SHARE RESULTS',
+    'v8.weeklyGoal': 'Weekly Goal',
+    'v8.challengeTitle': 'Challenge',
+    'v8.roadmapLink': 'Roadmap',
+    'v8.bodyFocusTitle': 'Body Focus',
+    'v8.pullupBarTitle': 'Pull-Up Bar Available',
+    'v8.pullupBarDesc': 'Enable if you have a pull-up bar or sturdy overhang for pull days.',
   },
   si: {
     // Bottom Navigation Tabs (V5 Clean 5-Tab Shell + legacy aliases)
@@ -924,6 +930,12 @@ export const TRANSLATIONS = {
     'v8.metricTonnage': 'එසවූ බර',
     'v8.continueBtn': 'ඉදිරියට යන්න',
     'v8.shareResults': 'ප්‍රතිඵල බෙදාගන්න',
+    'v8.weeklyGoal': 'සතිපතා ඉලක්කය',
+    'v8.challengeTitle': 'අභියෝග',
+    'v8.roadmapLink': 'සැලැස්ම',
+    'v8.bodyFocusTitle': 'ශරීර අංශ අනුව',
+    'v8.pullupBarTitle': 'Pull-Up බාර් එකක් ඇත',
+    'v8.pullupBarDesc': 'Pull දින සඳහා Pull-Up බාර් එකක් තිබේ නම් සක්‍රීය කරන්න.',
   },
 };
 

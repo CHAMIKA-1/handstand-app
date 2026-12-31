@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
-import { Dumbbell, Layers, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Dumbbell, Layers, SlidersHorizontal } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import { useProgression } from '../progression/useProgression';
 import { useUserAppProfile } from '../profile/UserAppProfileContext';
 import { useLanguage } from '../i18n/LanguageContext';
 import { syncLeaderboardIfOptedIn } from '../leaderboard/leaderboardRepo';
 import { canAccessStrength } from './strengthAuth';
-import { getDayTheme } from './dayThemes';
 import {
   TOTAL_STRENGTH_DAYS,
   getCycleDayForStrengthDay,
@@ -43,6 +42,7 @@ export function StrengthScreen() {
   const { t } = useLanguage();
   const { showToast } = useToast();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isAllowed = canAccessStrength(user, session);
   const userId = user?.id || session?.user?.id || '';
 
@@ -91,6 +91,22 @@ export function StrengthScreen() {
     loadAll();
   }, [loadAll]);
 
+  // Honor ?focusCycle=1..4 links from Home Body Focus hub cleanly
+  useEffect(() => {
+    if (loading) return;
+    const fc = Number(searchParams.get('focusCycle'));
+    if (fc >= 1 && fc <= 4) {
+      const unlocked = Number(strengthProgression?.unlocked_day) || 1;
+      const lvl = getLevelForStrengthDay(unlocked);
+      // Pick the matching cycle day (1=Push, 2=Pull, 3=Legs, 4=Recovery) within the user's current level
+      const targetDay = Math.min(TOTAL_STRENGTH_DAYS, lvl.startDay + (fc - 1));
+      setSelectedProgramDay(targetDay);
+      setViewedCycleDay(fc);
+      setActiveTab('today');
+      setSearchParams({}, { replace: true });
+    }
+  }, [loading, searchParams, setSearchParams, strengthProgression?.unlocked_day]);
+
   // Listen for online reconnect, progression updates, and account resets
   useEffect(() => {
     if (!userId || !isAllowed || typeof window === 'undefined') return undefined;
@@ -112,7 +128,6 @@ export function StrengthScreen() {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  const activeTheme = getDayTheme(viewedCycleDay || 1);
   const unlockedDay = Number(strengthProgression?.unlocked_day) || 1;
   const activeLevel = getLevelForStrengthDay(unlockedDay);
 
@@ -151,33 +166,27 @@ export function StrengthScreen() {
 
   return (
     <div className="space-y-4 pb-6">
-      {/* Crisp Commercial Header */}
+      {/* Clean Studio Header */}
       <div className="flex items-center justify-between gap-2 px-0.5">
         <div className="min-w-0">
-          <div
-            className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-widest"
-            style={{ color: activeTheme.primaryHex }}
-          >
-            <Sparkles size={11} />
-            <span>{t('strength.eyebrow')}</span>
-          </div>
-          <h1 className="text-lg font-black tracking-tight text-zinc-50 leading-tight truncate">
+          <h1 className="text-xl font-extrabold tracking-tight text-[var(--app-text,#111827)] leading-tight truncate">
             {t('strength.title')}
           </h1>
+          <p className="text-xs font-medium text-[var(--app-text-secondary,#6B7280)] truncate mt-0.5">
+            {t('strength.eyebrow')}
+          </p>
         </div>
 
-        <span
-          className={`px-2.5 py-1 rounded-full border text-[10px] font-mono font-black shrink-0 tabular-nums ${activeTheme.badgeClass}`}
-        >
+        <span className="px-3 py-1 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#0D5BFF] text-xs font-extrabold shrink-0 tabular-nums">
           L{activeLevel.level} • D{unlockedDay}/{TOTAL_STRENGTH_DAYS}
         </span>
       </div>
 
-      {/* 3-Tab Segmented Sub-Navigation: Today | Levels | My Gear */}
+      {/* Clean White Play Store Segmented Sub-Navigation: Today | Levels | My Gear */}
       <div
         role="tablist"
         aria-label="Strength module sections"
-        className="p-1 rounded-2xl bg-[#070B14]/95 border border-white/12 grid grid-cols-3 gap-1 shadow-[0_10px_28px_rgba(0,0,0,0.5)]"
+        className="p-1 rounded-full bg-[var(--app-subtle,#EEF2F7)] grid grid-cols-3 gap-1"
       >
         {SUB_TABS.map((tab) => {
           const Icon = tab.icon;
@@ -189,17 +198,13 @@ export function StrengthScreen() {
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveTab(tab.id)}
-              className={`btn-spring min-h-[42px] rounded-xl px-2 py-1.5 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all duration-200 ${
+              className={`min-h-[38px] rounded-full px-2 text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                 isActive
-                  ? 'bg-gradient-to-r from-[#F97316]/25 via-[#F59E0B]/20 to-[#06B6D4]/25 border border-[#F59E0B]/65 text-zinc-50 shadow-[0_0_18px_rgba(245,158,11,0.24)]'
-                  : 'border border-transparent text-zinc-400 hover:text-zinc-100'
+                  ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] shadow-sm'
+                  : 'text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)]'
               }`}
             >
-              <Icon
-                size={13}
-                style={isActive ? { color: activeTheme.primaryHex } : undefined}
-                className={isActive ? '' : 'text-zinc-500'}
-              />
+              <Icon size={13} strokeWidth={isActive ? 2.2 : 1.9} />
               <span className="truncate">{t(tab.labelKey)}</span>
             </button>
           );

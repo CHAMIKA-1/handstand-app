@@ -1,6 +1,6 @@
-import { memo, useState } from 'react';
+import { memo } from 'react';
 
-const LOGO_SOURCES = ['/custom-logo.png?v=2', '/custom-logo.png'];
+const WINGED_LOGO_SRC = '/images/app-logo.png';
 
 export const BrandLogo = memo(function BrandLogo({
   size = 36,
@@ -9,43 +9,29 @@ export const BrandLogo = memo(function BrandLogo({
   className = '',
   rounded = 'rounded-xl',
 }) {
-  const [srcIndex, setSrcIndex] = useState(0);
-  const currentSrc = LOGO_SOURCES[srcIndex] || LOGO_SOURCES[0];
-
-  const handleError = () => {
-    if (srcIndex < LOGO_SOURCES.length - 1) {
-      setSrcIndex((i) => i + 1);
-    }
-  };
-
   return (
     <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
-      {/* Pure-black emblem frame with refined Gold/Cyan hairline glow */}
       <div
         style={{ width: size, height: size }}
-        className={`relative shrink-0 overflow-hidden bg-black ${rounded} border border-amber-400/30 shadow-[0_0_15px_rgba(251,191,36,0.18)] flex items-center justify-center`}
+        className={`relative shrink-0 overflow-hidden bg-[#0B1220] ${rounded} border border-[#E8EDF5] dark:border-slate-700/60 flex items-center justify-center`}
       >
         <img
-          src={currentSrc}
-          alt="Handstand Pro — 6-Month Handstand & Strength Logo"
+          src={WINGED_LOGO_SRC}
+          alt="Handstand Pro"
           width={size}
           height={size}
           decoding="async"
-          onError={handleError}
           className="w-full h-full object-cover"
         />
       </div>
 
       {showWordmark && (
         <div className="min-w-0 leading-tight">
-          <span className="block text-sm font-black tracking-tight text-slate-50 truncate">
-            Handstand{' '}
-            <span className="bg-gradient-to-r from-[#FBBF24] via-[#F59E0B] to-[#06B6D4] bg-clip-text text-transparent">
-              Pro
-            </span>
+          <span className="block text-[15px] font-extrabold tracking-tight uppercase text-[var(--app-text,#111827)] truncate">
+            HANDSTAND <span className="text-[#0D5BFF]">PRO</span>
           </span>
           {subtitle && (
-            <span className="block text-[10px] font-mono uppercase tracking-wider text-amber-300/85 truncate">
+            <span className="block text-[11px] font-medium text-[var(--app-text-secondary,#6B7280)] truncate">
               {subtitle}
             </span>
           )}

@@ -15,7 +15,7 @@ export function RoadmapScreen() {
   const { user } = useAuth();
   const { t } = useLanguage();
   const { progression, unlockedDay, completedDays, phaseTestResults, loading } = useProgression();
-  const [viewMode, setViewMode] = useState('tree'); // 'tree' | 'plan'
+  const [viewMode, setViewMode] = useState('plan'); // 'plan' | 'tree'
   const [checkins, setCheckins] = useState([]);
   const [holds, setHolds] = useState([]);
 
@@ -72,82 +72,91 @@ export function RoadmapScreen() {
 
   return (
     <div className="space-y-4">
-      {/* Clean Top Segmented Switcher: Skill Tree | 26-Week Plan */}
+      {/* Clean Play Store Segmented Switch: 26-Week Plan | Skill Tree */}
       <div
         role="tablist"
         aria-label="Roadmap View Switcher"
-        className="p-1 rounded-2xl bg-[#070B14]/95 border border-white/12 grid grid-cols-2 gap-1 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+        className="p-1 rounded-full bg-[var(--app-subtle,#EEF2F7)] grid grid-cols-2 gap-1"
       >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={viewMode === 'tree'}
-          onClick={() => setViewMode('tree')}
-          className={`min-h-[40px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-            viewMode === 'tree'
-              ? 'bg-gradient-to-r from-[#22C55E] to-[#39FF14] text-zinc-950 shadow-[0_0_16px_rgba(57,255,20,0.28)]'
-              : 'text-zinc-400 hover:text-zinc-100'
-          }`}
-        >
-          <GitBranch size={14} />
-          <span>{t('v4.skillTree')}</span>
-        </button>
-
         <button
           type="button"
           role="tab"
           aria-selected={viewMode === 'plan'}
           onClick={() => setViewMode('plan')}
-          className={`min-h-[40px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+          className={`min-h-[36px] rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
             viewMode === 'plan'
-              ? 'bg-gradient-to-r from-[#06B6D4] to-[#38BDF8] text-zinc-950 shadow-[0_0_16px_rgba(6,182,212,0.3)]'
-              : 'text-zinc-400 hover:text-zinc-100'
+              ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] shadow-sm'
+              : 'text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)]'
           }`}
         >
           <Milestone size={14} />
           <span>{t('v4.weekPlan')}</span>
         </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={viewMode === 'tree'}
+          onClick={() => setViewMode('tree')}
+          className={`min-h-[36px] rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+            viewMode === 'tree'
+              ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] shadow-sm'
+              : 'text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)]'
+          }`}
+        >
+          <GitBranch size={14} />
+          <span>{t('v4.skillTree')}</span>
+        </button>
       </div>
 
-      {/* Live Curriculum Hero Card */}
-      <div className="pro-card rounded-2xl p-4 relative overflow-hidden">
-        <div className="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-[#22C55E]/15 blur-2xl pointer-events-none" />
+      {/* Clean White Curriculum Overview Card */}
+      <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-cyan-400 text-xs font-semibold uppercase tracking-wider">
-            <Milestone size={16} />
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0D5BFF]">
+            <Milestone size={15} />
             <span>6-Month Curriculum</span>
-          </div>
-          <span className="text-[11px] font-mono text-[#22C55E] font-bold">
-            {`${overallPct}% Complete`}
+          </span>
+          <span className="text-xs font-extrabold text-[#10B981] tabular-nums">
+            {overallPct}% Complete
           </span>
         </div>
 
-        <h2 className="text-lg font-bold text-zinc-100 mt-1">Handstand Progression Roadmap</h2>
-        <p className="text-xs text-zinc-400 mt-0.5">
-          26 weeks across 6 milestones. Tap any unlocked phase to inspect completed days &amp; check-ins.
-        </p>
+        <div>
+          <h2 className="text-lg font-extrabold tracking-tight text-[var(--app-text,#111827)]">
+            Handstand Progression Roadmap
+          </h2>
+          <p className="text-xs text-[var(--app-text-secondary,#6B7280)] mt-0.5 leading-relaxed">
+            26 weeks across 6 milestones. Tap any unlocked phase to inspect completed days and check-ins.
+          </p>
+        </div>
 
-        <div className="mt-3 h-2 w-full bg-zinc-900 rounded-full overflow-hidden">
+        <div className="h-2 w-full bg-[var(--app-subtle,#E8EDF5)] rounded-full overflow-hidden">
           <div
-            className="h-full bg-gradient-to-r from-[#06B6D4] to-[#22C55E] transition-all duration-500"
-            style={{ width: `${overallPct}%` }}
+            className="h-full rounded-full bg-gradient-to-r from-[#00B4FF] to-[#0D5BFF] transition-all duration-500"
+            style={{ width: `${Math.max(overallPct, 2)}%` }}
           />
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-          <div className="bg-[#0A0F14]/80 border border-white/10 rounded-xl p-2.5">
-            <span className="text-[10px] text-zinc-400 block">Phase</span>
-            <p className="text-sm font-bold text-[#22C55E] font-mono">{`Phase ${currentPhase}`}</p>
+        <div className="grid grid-cols-3 gap-2 text-center tabular-nums pt-0.5">
+          <div className="bg-[var(--app-subtle,#F8FAFC)] border border-[var(--app-border,#E8EDF5)] rounded-xl p-2.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--app-text-secondary,#6B7280)] block">
+              Phase
+            </span>
+            <p className="text-sm font-extrabold text-[#0D5BFF] mt-0.5">{`Phase ${currentPhase}`}</p>
           </div>
-          <div className="bg-[#0A0F14]/80 border border-white/10 rounded-xl p-2.5">
-            <span className="text-[10px] text-zinc-400 block">Days Done</span>
-            <p className="text-sm font-bold text-cyan-400 font-mono">
+          <div className="bg-[var(--app-subtle,#F8FAFC)] border border-[var(--app-border,#E8EDF5)] rounded-xl p-2.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--app-text-secondary,#6B7280)] block">
+              Days Done
+            </span>
+            <p className="text-sm font-extrabold text-[var(--app-text,#111827)] mt-0.5">
               {`${completedCount} / ${workoutPlan.length}`}
             </p>
           </div>
-          <div className="bg-[#0A0F14]/80 border border-white/10 rounded-xl p-2.5">
-            <span className="text-[10px] text-zinc-400 block">Streak</span>
-            <p className="text-sm font-bold text-orange-400 font-mono inline-flex items-center gap-1">
+          <div className="bg-[var(--app-subtle,#F8FAFC)] border border-[var(--app-border,#E8EDF5)] rounded-xl p-2.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--app-text-secondary,#6B7280)] block">
+              Streak
+            </span>
+            <p className="text-sm font-extrabold text-[#D97706] mt-0.5 inline-flex items-center justify-center gap-1">
               <Trophy size={12} /> {`${progression?.current_streak || 0}d`}
             </p>
           </div>
@@ -161,7 +170,7 @@ export function RoadmapScreen() {
           holds={holds}
         />
       ) : (
-        /* 6 Milestone Nodes */
+        /* 6 Clean White Milestone Phase Cards */
         <div className="space-y-3">
           {phases.map((phaseDef) => {
             const phaseDays = workoutPlan
@@ -207,6 +216,5 @@ export function RoadmapScreen() {
     </div>
   );
 }
-
 
 export default RoadmapScreen;

@@ -8,7 +8,6 @@ import {
   GitBranch,
   Lock,
   Play,
-  Sparkles,
   Target,
   X,
 } from 'lucide-react';
@@ -16,15 +15,15 @@ import { evaluateSkillTree } from '../../features/roadmap/skillTreeData';
 import { useLanguage } from '../../features/i18n/LanguageContext';
 
 const NODE_COORDS = [
-  { x: 150, y: 44 },  // 1 center
-  { x: 78, y: 136 },  // 2 left
-  { x: 222, y: 228 }, // 3 right
-  { x: 78, y: 320 },  // 4 left
-  { x: 222, y: 412 }, // 5 right
-  { x: 78, y: 504 },  // 6 left
-  { x: 222, y: 596 }, // 7 right
-  { x: 78, y: 688 },  // 8 left
-  { x: 150, y: 782 }, // 9 center (Crown)
+  { x: 150, y: 44 },
+  { x: 78, y: 136 },
+  { x: 222, y: 228 },
+  { x: 78, y: 320 },
+  { x: 222, y: 412 },
+  { x: 78, y: 504 },
+  { x: 222, y: 596 },
+  { x: 78, y: 688 },
+  { x: 150, y: 782 },
 ];
 
 function buildCurvedConnector(a, b) {
@@ -58,25 +57,25 @@ export function HandstandSkillTree({
   const statusMeta = (status) => {
     if (status === 'unlocked') {
       return {
-        label: `${t('v4.statusUnlocked')} ✓`,
-        badge: 'bg-emerald-500/18 border-emerald-400/55 text-emerald-300',
+        label: t('v4.statusUnlocked'),
+        badge: 'bg-emerald-50 border-emerald-200 text-emerald-700',
       };
     }
     if (status === 'in_progress') {
       return {
         label: t('v4.statusInProgress'),
-        badge: 'bg-cyan-500/18 border-cyan-400/55 text-cyan-200',
+        badge: 'bg-[#EFF6FF] border-[#BFDBFE] text-[#0D5BFF]',
       };
     }
     return {
       label: t('v4.statusLocked'),
-      badge: 'bg-zinc-900 border-white/12 text-zinc-400',
+      badge: 'bg-[#F1F4F9] border-[#E8EDF5] text-[#6B7280]',
     };
   };
 
   const drawerNode = selectedNode ? (
     <div
-      className="fixed inset-0 z-[9999] bg-black/82 backdrop-blur-md flex items-end sm:items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-[9999] bg-black/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={selectedNode.title}
@@ -84,23 +83,23 @@ export function HandstandSkillTree({
         if (e.target === e.currentTarget) setSelectedNode(null);
       }}
     >
-      <div className="w-full max-w-md max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl bg-[#0A101C] border border-cyan-400/40 shadow-[0_24px_64px_rgba(0,0,0,0.9)] celebration-modal-in">
-        {/* Pinned Header */}
-        <div className="shrink-0 flex items-start justify-between gap-2 px-4 py-3.5 border-b border-white/10 bg-slate-950/95">
+      <div className="w-full max-w-md max-h-[90dvh] flex flex-col overflow-hidden rounded-[24px] bg-white border border-[#E8EDF5] shadow-2xl text-[#111827]">
+        {/* Header */}
+        <div className="shrink-0 flex items-start justify-between gap-2 px-5 py-4 border-b border-[#E8EDF5]">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-300">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#0D5BFF]">
                 Tier {selectedNode.tier} • {selectedNode.phaseLabel}
               </span>
               <span
-                className={`px-2 py-0.5 rounded-full border text-[10px] font-mono font-bold ${
+                className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${
                   statusMeta(selectedNode.status).badge
                 }`}
               >
                 {statusMeta(selectedNode.status).label}
               </span>
             </div>
-            <h3 className="text-base font-black text-zinc-50 mt-1 leading-tight">
+            <h3 className="text-base font-extrabold text-[#111827] mt-1 leading-tight">
               {selectedNode.title}
             </h3>
           </div>
@@ -109,56 +108,46 @@ export function HandstandSkillTree({
             type="button"
             onClick={() => setSelectedNode(null)}
             aria-label="Close skill node details"
-            className="w-8 h-8 rounded-xl bg-zinc-900 border border-white/10 text-zinc-400 hover:text-white flex items-center justify-center shrink-0"
+            className="w-9 h-9 rounded-full bg-[#F1F4F9] text-[#6B7280] hover:text-[#111827] flex items-center justify-center shrink-0"
           >
-            <X size={15} />
+            <X size={16} />
           </button>
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5">
-          {/* Requirement & Progress Bar */}
-          <div className="rounded-xl bg-[#070C15] border border-white/10 p-3 space-y-2">
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          <div className="rounded-2xl bg-[#F8FAFC] border border-[#E8EDF5] p-3.5 space-y-2">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-zinc-400 font-mono text-[10px] uppercase tracking-wider flex items-center gap-1">
-                <Target size={12} className="text-cyan-400" />
+              <span className="text-[#6B7280] font-bold uppercase tracking-wider text-[10px] flex items-center gap-1">
+                <Target size={12} className="text-[#0D5BFF]" />
                 <span>{t('v4.requirement')}</span>
               </span>
-              <span
-                className="font-mono font-black text-xs tabular-nums"
-                style={{ color: selectedNode.colorHex }}
-              >
+              <span className="font-extrabold text-xs text-[#0D5BFF] tabular-nums">
                 {selectedNode.progressPct}%
               </span>
             </div>
-            <p className="text-xs font-bold text-zinc-100">{selectedNode.requirementText}</p>
-            <div className="h-2 rounded-full bg-zinc-900 overflow-hidden">
+            <p className="text-xs font-bold text-[#111827]">{selectedNode.requirementText}</p>
+            <div className="h-2 rounded-full bg-[#E8EDF5] overflow-hidden">
               <div
-                className="h-full rounded-full transition-all duration-500"
+                className="h-full rounded-full bg-[#0D5BFF] transition-all duration-500"
                 style={{
                   width: `${Math.max(selectedNode.progressPct, selectedNode.status === 'unlocked' ? 100 : 4)}%`,
-                  backgroundColor: selectedNode.colorHex,
                 }}
               />
             </div>
           </div>
 
-          {/* Key Drills */}
-          <div className="space-y-1.5">
-            <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400">
+          <div className="space-y-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B7280]">
               {t('v4.keyDrills')}
             </p>
             <div className="space-y-1.5">
               {selectedNode.drills.map((drill, idx) => (
                 <div
                   key={idx}
-                  className="rounded-xl bg-[#070C15]/90 border border-white/[0.08] px-3 py-2 text-xs text-zinc-200 flex items-center gap-2"
+                  className="rounded-xl bg-[#F8FAFC] border border-[#E8EDF5] px-3.5 py-2.5 text-xs font-medium text-[#111827] flex items-center gap-2"
                 >
-                  <Sparkles
-                    size={13}
-                    className="shrink-0"
-                    style={{ color: selectedNode.colorHex }}
-                  />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#0D5BFF] shrink-0" />
                   <span>{drill}</span>
                 </div>
               ))}
@@ -166,19 +155,19 @@ export function HandstandSkillTree({
           </div>
         </div>
 
-        {/* Pinned Footer */}
-        <div className="shrink-0 border-t border-white/10 p-3.5 bg-slate-950/95 flex items-center gap-2.5">
+        {/* Footer */}
+        <div className="shrink-0 border-t border-[#E8EDF5] p-4 flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => setSelectedNode(null)}
-            className="flex-1 min-h-[42px] rounded-xl bg-zinc-900 border border-white/12 text-zinc-300 font-bold text-xs hover:bg-zinc-800 transition-colors"
+            className="flex-1 h-11 rounded-full bg-[#F1F4F9] text-[#111827] font-bold text-xs hover:bg-[#E8EDF5] transition-colors"
           >
             Close
           </button>
           <Link
             to={`/day/${unlockedDay}`}
             onClick={() => setSelectedNode(null)}
-            className="flex-1 min-h-[42px] rounded-xl bg-gradient-to-r from-[#22C55E] to-[#06B6D4] text-zinc-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-[0_0_16px_rgba(6,182,212,0.28)]"
+            className="flex-1 h-11 rounded-full bg-gradient-to-r from-[#00B4FF] to-[#0D5BFF] text-white font-bold text-xs flex items-center justify-center gap-1.5"
           >
             <Play size={13} fill="currentColor" />
             <span>Train Day {unlockedDay}</span>
@@ -189,28 +178,26 @@ export function HandstandSkillTree({
   ) : null;
 
   return (
-    <div className="pro-card rounded-3xl p-4 border border-cyan-500/25 space-y-4">
+    <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] p-4 space-y-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <div>
-          <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-300">
-            <GitBranch size={12} />
+          <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0D5BFF]">
+            <GitBranch size={13} />
             <span>{t('v4.skillTreeTitle')}</span>
           </div>
-          <p className="text-[11px] text-zinc-400 mt-0.5">{t('v4.skillTreeSub')}</p>
+          <p className="text-xs text-[var(--app-text-secondary,#6B7280)] mt-0.5">
+            {t('v4.skillTreeSub')}
+          </p>
         </div>
-        <span className="shrink-0 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/45 text-emerald-300 text-[11px] font-mono font-black tabular-nums">
+        <span className="shrink-0 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-extrabold tabular-nums">
           {tree.unlockedCount}/{tree.totalCount}
         </span>
       </div>
 
-      {/* Interactive Vertical Neon SVG Skill Graph */}
-      <div className="relative mx-auto w-full max-w-[330px] rounded-2xl bg-[#050911] border border-white/[0.08] py-3 px-2 overflow-hidden">
-        {/* Subtle vertical starfield / ambient spine glow */}
-        <div className="pointer-events-none absolute inset-y-8 left-1/2 -translate-x-1/2 w-24 bg-gradient-to-b from-emerald-500/10 via-cyan-500/10 to-amber-500/10 blur-2xl" />
-
+      {/* Clean Studio Vertical Skill Graph */}
+      <div className="relative mx-auto w-full max-w-[330px] rounded-2xl bg-[var(--app-subtle,#F8FAFC)] border border-[var(--app-border,#E8EDF5)] py-3 px-2 overflow-hidden">
         <div className="relative w-full" style={{ height: 836 }}>
-          {/* Connecting SVG Curved Paths */}
           <svg
             viewBox="0 0 300 836"
             preserveAspectRatio="none"
@@ -219,9 +206,9 @@ export function HandstandSkillTree({
           >
             <defs>
               <linearGradient id={`treePathGrad_${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#39FF14" />
-                <stop offset="50%" stopColor="#06B6D4" />
-                <stop offset="100%" stopColor="#FACC15" />
+                <stop offset="0%" stopColor="#10B981" />
+                <stop offset="50%" stopColor="#0D5BFF" />
+                <stop offset="100%" stopColor="#F59E0B" />
               </linearGradient>
             </defs>
 
@@ -234,41 +221,28 @@ export function HandstandSkillTree({
 
               return (
                 <g key={node.id}>
-                  {/* Base dark track */}
                   <path
                     d={d}
                     fill="none"
-                    stroke="rgba(148, 163, 184, 0.22)"
-                    strokeWidth="3.5"
+                    stroke="#CBD5E1"
+                    strokeWidth="3"
                     strokeLinecap="round"
                   />
-                  {/* Lit neon path for unlocked / active progression */}
                   {isLit && (
-                    <>
-                      <path
-                        d={d}
-                        fill="none"
-                        stroke={`url(#treePathGrad_${uid})`}
-                        strokeWidth="6.5"
-                        strokeOpacity="0.22"
-                        strokeLinecap="round"
-                      />
-                      <path
-                        d={d}
-                        fill="none"
-                        stroke={`url(#treePathGrad_${uid})`}
-                        strokeWidth="3"
-                        strokeLinecap="round"
-                        strokeDasharray={nextNode.status === 'in_progress' ? '6 5' : undefined}
-                      />
-                    </>
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke={`url(#treePathGrad_${uid})`}
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                      strokeDasharray={nextNode.status === 'in_progress' ? '6 5' : undefined}
+                    />
                   )}
                 </g>
               );
             })}
           </svg>
 
-          {/* Interactive Skill Nodes */}
           {tree.nodes.map((node, idx) => {
             const coord = NODE_COORDS[idx];
             const isUnlocked = node.status === 'unlocked';
@@ -295,63 +269,53 @@ export function HandstandSkillTree({
                   type="button"
                   onClick={() => setSelectedNode(node)}
                   aria-label={`${node.title} (${statusMeta(node.status).label})`}
-                  className={`relative w-12 h-12 rounded-2xl border-2 flex items-center justify-center transition-all active:scale-95 ${
+                  className={`relative w-12 h-12 rounded-2xl border-2 flex items-center justify-center transition-transform active:scale-95 ${
                     isUnlocked
-                      ? 'bg-[#0B1814] text-zinc-950'
+                      ? 'bg-[#10B981] border-[#10B981] text-white'
                       : isInProgress
-                        ? 'bg-[#091522] text-cyan-200 animate-pulse'
-                        : 'bg-zinc-950/90 border-white/15 text-zinc-500 hover:border-white/30'
+                        ? 'bg-[#0D5BFF] border-[#0D5BFF] text-white'
+                        : 'bg-[var(--app-surface,#FFFFFF)] border-[#CBD5E1] text-[#9CA3AF]'
                   }`}
-                  style={
-                    isUnlocked
-                      ? {
-                          borderColor: node.colorHex,
-                          background: `linear-gradient(135deg, ${node.colorHex}, #06B6D4)`,
-                          boxShadow: `0 0 20px ${node.colorHex}66`,
-                        }
-                      : isInProgress
-                        ? {
-                            borderColor: node.colorHex,
-                            boxShadow: `0 0 18px ${node.colorHex}55`,
-                          }
-                        : undefined
-                  }
                 >
                   {isFinal ? (
-                    <Crown size={20} strokeWidth={2.3} />
+                    <Crown size={20} strokeWidth={2.2} />
                   ) : isUnlocked ? (
                     <CheckCircle2 size={20} strokeWidth={2.4} />
                   ) : isInProgress ? (
-                    <Flame size={19} strokeWidth={2.2} style={{ color: node.colorHex }} />
+                    <Flame size={19} strokeWidth={2.2} />
                   ) : (
                     <Lock size={16} strokeWidth={2} />
                   )}
 
-                  <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-[#090F1B] border border-white/20 text-[9px] font-mono font-black text-zinc-200 flex items-center justify-center tabular-nums">
+                  <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] text-[10px] font-bold text-[var(--app-text,#111827)] flex items-center justify-center tabular-nums shadow-sm">
                     {node.tier}
                   </span>
                 </button>
 
-                {/* Floating Label Card */}
                 <button
                   type="button"
                   onClick={() => setSelectedNode(node)}
                   className={`absolute ${
                     node.align === 'center' ? labelSideClass : `top-1/2 -translate-y-1/2 ${labelSideClass}`
-                  } w-[132px] px-2 py-1 rounded-xl bg-[#0A111D]/92 border transition-colors ${
+                  } w-[132px] px-2.5 py-1.5 rounded-xl bg-[var(--app-surface,#FFFFFF)] border shadow-sm transition-colors ${
                     isUnlocked
-                      ? 'border-emerald-400/35 hover:border-emerald-300'
+                      ? 'border-emerald-200'
                       : isInProgress
-                        ? 'border-cyan-400/45 hover:border-cyan-300'
-                        : 'border-white/[0.08] opacity-75 hover:opacity-100'
+                        ? 'border-[#0D5BFF]/40'
+                        : 'border-[var(--app-border,#E8EDF5)] opacity-80'
                   }`}
                 >
-                  <p className="text-[11px] font-extrabold text-zinc-100 leading-tight truncate">
+                  <p className="text-[11px] font-bold text-[var(--app-text,#111827)] leading-tight truncate">
                     {node.title}
                   </p>
                   <p
-                    className="text-[9px] font-mono font-bold truncate mt-0.5"
-                    style={{ color: isUnlocked || isInProgress ? node.colorHex : '#71717A' }}
+                    className={`text-[10px] font-semibold truncate mt-0.5 ${
+                      isUnlocked
+                        ? 'text-[#10B981]'
+                        : isInProgress
+                          ? 'text-[#0D5BFF]'
+                          : 'text-[var(--app-text-muted,#9CA3AF)]'
+                    }`}
                   >
                     {statusMeta(node.status).label}
                   </p>
@@ -362,8 +326,8 @@ export function HandstandSkillTree({
         </div>
       </div>
 
-      <p className="text-[11px] text-zinc-400 text-center">
-        Tap any node to inspect its unlock requirement &amp; key drills.
+      <p className="text-xs text-[var(--app-text-secondary,#6B7280)] text-center">
+        Tap any node to inspect its unlock requirement and key drills.
       </p>
 
       {drawerNode && typeof document !== 'undefined'

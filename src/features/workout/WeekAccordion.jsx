@@ -23,76 +23,71 @@ export const WeekAccordion = memo(function WeekAccordion({
 
   return (
     <div
-      className={`cv-list-item rounded-2xl border transition-colors duration-150 overflow-hidden ${
+      className={`cv-list-item rounded-2xl border overflow-hidden transition-colors bg-[var(--app-surface,#FFFFFF)] ${
         isCurrentWeek
-          ? 'bg-[#0C1624]/95 border-neon/45 shadow-[0_0_20px_rgba(57,255,20,0.08)]'
-          : isAllCompleted
-            ? 'bg-[#0A131C]/85 border-emerald-500/30'
-            : 'bg-[#090E17]/75 border-white/[0.08]'
+          ? 'border-[#0D5BFF]/45 shadow-[0_2px_12px_rgba(13,91,255,0.06)]'
+          : 'border-[var(--app-border,#E8EDF5)]'
       }`}
     >
       {/* Accordion Header */}
       <button
         type="button"
         onClick={() => onToggle(weekNumber)}
-        className="w-full min-h-[54px] px-3.5 py-3 flex items-center justify-between gap-2 text-left hover:bg-white/[0.03] active:bg-white/[0.05] transition-colors"
+        className="w-full min-h-[58px] px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[var(--app-subtle,#F8FAFC)] transition-colors"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div
-            className={`flex items-center justify-center w-8 h-8 rounded-xl font-mono text-xs font-black border shrink-0 ${
+            className={`flex items-center justify-center w-9 h-9 rounded-xl text-xs font-extrabold shrink-0 tabular-nums ${
               isCurrentWeek
-                ? 'bg-neon/20 border-neon/60 text-neon'
+                ? 'bg-[#0D5BFF] text-white'
                 : isAllCompleted
-                  ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
-                  : 'bg-zinc-900 border-white/10 text-zinc-400'
+                  ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                  : 'bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)]'
             }`}
           >
-            {isFullyLocked ? <Lock size={13} /> : `W${weekNumber}`}
+            {isFullyLocked ? <Lock size={14} /> : `W${weekNumber}`}
           </div>
 
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-sm font-bold text-zinc-100">Week {weekNumber}</span>
-              <span className="text-[10px] font-mono text-zinc-500">• P{phaseNum}</span>
-
-              {isCurrentWeek && (
-                <span className="inline-flex items-center gap-1 text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded-full bg-neon/15 text-neon border border-neon/40">
-                  <span className="w-1.5 h-1.5 rounded-full bg-neon animate-pulse" />
-                  <span>Active</span>
-                </span>
-              )}
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-bold text-[var(--app-text,#111827)]">
+                Week {weekNumber}
+              </span>
+              <span className="text-xs font-medium text-[var(--app-text-muted,#9CA3AF)]">
+                Phase {phaseNum}
+              </span>
 
               {isAllCompleted && (
-                <span className="text-[9px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-500/40 inline-flex items-center gap-1">
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                   <CheckCircle2 size={10} /> Done
                 </span>
               )}
             </div>
 
             <div className="flex items-center gap-2 mt-1">
-              <div className="w-20 h-1.5 rounded-full bg-zinc-900 overflow-hidden">
+              <div className="w-20 h-1.5 rounded-full bg-[var(--app-subtle,#E8EDF5)] overflow-hidden">
                 <div
                   className={`h-full rounded-full ${
-                    isAllCompleted ? 'bg-emerald-400' : 'bg-gradient-to-r from-cyan-400 to-neon'
+                    isAllCompleted ? 'bg-emerald-500' : 'bg-[#0D5BFF]'
                   }`}
                   style={{ width: `${pct}%` }}
                 />
               </div>
-              <span className="text-[10px] font-mono text-zinc-400">
+              <span className="text-[11px] font-medium text-[var(--app-text-secondary,#6B7280)] tabular-nums">
                 {completedCount}/{days.length} days
               </span>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 text-zinc-400 shrink-0">
+        <div className="flex items-center text-[var(--app-text-muted,#9CA3AF)] shrink-0">
           {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
         </div>
       </button>
 
       {/* Accordion Body */}
       {isOpen && (
-        <div className="px-3 pb-3 pt-1.5 space-y-2 border-t border-white/[0.07]">
+        <div className="px-3 pb-3 pt-2 space-y-2 border-t border-[var(--app-border,#EDF0F5)]">
           {days.map((dayInfo, idx) => (
             <DayListItem key={dayInfo.day} dayInfo={dayInfo} status={statuses[idx]} />
           ))}

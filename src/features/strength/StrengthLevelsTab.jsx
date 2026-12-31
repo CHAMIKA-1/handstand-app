@@ -11,7 +11,6 @@ import {
   Lock,
   Play,
   RotateCcw,
-  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -23,10 +22,10 @@ import {
 import { useLanguage } from '../i18n/LanguageContext';
 
 const CYCLE_SHORT = {
-  1: { label: 'Push', dot: 'bg-orange-400' },
-  2: { label: 'Pull', dot: 'bg-cyan-400' },
-  3: { label: 'Legs', dot: 'bg-violet-400' },
-  4: { label: 'Rec', dot: 'bg-emerald-400' },
+  1: { label: 'Push', dot: 'bg-[#0D5BFF]' },
+  2: { label: 'Pull', dot: 'bg-[#0284C7]' },
+  3: { label: 'Legs', dot: 'bg-[#D97706]' },
+  4: { label: 'Rec', dot: 'bg-[#10B981]' },
 };
 
 function ExperiencedStartModal({ open, loading, onConfirm, onClose }) {
@@ -43,52 +42,52 @@ function ExperiencedStartModal({ open, loading, onConfirm, onClose }) {
 
   const content = (
     <div
-      className="fixed inset-0 z-[9999] bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-[9999] bg-black/55 backdrop-blur-sm flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Start at Level 2 Confirmation"
     >
-      <div className="relative w-full max-w-sm strength-card rounded-3xl p-5 border border-cyan-400/45 space-y-4 celebration-modal-in">
+      <div className="relative w-full max-w-sm bg-white rounded-[24px] p-5 border border-[#E8EDF5] shadow-2xl space-y-4 text-[#111827]">
         <button
           type="button"
           onClick={onClose}
           disabled={loading}
           aria-label="Close confirmation"
-          className="absolute top-3.5 right-3.5 w-8 h-8 rounded-xl bg-zinc-900 border border-white/10 text-zinc-400 hover:text-white flex items-center justify-center"
+          className="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#F1F4F9] text-[#6B7280] hover:text-[#111827] flex items-center justify-center"
         >
           <X size={15} />
         </button>
 
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-500 text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_18px_rgba(6,182,212,0.4)]">
-            <Dumbbell size={21} strokeWidth={2.3} />
+          <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#0D5BFF] flex items-center justify-center shrink-0">
+            <Dumbbell size={20} strokeWidth={2.2} />
           </div>
           <div>
-            <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-300">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#0D5BFF]">
               Experienced Lifter Fast-Track
             </p>
-            <h3 className="text-base font-black text-zinc-50 leading-tight">
+            <h3 className="text-base font-extrabold text-[#111827] leading-tight">
               Start at Level 2 (Day 29)?
             </h3>
           </div>
         </div>
 
-        <div className="space-y-2 text-xs text-zinc-300 leading-relaxed">
+        <div className="space-y-2 text-xs text-[#6B7280] leading-relaxed">
           <p>
-            Jumps your active program directly to <strong className="text-cyan-200">Level 2: Hypertrophy Volume (Day 29 — Push)</strong> with{' '}
-            <span className="font-mono text-zinc-100">4 sets × 10–14 reps</span>.
+            Jumps your active program directly to <strong className="text-[#111827]">Level 2: Hypertrophy Volume (Day 29 — Push)</strong> with{' '}
+            <span className="font-bold text-[#111827]">4 sets × 10–14 reps</span>.
           </p>
-          <p className="rounded-xl bg-[#070C15] border border-white/10 p-2.5 text-[11px] text-zinc-400">
+          <p className="rounded-xl bg-[#F8FAFC] border border-[#E8EDF5] p-3 text-[11px] text-[#6B7280]">
             Level 1 (Days 1–28) remains available anytime in safe Replay Mode. Your XP stays strictly tied to real logged workouts.
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 pt-1">
+        <div className="grid grid-cols-2 gap-2.5 pt-1">
           <button
             type="button"
             onClick={onClose}
             disabled={loading}
-            className="min-h-[42px] rounded-xl bg-zinc-900 border border-white/12 text-zinc-200 font-bold text-xs hover:bg-zinc-800 transition-colors"
+            className="h-11 rounded-full bg-[#F1F4F9] text-[#111827] font-bold text-xs hover:bg-[#E8EDF5] transition-colors"
           >
             Stay at Day 1
           </button>
@@ -96,7 +95,7 @@ function ExperiencedStartModal({ open, loading, onConfirm, onClose }) {
             type="button"
             onClick={onConfirm}
             disabled={loading}
-            className="min-h-[42px] rounded-xl bg-gradient-to-r from-[#06B6D4] to-[#38BDF8] text-zinc-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-[0_0_18px_rgba(6,182,212,0.35)] disabled:opacity-60"
+            className="h-11 rounded-full bg-gradient-to-r from-[#00B4FF] to-[#0D5BFF] text-white font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-60"
           >
             {loading ? (
               <>
@@ -104,10 +103,7 @@ function ExperiencedStartModal({ open, loading, onConfirm, onClose }) {
                 <span>Unlocking...</span>
               </>
             ) : (
-              <>
-                <Sparkles size={14} />
-                <span>Start Day 29</span>
-              </>
+              <span>Start Day 29</span>
             )}
           </button>
         </div>
@@ -165,70 +161,68 @@ export function StrengthLevelsTab({
 
   return (
     <div className="space-y-4">
-      {/* Overall 6-Level Progression Banner */}
-      <div className="strength-card rounded-2xl p-4 border border-amber-500/35 space-y-3 relative overflow-hidden">
-        <div className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-amber-500/15 blur-2xl" />
-
-        <div className="relative flex items-center justify-between gap-2">
+      {/* Clean White Overall 6-Level Progression Banner */}
+      <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] space-y-3">
+        <div className="flex items-center justify-between gap-2">
           <div>
-            <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#0D5BFF]">
               {t('strength.levelsEyebrow')}
             </p>
-            <h2 className="text-base font-black text-zinc-50 leading-tight mt-0.5">
+            <h2 className="text-base font-extrabold text-[var(--app-text,#111827)] leading-tight mt-0.5">
               {t('strength.levelsTitle')}
             </h2>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/45 text-amber-200 text-[11px] font-mono font-black tabular-nums">
+          <span className="px-2.5 py-1 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#0D5BFF] text-xs font-extrabold tabular-nums">
             Day {unlockedDay} / {TOTAL_STRENGTH_DAYS}
           </span>
         </div>
 
-        <div className="relative space-y-1">
-          <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400 tabular-nums">
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs text-[var(--app-text-secondary,#6B7280)] tabular-nums">
             <span>
               Level {currentLevelNum} of 6 • {getLevelForStrengthDay(unlockedDay).name}
             </span>
-            <span className="text-emerald-300 font-bold">
+            <span className="text-[#10B981] font-bold">
               {totalCompletedCount}/{TOTAL_STRENGTH_DAYS} ({overallPct}%)
             </span>
           </div>
-          <div className="h-2 rounded-full bg-zinc-900 overflow-hidden border border-white/5">
+          <div className="h-2 rounded-full bg-[var(--app-subtle,#E8EDF5)] overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#F97316] via-[#F59E0B] to-[#39FF14] transition-all duration-500"
+              className="h-full rounded-full bg-gradient-to-r from-[#00B4FF] to-[#0D5BFF] transition-all duration-500"
               style={{ width: `${Math.max(overallPct, 2)}%` }}
             />
           </div>
         </div>
 
-        <div className="relative flex items-center gap-3 text-[10px] font-mono text-zinc-400 flex-wrap">
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-orange-400" /> Push
+        <div className="flex items-center gap-3 text-[11px] font-medium text-[var(--app-text-secondary,#6B7280)] flex-wrap">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#0D5BFF]" /> Push
           </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-cyan-400" /> Pull
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#0284C7]" /> Pull
           </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-violet-400" /> Legs
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#D97706]" /> Legs
           </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" /> Recovery
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#10B981]" /> Recovery
           </span>
         </div>
       </div>
 
-      {/* Endless Mastery Mode Banner (After Day 168 Complete) */}
+      {/* Endless Mastery Mode Banner */}
       {endlessMasteryUnlocked && (
-        <div className="rounded-2xl p-4 bg-gradient-to-r from-yellow-400/20 via-[#151220] to-emerald-500/20 border border-yellow-400/55 flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-yellow-300 to-amber-500 text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_18px_rgba(250,204,21,0.4)]">
-            <Crown size={21} strokeWidth={2.3} />
+        <div className="rounded-2xl p-4 bg-[#FFFBEB] border border-[#FDE68A] flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-[#FEF3C7] text-[#D97706] flex items-center justify-center shrink-0">
+            <Crown size={20} strokeWidth={2.2} />
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] font-mono font-black uppercase tracking-wider text-yellow-300">
-              All 168 Days Conquered
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#D97706]">
+              All 168 Days Completed
             </p>
-            <h3 className="text-sm font-black text-zinc-50">Endless Mastery Mode Unlocked</h3>
-            <p className="text-[11px] text-zinc-300 mt-0.5">
-              Tap any Level 1–6 day below to replay sessions and keep pushing your PRs and tonnage.
+            <h3 className="text-sm font-extrabold text-[#111827]">Endless Mastery Mode Unlocked</h3>
+            <p className="text-xs text-[#6B7280] mt-0.5">
+              Tap any Level 1–6 day below to replay sessions and keep progressing.
             </p>
           </div>
         </div>
@@ -239,28 +233,28 @@ export function StrengthLevelsTab({
         <button
           type="button"
           onClick={() => setConfirmL2Open(true)}
-          className="w-full text-left rounded-2xl px-3.5 py-3 bg-gradient-to-r from-cyan-500/14 via-[#091220] to-blue-500/14 border border-cyan-400/40 hover:border-cyan-300 flex items-center justify-between gap-2.5 transition-all active:scale-[0.99]"
+          className="w-full text-left rounded-2xl px-4 py-3.5 bg-[#EFF6FF] border border-[#BFDBFE] hover:bg-[#DBEAFE]/70 flex items-center justify-between gap-2.5 transition-colors"
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-cyan-500/18 border border-cyan-400/45 text-cyan-300 flex items-center justify-center shrink-0">
-              <Flame size={15} />
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-full bg-white text-[#0D5BFF] flex items-center justify-center shrink-0">
+              <Flame size={16} />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-extrabold text-zinc-100 leading-snug">
+              <p className="text-xs font-extrabold text-[#111827] leading-snug">
                 {t('strength.experiencedPrompt')}
               </p>
-              <p className="text-[10px] text-cyan-300 font-mono mt-0.5">
+              <p className="text-[11px] text-[#0D5BFF] font-semibold mt-0.5">
                 {t('strength.experiencedCta')}
               </p>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 text-[10px] font-mono font-bold shrink-0">
-            L2 →
+          <span className="px-2.5 py-1 rounded-full bg-[#0D5BFF] text-white text-[11px] font-bold shrink-0">
+            L2
           </span>
         </button>
       )}
 
-      {/* 6 Level Accordion Roadmap Cards */}
+      {/* 6 Clean White Level Accordion Roadmap Cards */}
       <div className="space-y-3">
         {STRENGTH_LEVELS.map((lvl) => {
           const days = Array.from(
@@ -277,47 +271,34 @@ export function StrengthLevelsTab({
           return (
             <div
               key={lvl.level}
-              className={`strength-card rounded-2xl border overflow-hidden transition-all ${
+              className={`rounded-2xl bg-[var(--app-surface,#FFFFFF)] border overflow-hidden transition-colors shadow-[0_2px_10px_rgba(15,23,42,0.03)] ${
                 isCurrentLevel
-                  ? 'border-amber-400/55 shadow-[0_0_22px_rgba(245,158,11,0.14)]'
+                  ? 'border-[#0D5BFF]/45'
                   : isLevelDone
-                    ? 'border-emerald-400/40'
-                    : isLevelUnlocked
-                      ? 'border-white/15'
-                      : 'border-white/[0.08] opacity-85'
+                    ? 'border-emerald-200'
+                    : 'border-[var(--app-border,#E8EDF5)]'
               }`}
             >
               {/* Accordion Header */}
               <button
                 type="button"
                 onClick={() => setOpenLevel((prev) => (prev === lvl.level ? null : lvl.level))}
-                className="w-full p-4 text-left flex items-center justify-between gap-3 hover:bg-white/[0.02] transition-colors"
+                className="w-full p-4 text-left flex items-center justify-between gap-3 hover:bg-[var(--app-subtle,#F8FAFC)] transition-colors"
               >
                 <div className="flex items-start gap-3 min-w-0">
                   <div
-                    className="w-10 h-10 rounded-xl flex items-center justify-center font-mono font-black text-sm shrink-0 border"
-                    style={
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-sm shrink-0 tabular-nums ${
                       isLevelDone
-                        ? {
-                            backgroundColor: 'rgba(16,185,129,0.18)',
-                            borderColor: 'rgba(52,211,153,0.55)',
-                            color: '#6EE7B7',
-                          }
-                        : isLevelUnlocked
-                          ? {
-                              backgroundColor: `${lvl.accentHex}22`,
-                              borderColor: `${lvl.accentHex}88`,
-                              color: lvl.accentHex,
-                            }
-                          : {
-                              backgroundColor: 'rgba(24,24,27,0.9)',
-                              borderColor: 'rgba(255,255,255,0.1)',
-                              color: '#71717A',
-                            }
-                    }
+                        ? 'bg-emerald-50 border border-emerald-200 text-[#10B981]'
+                        : isCurrentLevel
+                          ? 'bg-[#0D5BFF] text-white'
+                          : isLevelUnlocked
+                            ? 'bg-[#EFF6FF] border border-[#BFDBFE] text-[#0D5BFF]'
+                            : 'bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-muted,#9CA3AF)]'
+                    }`}
                   >
                     {isLevelDone ? (
-                      <Check size={18} strokeWidth={3} />
+                      <Check size={18} strokeWidth={2.8} />
                     ) : isLevelUnlocked ? (
                       `L${lvl.level}`
                     ) : (
@@ -327,62 +308,49 @@ export function StrengthLevelsTab({
 
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span
-                        className="text-[10px] font-mono font-black uppercase tracking-wider"
-                        style={{ color: isLevelUnlocked ? lvl.accentHex : '#71717A' }}
-                      >
+                      <span className="text-[11px] font-bold text-[#0D5BFF] tabular-nums">
                         Level {lvl.level} • Days {lvl.startDay}–{lvl.endDay}
                       </span>
                       {isCurrentLevel && (
-                        <span className="px-1.5 py-[1px] rounded-full bg-amber-500/20 border border-amber-400/55 text-[8px] font-mono font-black text-amber-200 uppercase">
-                          ACTIVE
+                        <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[10px] font-bold text-[#0D5BFF]">
+                          Active
                         </span>
                       )}
                     </div>
 
-                    <h3 className="text-sm font-black text-zinc-50 leading-snug mt-0.5 truncate">
+                    <h3 className="text-sm font-extrabold text-[var(--app-text,#111827)] leading-snug mt-0.5 truncate">
                       {t(lvl.nameKey)}
                     </h3>
 
-                    <div className="flex items-center gap-1.5 flex-wrap mt-1 text-[10px] font-mono text-zinc-400">
-                      <span>
-                        {lvl.baseSets === lvl.compoundSets
-                          ? `${lvl.baseSets} sets`
-                          : `${lvl.baseSets}–${lvl.compoundSets} sets`}{' '}
-                        × {lvl.repsMin}–{lvl.repsMax}
-                      </span>
-                      <span>•</span>
-                      <span>{lvl.restSeconds}s rest</span>
-                      {lvl.tempoBadge && (
-                        <>
-                          <span>•</span>
-                          <span style={{ color: lvl.secondaryHex }}>{lvl.tempoBadge}</span>
-                        </>
-                      )}
-                    </div>
+                    <p className="text-[11px] font-medium text-[var(--app-text-secondary,#6B7280)] mt-0.5 tabular-nums">
+                      {lvl.baseSets === lvl.compoundSets
+                        ? `${lvl.baseSets} sets`
+                        : `${lvl.baseSets}–${lvl.compoundSets} sets`}{' '}
+                      × {lvl.repsMin}–{lvl.repsMax} • {lvl.restSeconds}s rest
+                    </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] font-mono font-bold text-zinc-300 tabular-nums">
+                  <span className="text-xs font-bold text-[var(--app-text-secondary,#6B7280)] tabular-nums">
                     {doneInLevel}/28
                   </span>
                   {isExpanded ? (
-                    <ChevronUp size={16} className="text-zinc-400" />
+                    <ChevronUp size={16} className="text-[var(--app-text-muted,#9CA3AF)]" />
                   ) : (
-                    <ChevronDown size={16} className="text-zinc-500" />
+                    <ChevronDown size={16} className="text-[var(--app-text-muted,#9CA3AF)]" />
                   )}
                 </div>
               </button>
 
-              {/* Expanded 28-Day Grid (7 Cycles × 4 Days) */}
+              {/* Expanded 28-Day Grid */}
               {isExpanded && (
-                <div className="px-4 pb-4 pt-1 border-t border-white/[0.07] space-y-3">
-                  <p className="text-[11px] text-zinc-400 leading-snug pt-2">
+                <div className="px-4 pb-4 pt-2 border-t border-[var(--app-border,#EDF0F5)] space-y-3">
+                  <p className="text-xs text-[var(--app-text-secondary,#6B7280)] leading-snug">
                     {lvl.intensityCue}
                   </p>
 
-                  <div className="grid grid-cols-4 gap-1.5">
+                  <div className="grid grid-cols-4 gap-2">
                     {days.map((dayNum) => {
                       const cycleNum = getCycleDayForStrengthDay(dayNum);
                       const cycleMeta = CYCLE_SHORT[cycleNum] || CYCLE_SHORT[1];
@@ -397,42 +365,35 @@ export function StrengthLevelsTab({
                           type="button"
                           disabled={isLocked}
                           onClick={() => onSelectDay?.(dayNum)}
-                          className={`rounded-xl p-2 border text-left flex flex-col justify-between min-h-[54px] transition-all ${
+                          className={`rounded-xl p-2 border text-left flex flex-col justify-between min-h-[54px] transition-colors ${
                             isActive
-                              ? 'bg-gradient-to-br from-amber-500/25 to-orange-500/15 border-amber-400 text-zinc-50 shadow-[0_0_14px_rgba(245,158,11,0.28)]'
+                              ? 'bg-[#0D5BFF] border-[#0D5BFF] text-white'
                               : isCompleted
                                 ? isViewing
-                                  ? 'bg-cyan-500/20 border-cyan-400 text-cyan-100'
-                                  : 'bg-emerald-500/12 border-emerald-400/35 text-emerald-100 hover:border-emerald-300'
-                                : 'bg-[#070C14]/75 border-white/[0.06] text-zinc-600 cursor-not-allowed'
+                                  ? 'bg-[#EFF6FF] border-[#0D5BFF] text-[#0D5BFF]'
+                                  : 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100/70'
+                                : 'bg-[var(--app-subtle,#F8FAFC)] border-[var(--app-border,#E8EDF5)] text-[var(--app-text-muted,#9CA3AF)] cursor-not-allowed'
                           }`}
-                          title={
-                            isLocked
-                              ? `Locked — Complete Day ${unlockedDay} first`
-                              : isCompleted
-                                ? `Day ${dayNum} (${cycleMeta.label}) — Tap for Replay Mode`
-                                : `Day ${dayNum} (${cycleMeta.label}) — Active Unlocked Day`
-                          }
                         >
                           <div className="flex items-center justify-between gap-1">
-                            <span className="text-[11px] font-mono font-black tabular-nums">
+                            <span className="text-xs font-extrabold tabular-nums">
                               D{dayNum}
                             </span>
                             {isCompleted ? (
-                              <Check size={11} strokeWidth={3} className="text-emerald-400 shrink-0" />
+                              <Check size={11} strokeWidth={3} className="text-[#10B981] shrink-0" />
                             ) : isActive ? (
-                              <Play size={10} fill="currentColor" className="text-amber-300 shrink-0" />
+                              <Play size={10} fill="currentColor" className="text-white shrink-0" />
                             ) : (
-                              <Lock size={10} className="text-zinc-600 shrink-0" />
+                              <Lock size={10} className="opacity-60 shrink-0" />
                             )}
                           </div>
                           <div className="flex items-center gap-1 mt-1">
                             <span
                               className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                isLocked ? 'bg-zinc-700' : cycleMeta.dot
+                                isActive ? 'bg-white' : isLocked ? 'bg-[#CBD5E1]' : cycleMeta.dot
                               }`}
                             />
-                            <span className="text-[9px] font-mono truncate opacity-90">
+                            <span className="text-[10px] font-semibold truncate">
                               {cycleMeta.label}
                             </span>
                           </div>
@@ -442,9 +403,9 @@ export function StrengthLevelsTab({
                   </div>
 
                   {isLevelUnlocked && (
-                    <p className="text-[10px] font-mono text-zinc-500 flex items-center gap-1.5">
-                      <RotateCcw size={10} className="text-cyan-400 shrink-0" />
-                      <span>Tap any completed day to open it safely in Replay / Practice Mode.</span>
+                    <p className="text-[11px] text-[var(--app-text-secondary,#6B7280)] flex items-center gap-1.5">
+                      <RotateCcw size={11} className="text-[#0D5BFF] shrink-0" />
+                      <span>Tap any completed day to open it safely in Replay Mode.</span>
                     </p>
                   )}
                 </div>

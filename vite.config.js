@@ -9,11 +9,13 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: [
-        'custom-logo.png',
+        'images/app-logo.png',
+        'images/splash-bg.jpeg',
+        'images/day-header.jpeg',
+        'images/challenge-handstand.jpeg',
+        'images/challenge-strength.jpeg',
+        'images/gear-banner.jpeg',
         'favicon.png',
-        'icon-192.png',
-        'icon-512.png',
-        'icon-maskable-512.png',
         'apple-touch-icon.png',
       ],
       manifest: {
@@ -21,27 +23,27 @@ export default defineConfig({
         short_name: 'Handstand Pro',
         description:
           '6-Month Handstand & Strength — Daily progressive calisthenics, strength cycle & recovery tracker',
-        theme_color: '#000000',
-        background_color: '#000000',
+        theme_color: '#FFFFFF',
+        background_color: '#F5F7FA',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',
         scope: '/',
         icons: [
           {
-            src: '/icon-192.png',
+            src: '/images/app-logo.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/icon-512.png',
+            src: '/images/app-logo.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/icon-maskable-512.png',
+            src: '/images/app-logo.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
@@ -49,7 +51,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,json,webp}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,json,webp,jpeg,jpg}'],
         navigateFallback: 'index.html',
         skipWaiting: true,
         clientsClaim: true,

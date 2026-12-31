@@ -2,17 +2,11 @@ import { Suspense, lazy, useState, useMemo, useEffect, useCallback } from 'react
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
-  CheckCircle2,
   ChevronRight,
   Compass,
-  Dumbbell,
-  Flame,
-  GitBranch,
   Layers,
   Moon,
-  ShieldAlert,
   Sun,
-  Target,
   Timer,
   X,
   Zap,
@@ -29,7 +23,6 @@ import {
   getLocalWorkoutLogs,
 } from '../strength/strengthRepo';
 import {
-  DAYS_PER_STRENGTH_LEVEL,
   TRAINING_SPLIT_MODES,
   getStrengthDayPlan,
 } from '../strength/strengthData';
@@ -61,6 +54,88 @@ const RoadmapScreen = lazy(() => import('../roadmap/RoadmapScreen'));
 const StreakFreezeModal = lazy(() => import('../../components/gamification/StreakFreezeModal'));
 const ExpressWorkoutModal = lazy(() => import('../../components/workout/ExpressWorkoutModal'));
 
+const FOCUS_FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'handstand', label: 'Handstand' },
+  { id: 'chest', label: 'Chest' },
+  { id: 'back', label: 'Back' },
+  { id: 'arms', label: 'Arms' },
+  { id: 'legs', label: 'Legs' },
+  { id: 'abs', label: 'Abs' },
+  { id: 'recovery', label: 'Recovery' },
+];
+
+const BODY_FOCUS_ROUTINES = [
+  {
+    id: 'focus-handstand',
+    category: 'handstand',
+    title: 'Handstand Foundation',
+    meta: '15 mins • 5 Exercises',
+    image: '/images/focus-handstand.jpeg',
+    difficulty: 2,
+    action: 'handstand',
+  },
+  {
+    id: 'focus-chest',
+    category: 'chest',
+    title: 'Chest & Push Power',
+    meta: '45 mins • 8 Exercises',
+    image: '/images/focus-chest.jpeg',
+    difficulty: 2,
+    action: 'strength',
+    focusCycle: 1,
+  },
+  {
+    id: 'focus-back',
+    category: 'back',
+    title: 'Back & Pull Sculpt',
+    meta: '45 mins • 8 Exercises',
+    image: '/images/focus-back.jpeg',
+    difficulty: 3,
+    action: 'strength',
+    focusCycle: 2,
+  },
+  {
+    id: 'focus-arms',
+    category: 'arms',
+    title: 'Arms & Forearm Grip',
+    meta: '40 mins • 8 Exercises',
+    image: '/images/focus-arms.jpeg',
+    difficulty: 2,
+    action: 'strength',
+    focusCycle: 2,
+  },
+  {
+    id: 'focus-legs',
+    category: 'legs',
+    title: 'Leg & Glute Drive',
+    meta: '45 mins • 8 Exercises',
+    image: '/images/focus-legs.jpeg',
+    difficulty: 3,
+    action: 'strength',
+    focusCycle: 3,
+  },
+  {
+    id: 'focus-abs',
+    category: 'abs',
+    title: 'Core & Hollow Body',
+    meta: '10 mins • Express Core',
+    image: '/images/focus-abs.jpeg',
+    difficulty: 2,
+    action: 'express',
+  },
+  {
+    id: 'focus-recovery',
+    category: 'recovery',
+    title: 'Wrist & Mobility Flow',
+    meta: '15 mins • 4 Drills',
+    image: '/images/focus-recovery.jpeg',
+    difficulty: 1,
+    action: 'strength',
+    focusCycle: 4,
+  },
+];
+
 export function WorkoutScreen({ initialSubTab = 'today' }) {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -80,6 +155,7 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
   } = useProgression();
 
   const [subTab, setSubTab] = useState(initialSubTab === 'roadmap' ? 'roadmap' : 'today');
+  const [focusFilter, setFocusFilter] = useState('all');
   const [freestandingOpen, setFreestandingOpen] = useState(false);
   const [openWeek, setOpenWeek] = useState(1);
   const [isRestCompleting, setIsRestCompleting] = useState(false);
@@ -121,9 +197,10 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
       ...prev,
       strengthLogs: prev.strengthLogs.length ? prev.strengthLogs : localStrength,
       expressLogs: localExpress,
-      strengthProgression: prev.strengthProgression?.user_id === user.id
-        ? prev.strengthProgression
-        : localStrengthProg,
+      strengthProgression:
+        prev.strengthProgression?.user_id === user.id
+          ? prev.strengthProgression
+          : localStrengthProg,
     }));
 
     Promise.all([
@@ -211,7 +288,7 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
   );
 
   const todayStr = toLocalDateString();
-  const { handstandDoneToday, strengthDoneToday, trainedToday } = useMemo(() => {
+  const trainedToday = useMemo(() => {
     const hsToday = (workoutLogs || []).some(
       (l) => (l?.completed_on || (l?.completed_at ? toLocalDateString(l.completed_at) : null)) === todayStr
     );
@@ -221,11 +298,7 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
     const expToday = (extraStats.expressLogs || []).some(
       (l) => (l?.completed_on || (l?.completed_at ? toLocalDateString(l.completed_at) : null)) === todayStr
     );
-    return {
-      handstandDoneToday: hsToday || expToday,
-      strengthDoneToday: strToday,
-      trainedToday: hsToday || strToday || expToday,
-    };
+    return hsToday || strToday || expToday;
   }, [workoutLogs, extraStats.strengthLogs, extraStats.expressLogs, todayStr]);
 
   const strengthUnlockedDay = Number(extraStats.strengthProgression?.unlocked_day) || 1;
@@ -233,9 +306,11 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
     () => getStrengthDayPlan(strengthUnlockedDay),
     [strengthUnlockedDay]
   );
-  const strengthLevelPct = Math.round(
-    (strengthTodayPlan.dayInLevel / DAYS_PER_STRENGTH_LEVEL) * 100
-  );
+
+  const filteredFocusRoutines = useMemo(() => {
+    if (focusFilter === 'all') return BODY_FOCUS_ROUTINES;
+    return BODY_FOCUS_ROUTINES.filter((r) => r.category === focusFilter);
+  }, [focusFilter]);
 
   const splitMode =
     appProfile?.training_split_mode === TRAINING_SPLIT_MODES.COMBINED
@@ -260,6 +335,19 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
           ? t('split.amPmDesc')
           : t('split.combinedDesc'),
     });
+  };
+
+  const handleOpenFocusRoutine = (routine) => {
+    triggerSetHaptic();
+    if (routine.action === 'handstand') {
+      navigate(`/day/${unlockedDay}`);
+      return;
+    }
+    if (routine.action === 'express') {
+      setExpressOpen(true);
+      return;
+    }
+    navigate(routine.focusCycle ? `/strength?focusCycle=${routine.focusCycle}` : '/strength');
   };
 
   const handleCompleteRestDay = async (dayNumber) => {
@@ -350,26 +438,25 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
     !nudgeDismissed;
 
   return (
-    <div className="space-y-4 pb-6">
-      {/* Clean Top Segmented Sub-Tab Pill: Today | Roadmap & Skill Tree */}
+    <div className="space-y-5 pb-6">
+      {/* Clean Play Store / iOS Segmented Switch: Today | Roadmap */}
       <div
         role="tablist"
         aria-label="Handstand sections"
-        className="p-1 rounded-2xl bg-[#070B14]/95 border border-white/12 grid grid-cols-2 gap-1 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+        className="p-1 rounded-full bg-[var(--app-subtle,#EEF2F7)] grid grid-cols-2 gap-1"
       >
         <button
           type="button"
           role="tab"
           aria-selected={subTab === 'today'}
           onClick={() => setSubTab('today')}
-          className={`btn-spring min-h-[40px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+          className={`min-h-[38px] rounded-full text-xs font-bold transition-all ${
             subTab === 'today'
-              ? 'bg-gradient-to-r from-[#22C55E] to-[#39FF14] text-zinc-950 shadow-[0_0_16px_rgba(57,255,20,0.28)]'
-              : 'text-zinc-400 hover:text-zinc-100'
+              ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] shadow-sm'
+              : 'text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)]'
           }`}
         >
-          <Flame size={14} />
-          <span>{t('handstand.subToday')}</span>
+          {t('handstand.subToday')}
         </button>
 
         <button
@@ -380,14 +467,13 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
             setSubTab('roadmap');
             setFreestandingOpen(false);
           }}
-          className={`btn-spring min-h-[40px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+          className={`min-h-[38px] rounded-full text-xs font-bold transition-all ${
             subTab === 'roadmap'
-              ? 'bg-gradient-to-r from-[#06B6D4] to-[#38BDF8] text-zinc-950 shadow-[0_0_16px_rgba(6,182,212,0.3)]'
-              : 'text-zinc-400 hover:text-zinc-100'
+              ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] shadow-sm'
+              : 'text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)]'
           }`}
         >
-          <GitBranch size={14} />
-          <span className="truncate">{t('handstand.subRoadmap')}</span>
+          {t('v8.roadmapLink')}
         </button>
       </div>
 
@@ -397,12 +483,30 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
             <RoadmapScreen />
           </Suspense>
         </div>
+      ) : freestandingOpen ? (
+        /* Freestanding Hold Quick Timer View */
+        <div key="hold" className="space-y-3 animate-tab-enter">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setFreestandingOpen(false)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] text-xs font-bold text-[var(--app-text,#111827)]"
+            >
+              <ArrowLeft size={14} />
+              <span>{t('handstand.backToToday')}</span>
+            </button>
+            <span className="text-xs font-bold text-[#0D5BFF] inline-flex items-center gap-1">
+              <Timer size={13} />
+              <span>{t('workout.freestandingHold')}</span>
+            </span>
+          </div>
+          <FreestandingHoldView />
+        </div>
       ) : (
-        <div key="today" className="space-y-4 animate-tab-enter">
-          {/* Compact Personal Greeting Header (Avatar, Greeting, Streak/Freeze, Mon-Sun Strip) */}
+        <div key="today" className="space-y-5 animate-tab-enter">
+          {/* 1. Weekly Goal White Card */}
           <HomeGreetingHeader
             appProfile={appProfile}
-            streak={progression?.current_streak || 0}
             workoutLogs={workoutLogs}
             strengthLogs={extraStats.strengthLogs}
             expressLogs={extraStats.expressLogs}
@@ -411,172 +515,18 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
             onOpenFreeze={() => setFreezeOpen(true)}
           />
 
-          {/* V6: Compact "Today's Mission" AM/PM Home Hub Card */}
-          <section className="pro-card rounded-2xl p-3.5 border border-white/12 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <Target size={13} className="text-cyan-400 shrink-0" />
-                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-200 truncate">
-                  {t('v6.todaysMission')}
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleToggleSplitMode}
-                className="btn-spring inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.05] border border-white/12 hover:border-cyan-400/50 text-[10px] font-mono font-bold text-cyan-300 shrink-0"
-                title={
-                  splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
-                    ? t('split.amPmDesc')
-                    : t('split.combinedDesc')
-                }
-              >
-                {splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM ? (
-                  <Sun size={11} className="text-cyan-300" />
-                ) : (
-                  <Layers size={11} className="text-amber-300" />
-                )}
-                <span>
-                  {splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
-                    ? t('split.amPmShort')
-                    : t('split.combinedShort')}
-                </span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2">
-              {/* Row 1: AM / Part 1 — Handstand Target */}
-              <Link
-                to={
-                  currentDayInfo?.type === 'rest' || currentDayInfo?.type === 'test'
-                    ? `/day/${unlockedDay}`
-                    : `/day/${unlockedDay}?guided=1`
-                }
-                className={`btn-spring rounded-xl px-3 py-2.5 border flex items-center justify-between gap-2.5 transition-colors ${
-                  handstandDoneToday
-                    ? 'bg-emerald-500/[0.08] border-emerald-400/35'
-                    : 'bg-white/[0.03] border-white/10 hover:border-emerald-400/45'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span
-                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                      handstandDoneToday
-                        ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-300'
-                        : 'bg-emerald-500/12 border border-emerald-400/30 text-[#39FF14]'
-                    }`}
-                  >
-                    <Flame size={15} />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[9px] font-mono font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300">
-                        {splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
-                          ? t('v6.amTag')
-                          : t('v6.part1Tag')}
-                      </span>
-                      <span className="text-xs font-black text-zinc-100 truncate">
-                        Handstand • Day {unlockedDay}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-zinc-400 truncate mt-0.5">
-                      Phase {currentDayInfo?.phase || 1} — {currentDayInfo?.title || 'Skill Focus'}
-                    </p>
-                  </div>
-                </div>
-
-                {handstandDoneToday ? (
-                  <span className="animate-check-pop inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-mono font-bold shrink-0">
-                    <CheckCircle2 size={12} />
-                    <span>{t('v6.missionDone')}</span>
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-full bg-[#39FF14]/15 border border-[#39FF14]/45 text-[#39FF14] text-[10px] font-mono font-bold shrink-0">
-                    <span>{t('v6.missionStart')}</span>
-                    <ChevronRight size={12} />
-                  </span>
-                )}
-              </Link>
-
-              {/* Row 2: PM / Part 2 — Strength Target + Level Progress */}
-              <Link
-                to="/strength"
-                className={`btn-spring rounded-xl px-3 py-2.5 border flex items-center justify-between gap-2.5 transition-colors ${
-                  strengthDoneToday
-                    ? 'bg-emerald-500/[0.08] border-emerald-400/35'
-                    : 'bg-white/[0.03] border-white/10 hover:border-amber-400/45'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <span
-                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                      strengthDoneToday
-                        ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-300'
-                        : 'bg-amber-500/12 border border-amber-400/30 text-amber-300'
-                    }`}
-                  >
-                    <Dumbbell size={15} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[9px] font-mono font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 shrink-0">
-                        {splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
-                          ? t('v6.pmTag')
-                          : t('v6.part2Tag')}
-                      </span>
-                      <span className="text-xs font-black text-zinc-100 truncate">
-                        L{strengthTodayPlan.level} • Day {strengthTodayPlan.programDay} ({strengthTodayPlan.name})
-                      </span>
-                    </div>
-                    <div className="mt-1 space-y-1">
-                      <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-zinc-400">
-                        <span className="truncate">
-                          {t('v6.missionLevelProgress', {
-                            day: strengthTodayPlan.dayInLevel,
-                            level: strengthTodayPlan.level,
-                          })}
-                        </span>
-                        <span className="text-amber-300/90 font-bold tabular-nums shrink-0">
-                          {strengthLevelPct}%
-                        </span>
-                      </div>
-                      <div className="h-1.5 rounded-full bg-zinc-800/90 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-amber-400 to-cyan-400 transition-all duration-300"
-                          style={{ width: `${Math.max(4, strengthLevelPct)}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {strengthDoneToday ? (
-                  <span className="animate-check-pop inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-mono font-bold shrink-0">
-                    <CheckCircle2 size={12} />
-                    <span>{t('v6.missionDone')}</span>
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/45 text-amber-300 text-[10px] font-mono font-bold shrink-0">
-                    <span>{t('v6.missionStart')}</span>
-                    <ChevronRight size={12} />
-                  </span>
-                )}
-              </Link>
-            </div>
-          </section>
-
-          {/* V7: Smart Evening Streak-Saver Nudge (>= 18:00, streak >= 1, not trained today) */}
+          {/* Smart Evening Streak-Saver Nudge (>= 18:00, streak >= 1, not trained today) */}
           {showEveningNudge && (
-            <div className="rounded-2xl p-3.5 bg-gradient-to-r from-amber-500/18 via-[#181209] to-orange-500/14 border border-amber-400/45 shadow-[0_8px_24px_rgba(245,158,11,0.14)] flex items-center justify-between gap-2.5 animate-tab-enter">
+            <div className="rounded-2xl p-3.5 bg-[#FFFBEB] border border-[#FDE68A] flex items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-300 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-full bg-[#FEF3C7] text-[#D97706] flex items-center justify-center shrink-0">
                   <Moon size={16} strokeWidth={2.2} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-black text-amber-100 leading-tight truncate">
+                  <p className="text-xs font-extrabold text-[#111827] leading-tight truncate">
                     {t('v7.nudgeTitle', { streak: activeStreak })}
                   </p>
-                  <p className="text-[11px] text-amber-200/80 leading-snug truncate mt-0.5">
+                  <p className="text-[11px] text-[#6B7280] leading-snug truncate mt-0.5">
                     {t('v7.nudgeSub')}
                   </p>
                 </div>
@@ -589,16 +539,16 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
                     triggerSetHaptic();
                     setExpressOpen(true);
                   }}
-                  className="min-h-[34px] px-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-zinc-950 font-black text-[11px] inline-flex items-center gap-1 shadow-[0_0_14px_rgba(245,158,11,0.3)] hover:brightness-105 btn-spring"
+                  className="h-8 px-3 rounded-full bg-[#0D5BFF] text-white font-bold text-[11px] inline-flex items-center gap-1"
                 >
-                  <Zap size={12} fill="currentColor" />
+                  <Zap size={11} fill="currentColor" />
                   <span>{t('v7.nudgeCta')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setNudgeDismissed(true)}
-                  aria-label="Dismiss evening streak reminder"
-                  className="w-7 h-7 rounded-lg bg-black/40 border border-white/10 text-zinc-400 hover:text-zinc-100 flex items-center justify-center"
+                  aria-label="Dismiss reminder"
+                  className="w-7 h-7 rounded-full bg-white border border-[#E8EDF5] text-[#6B7280] flex items-center justify-center"
                 >
                   <X size={13} />
                 </button>
@@ -606,93 +556,178 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
             </div>
           )}
 
-          {freestandingOpen ? (
-            /* Freestanding Hold Quick Timer View */
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2 px-0.5">
-                <button
-                  type="button"
-                  onClick={() => setFreestandingOpen(false)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 border border-white/12 text-xs font-bold text-zinc-200 hover:border-cyan-400/50 transition-colors"
-                >
-                  <ArrowLeft size={13} />
-                  <span>{t('handstand.backToToday')}</span>
-                </button>
-                <span className="text-[11px] font-mono font-bold text-cyan-300 flex items-center gap-1">
-                  <Timer size={12} />
-                  <span>{t('workout.freestandingHold')}</span>
+          {/* 2. Swipeable Challenge Hero Carousel (Handstand + Strength) */}
+          <TodayCard
+            dayInfo={currentDayInfo}
+            completedCount={completedDays.length}
+            strengthTodayPlan={strengthTodayPlan}
+            onCompleteRestDay={handleCompleteRestDay}
+            onOpenRoadmap={() => setSubTab('roadmap')}
+            isRestCompleting={isRestCompleting}
+          />
+
+          {/* 3. Body Focus Quick Hub */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between px-0.5">
+              <h2 className="text-lg font-extrabold tracking-tight text-[var(--app-text,#111827)]">
+                {t('v8.bodyFocusTitle')}
+              </h2>
+              <button
+                type="button"
+                onClick={handleToggleSplitMode}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)] hover:text-[#0D5BFF] transition-colors"
+              >
+                {splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM ? (
+                  <Sun size={12} className="text-[#0D5BFF]" />
+                ) : (
+                  <Layers size={12} className="text-[#D97706]" />
+                )}
+                <span>
+                  {splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
+                    ? t('split.amPmShort')
+                    : t('split.combinedShort')}
                 </span>
-              </div>
-              <FreestandingHoldView />
+              </button>
             </div>
-          ) : (
-            <>
-              {/* Hero Today Handstand Card (+ Built-In Freestanding Hold Quick Timer) */}
-              <TodayCard
-                dayInfo={currentDayInfo}
-                progression={progression}
-                completedCount={completedDays.length}
-                onCompleteRestDay={handleCompleteRestDay}
-                onOpenFreestanding={() => setFreestandingOpen(true)}
-                isRestCompleting={isRestCompleting}
-              />
 
-              {/* Discreet Optional Placement Link (Day 1 zero-state only) */}
-              {showOptionalPlacementLink && (
-                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#090F1A]/80 border border-white/[0.08] text-[11px]">
-                  <span className="text-zinc-400 flex items-center gap-1.5 truncate">
-                    <Compass size={13} className="text-cyan-400 shrink-0" />
-                    <span className="truncate">{t('workout.placementPrompt')}</span>
-                  </span>
-                  <Link
-                    to="/placement"
-                    className="text-cyan-300 hover:text-cyan-200 font-bold shrink-0"
+            {/* Horizontal Filter Pills */}
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 pb-0.5">
+              {FOCUS_FILTERS.map((pill) => {
+                const active = focusFilter === pill.id;
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => {
+                      triggerSetHaptic();
+                      setFocusFilter(pill.id);
+                    }}
+                    className={`shrink-0 h-9 px-4 rounded-full text-xs border transition-colors ${
+                      active
+                        ? 'bg-[#EEF4FF] border-[#0D5BFF] text-[#0D5BFF] font-bold'
+                        : 'bg-[var(--app-subtle,#F1F4F9)] border-transparent text-[var(--app-text-secondary,#4B5563)] font-semibold hover:text-[var(--app-text,#111827)]'
+                    }`}
                   >
-                    {t('workout.placementLink')}
-                  </Link>
-                </div>
-              )}
+                    {pill.label}
+                  </button>
+                );
+              })}
+            </div>
 
-              {/* Compact Wrist Safety Notice */}
-              <div className="bg-[#090F1A]/70 border border-white/[0.08] rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
-                <ShieldAlert size={15} className="text-amber-400 shrink-0" />
-                <p className="text-[11px] text-zinc-400 leading-snug">
-                  <strong className="text-zinc-200">{t('workout.wristSafetyLabel')}</strong>{' '}
-                  {t('workout.wristSafetyText')}
+            {/* Clean Body Focus Routine List */}
+            <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] divide-y divide-[var(--app-border,#EDF0F5)] overflow-hidden shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
+              {filteredFocusRoutines.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleOpenFocusRoutine(item)}
+                  className="w-full p-3.5 flex items-center gap-3.5 text-left hover:bg-[var(--app-subtle,#F8FAFC)] transition-colors"
+                >
+                  <img
+                    src={item.image}
+                    alt={item.title}
+                    className="w-[76px] h-[76px] rounded-2xl object-cover shrink-0 bg-[#F1F4F9]"
+                  />
+
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <h3 className="text-[15px] font-bold text-[var(--app-text,#111827)] leading-snug truncate">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs font-medium text-[var(--app-text-secondary,#6B7280)] tabular-nums">
+                      {item.meta}
+                    </p>
+                    <div className="flex items-center gap-0.5 pt-0.5" aria-label={`Difficulty ${item.difficulty} of 3`}>
+                      {[1, 2, 3].map((lvl) => (
+                        <Zap
+                          key={lvl}
+                          size={13}
+                          strokeWidth={2}
+                          className={
+                            lvl <= item.difficulty
+                              ? 'text-[#0D5BFF] fill-[#0D5BFF]'
+                              : 'text-[#DDE3EC] fill-[#DDE3EC]'
+                          }
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <ChevronRight size={18} className="text-[var(--app-text-muted,#9CA3AF)] shrink-0" />
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* Compact Freestanding Hold Stopwatch Shortcut */}
+          <button
+            type="button"
+            onClick={() => {
+              triggerSetHaptic();
+              setFreestandingOpen(true);
+            }}
+            className="w-full rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--app-subtle,#F8FAFC)] transition-colors shadow-[0_2px_10px_rgba(15,23,42,0.03)]"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-full bg-[#EFF6FF] text-[#0D5BFF] flex items-center justify-center shrink-0">
+                <Timer size={18} strokeWidth={2.1} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[var(--app-text,#111827)] truncate">
+                  {t('workout.freestandingHold')}
+                </p>
+                <p className="text-xs text-[var(--app-text-secondary,#6B7280)] truncate">
+                  {t('workout.launchStopwatch')}
                 </p>
               </div>
+            </div>
+            <ChevronRight size={18} className="text-[var(--app-text-muted,#9CA3AF)] shrink-0" />
+          </button>
 
-              {/* Clean Collapsible 26-Week List (auto-expands active week only) */}
-              <div className="space-y-2.5 pt-1">
-                <div className="flex items-center justify-between px-1">
-                  <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-zinc-300">
-                    {t('workout.progressionPath')}
-                  </h3>
-                  <span className="text-[11px] font-mono text-emerald-300 font-bold tabular-nums">
-                    Day {unlockedDay} / 182
-                  </span>
-                </div>
-
-                <div className="space-y-2">
-                  {weeksData.map(({ weekNum, days }) => (
-                    <WeekAccordion
-                      key={weekNum}
-                      weekNumber={weekNum}
-                      days={days}
-                      isOpen={openWeek === weekNum}
-                      onToggle={handleToggleWeek}
-                      progression={progression}
-                      phaseTestResults={phaseTestResults}
-                    />
-                  ))}
-                </div>
-              </div>
-            </>
+          {/* Optional Placement Link (Day 1 zero-state only) */}
+          {showOptionalPlacementLink && (
+            <div className="flex items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] text-xs">
+              <span className="text-[var(--app-text-secondary,#6B7280)] flex items-center gap-1.5 truncate">
+                <Compass size={14} className="text-[#0D5BFF] shrink-0" />
+                <span className="truncate">{t('workout.placementPrompt')}</span>
+              </span>
+              <Link
+                to="/placement"
+                className="text-[#0D5BFF] font-bold shrink-0"
+              >
+                {t('workout.placementLink')}
+              </Link>
+            </div>
           )}
+
+          {/* Clean 26-Week Progression Path */}
+          <div className="space-y-2.5 pt-1">
+            <div className="flex items-center justify-between px-0.5">
+              <h3 className="text-base font-extrabold tracking-tight text-[var(--app-text,#111827)]">
+                {t('workout.progressionPath')}
+              </h3>
+              <span className="text-xs font-bold text-[#0D5BFF] tabular-nums">
+                Day {unlockedDay} / 182
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              {weeksData.map(({ weekNum, days }) => (
+                <WeekAccordion
+                  key={weekNum}
+                  weekNumber={weekNum}
+                  days={days}
+                  isOpen={openWeek === weekNum}
+                  onToggle={handleToggleWeek}
+                  progression={progression}
+                  phaseTestResults={phaseTestResults}
+                />
+              ))}
+            </div>
+          </div>
         </div>
       )}
 
-      {/* Celebratory Unlock Modal when completing Rest Day */}
+      {/* Celebratory Clean White Unlock Modal when completing Rest Day */}
       <HandstandUnlockModal
         open={Boolean(unlockModal)}
         completedDay={unlockModal?.completedDay}
@@ -713,7 +748,7 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
         onClose={() => setUnlockModal(null)}
       />
 
-      {/* 10-Min Express Mode Modal launched from Evening Streak-Saver Nudge */}
+      {/* 10-Min Express Mode Modal (Evening Nudge + Core Focus Card) */}
       {expressOpen && (
         <Suspense fallback={null}>
           <ExpressWorkoutModal
@@ -724,7 +759,7 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
         </Suspense>
       )}
 
-      {/* Weekly Streak Freeze Confirmation Modal (lazy-loaded on tap) */}
+      {/* Weekly Streak Freeze Confirmation Modal */}
       {freezeOpen && (
         <Suspense fallback={null}>
           <StreakFreezeModal

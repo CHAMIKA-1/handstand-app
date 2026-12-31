@@ -140,24 +140,26 @@ export function BulkProgressTab({
 
   return (
     <div className="space-y-4">
-      {/* Quick Log Body Weight (kg) Card */}
+      {/* Clean White Log Body Weight Form */}
       <form
         onSubmit={handleSubmit}
-        className="strength-card rounded-2xl p-4 border border-amber-500/30 space-y-3"
+        className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] space-y-3"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-[#F59E0B]">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#0D5BFF]">
             <Scale size={14} />
             <span>{t('strength.logWeight')}</span>
           </div>
-          <span className="text-[10px] font-mono text-zinc-500">0.1 kg precision</span>
+          <span className="text-[11px] font-medium text-[var(--app-text-muted,#9CA3AF)]">
+            0.1 kg precision
+          </span>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
           <div>
             <label
               htmlFor="bulk-weight-kg"
-              className="block text-[10px] font-mono uppercase tracking-wider text-zinc-400 mb-1"
+              className="block text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)] mb-1"
             >
               Weight (kg)
             </label>
@@ -171,14 +173,14 @@ export function BulkProgressTab({
               placeholder={kpis.current ? kpis.current.toFixed(1) : '62.5'}
               value={weightInput}
               onChange={(e) => setWeightInput(e.target.value)}
-              className="w-full min-h-[42px] rounded-xl bg-[#070C14] border border-white/15 px-3 text-sm font-mono font-bold text-zinc-50 focus:outline-none focus:border-[#F59E0B]"
+              className="w-full h-11 rounded-xl bg-[var(--app-subtle,#F8FAFC)] border border-[var(--app-border,#E8EDF5)] px-3 text-sm font-bold text-[var(--app-text,#111827)] focus:border-[#0D5BFF] tabular-nums"
             />
           </div>
 
           <div>
             <label
               htmlFor="bulk-weight-date"
-              className="block text-[10px] font-mono uppercase tracking-wider text-zinc-400 mb-1"
+              className="block text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)] mb-1"
             >
               Date
             </label>
@@ -187,7 +189,7 @@ export function BulkProgressTab({
               type="date"
               value={dateInput}
               onChange={(e) => setDateInput(e.target.value)}
-              className="w-full min-h-[42px] rounded-xl bg-[#070C14] border border-white/15 px-2.5 text-xs font-mono text-zinc-200 focus:outline-none focus:border-[#06B6D4]"
+              className="w-full h-11 rounded-xl bg-[var(--app-subtle,#F8FAFC)] border border-[var(--app-border,#E8EDF5)] px-2.5 text-xs font-semibold text-[var(--app-text,#111827)] focus:border-[#0D5BFF] tabular-nums"
             />
           </div>
         </div>
@@ -195,7 +197,7 @@ export function BulkProgressTab({
         <div>
           <label
             htmlFor="bulk-weight-note"
-            className="block text-[10px] font-mono uppercase tracking-wider text-zinc-400 mb-1"
+            className="block text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)] mb-1"
           >
             Optional Note
           </label>
@@ -206,12 +208,12 @@ export function BulkProgressTab({
             placeholder="e.g., Morning fasted weigh-in"
             value={noteInput}
             onChange={(e) => setNoteInput(e.target.value)}
-            className="w-full min-h-[38px] rounded-xl bg-[#070C14] border border-white/10 px-3 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-cyan-500/60"
+            className="w-full h-10 rounded-xl bg-[var(--app-subtle,#F8FAFC)] border border-[var(--app-border,#E8EDF5)] px-3 text-xs text-[var(--app-text,#111827)] placeholder:text-[var(--app-text-muted,#9CA3AF)] focus:border-[#0D5BFF]"
           />
         </div>
 
         {formError && (
-          <p className="text-xs text-rose-300 bg-rose-950/50 border border-rose-500/40 rounded-lg px-2.5 py-1.5">
+          <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
             {formError}
           </p>
         )}
@@ -219,49 +221,49 @@ export function BulkProgressTab({
         <button
           type="submit"
           disabled={saving}
-          className="w-full min-h-[42px] rounded-xl bg-[#F59E0B] text-zinc-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-[0_0_18px_rgba(245,158,11,0.28)] hover:bg-amber-400 transition-all disabled:opacity-60"
+          className="w-full h-11 rounded-full bg-gradient-to-r from-[#00B4FF] to-[#0D5BFF] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-transform disabled:opacity-60"
         >
           <Plus size={15} />
           <span>{saving ? 'Logging...' : 'Save Body Weight'}</span>
         </button>
       </form>
 
-      {/* Summary KPI Pills (2x2 Grid) */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="strength-card rounded-2xl p-3.5 border border-white/10">
-          <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
+      {/* Summary KPI Grid (2x2 White Cards) */}
+      <div className="grid grid-cols-2 gap-2.5 tabular-nums">
+        <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] p-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
+          <p className="text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)]">
             Current Weight
           </p>
-          <p className="text-xl font-mono font-black text-[#F59E0B] mt-1">
+          <p className="text-xl font-extrabold text-[#0D5BFF] mt-1">
             {kpis.current !== null ? `${kpis.current.toFixed(1)} kg` : '—'}
           </p>
         </div>
 
-        <div className="strength-card rounded-2xl p-3.5 border border-white/10">
-          <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
+        <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] p-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
+          <p className="text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)]">
             Starting Weight
           </p>
-          <p className="text-xl font-mono font-black text-zinc-100 mt-1">
+          <p className="text-xl font-extrabold text-[var(--app-text,#111827)] mt-1">
             {kpis.starting !== null ? `${kpis.starting.toFixed(1)} kg` : '—'}
           </p>
         </div>
 
-        <div className="strength-card rounded-2xl p-3.5 border border-white/10">
-          <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 flex items-center gap-1">
+        <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] p-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
+          <p className="text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)] flex items-center gap-1">
             {gainPositive ? (
-              <TrendingUp size={11} className="text-emerald-400" />
+              <TrendingUp size={12} className="text-[#10B981]" />
             ) : (
-              <TrendingDown size={11} className="text-cyan-400" />
+              <TrendingDown size={12} className="text-[#0D5BFF]" />
             )}
-            <span>Total Gain / Change</span>
+            <span>Total Change</span>
           </p>
           <p
-            className={`text-xl font-mono font-black mt-1 ${
+            className={`text-xl font-extrabold mt-1 ${
               kpis.change === null
-                ? 'text-zinc-400'
+                ? 'text-[var(--app-text-muted,#9CA3AF)]'
                 : gainPositive
-                  ? 'text-emerald-400'
-                  : 'text-cyan-300'
+                  ? 'text-[#10B981]'
+                  : 'text-[#0D5BFF]'
             }`}
           >
             {kpis.change !== null
@@ -270,49 +272,54 @@ export function BulkProgressTab({
           </p>
         </div>
 
-        <div className="strength-card rounded-2xl p-3.5 border border-white/10">
-          <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 flex items-center gap-1">
-            <Dumbbell size={11} className="text-[#06B6D4]" />
+        <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] p-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
+          <p className="text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)] flex items-center gap-1">
+            <Dumbbell size={12} className="text-[#0D5BFF]" />
             <span>Strength Sessions</span>
           </p>
-          <p className="text-xl font-mono font-black text-[#06B6D4] mt-1">
+          <p className="text-xl font-extrabold text-[var(--app-text,#111827)] mt-1">
             {totalSessions}
           </p>
         </div>
       </div>
 
-      {/* Responsive Weight Trend Line / Area Chart */}
-      <div className="strength-card rounded-2xl p-4 border border-cyan-500/25 space-y-2.5">
+      {/* Responsive Clean Weight Trend Chart */}
+      <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] space-y-2.5">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-zinc-200">
+          <h3 className="text-sm font-extrabold text-[var(--app-text,#111827)]">
             Bulk Weight Progression
           </h3>
-          <span className="text-[10px] font-mono text-zinc-500">
+          <span className="text-xs font-medium text-[var(--app-text-muted,#9CA3AF)] tabular-nums">
             {weightLogs.length} {weightLogs.length === 1 ? 'entry' : 'entries'}
           </span>
         </div>
 
         {chart.points.length === 0 ? (
-          <div className="rounded-xl bg-[#070C14] border border-white/10 p-5 flex flex-col items-center justify-center text-center space-y-2.5">
-            <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-400/35 text-amber-300 flex items-center justify-center">
+          <div className="rounded-xl bg-[var(--app-subtle,#F8FAFC)] border border-[var(--app-border,#E8EDF5)] p-5 flex flex-col items-center justify-center text-center space-y-2.5">
+            <div className="w-11 h-11 rounded-full bg-[#EFF6FF] text-[#0D5BFF] flex items-center justify-center">
               <Scale size={20} strokeWidth={2} />
             </div>
             <div className="space-y-0.5 max-w-xs">
-              <p className="text-xs font-black text-zinc-100">{t('v7.emptyBulkTitle')}</p>
-              <p className="text-[11px] text-zinc-400 leading-relaxed">
+              <p className="text-sm font-bold text-[var(--app-text,#111827)]">
+                {t('v7.emptyBulkTitle')}
+              </p>
+              <p className="text-xs text-[var(--app-text-secondary,#6B7280)] leading-relaxed">
                 {t('v7.emptyBulkDesc')}
               </p>
             </div>
             <button
               type="button"
               onClick={() => {
-                const input = typeof document !== 'undefined' ? document.getElementById('bulk-weight-kg') : null;
+                const input =
+                  typeof document !== 'undefined'
+                    ? document.getElementById('bulk-weight-kg')
+                    : null;
                 if (input) {
                   input.scrollIntoView({ behavior: 'smooth', block: 'center' });
                   input.focus();
                 }
               }}
-              className="min-h-[36px] px-3.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 hover:bg-amber-500/30 text-[11px] font-bold inline-flex items-center gap-1.5 transition-all active:scale-[0.97]"
+              className="h-9 px-4 rounded-full bg-[#0D5BFF] text-white text-xs font-bold inline-flex items-center gap-1.5"
             >
               <Plus size={13} />
               <span>{t('v7.emptyBulkCta')}</span>
@@ -321,22 +328,17 @@ export function BulkProgressTab({
         ) : (
           <svg
             viewBox="0 0 320 152"
-            className="w-full h-40 rounded-xl bg-[#070C14] border border-white/10 overflow-visible"
+            className="w-full h-40 rounded-xl bg-[#F8FAFC] border border-[#E8EDF5] overflow-visible"
             role="img"
             aria-label="Body weight trend line chart"
           >
             <defs>
               <linearGradient id="bulkAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.35" />
-                <stop offset="100%" stopColor="#06B6D4" stopOpacity="0.02" />
-              </linearGradient>
-              <linearGradient id="bulkLineGrad" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#06B6D4" />
-                <stop offset="100%" stopColor="#F59E0B" />
+                <stop offset="0%" stopColor="#0D5BFF" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="#0D5BFF" stopOpacity="0.01" />
               </linearGradient>
             </defs>
 
-            {/* Horizontal dashed gridlines & kg ticks */}
             {chart.yTicks.map((tick) => (
               <g key={tick.y}>
                 <line
@@ -344,7 +346,7 @@ export function BulkProgressTab({
                   y1={tick.y}
                   x2="306"
                   y2={tick.y}
-                  stroke="#1e293b"
+                  stroke="#E2E8F0"
                   strokeDasharray="3 3"
                   strokeWidth="1"
                 />
@@ -352,79 +354,51 @@ export function BulkProgressTab({
                   x="33"
                   y={tick.y + 3}
                   textAnchor="end"
-                  fill="#64748b"
+                  fill="#64748B"
                   fontSize="9"
-                  fontFamily="monospace"
+                  fontFamily="sans-serif"
                 >
                   {tick.label}
                 </text>
               </g>
             ))}
 
-            {/* Area & Trend Line */}
             {chart.areaPath && <path d={chart.areaPath} fill="url(#bulkAreaGrad)" />}
             {chart.linePath && (
               <path
                 d={chart.linePath}
                 fill="none"
-                stroke="url(#bulkLineGrad)"
+                stroke="#0D5BFF"
                 strokeWidth="2.4"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
             )}
 
-            {/* Data Points */}
             {chart.points.map((pt, idx) => {
               const isLatest = idx === chart.points.length - 1;
               return (
                 <g key={pt.id}>
-                  {isLatest && (
-                    <circle
-                      cx={pt.x}
-                      cy={pt.y}
-                      r="6.5"
-                      fill="none"
-                      stroke="#F59E0B"
-                      strokeWidth="1.4"
-                      opacity="0.75"
-                    />
-                  )}
                   <circle
                     cx={pt.x}
                     cy={pt.y}
-                    r={isLatest ? '3.8' : '2.8'}
-                    fill={isLatest ? '#F59E0B' : '#06B6D4'}
-                    stroke="#070C14"
-                    strokeWidth="1.1"
+                    r={isLatest ? '4.2' : '3'}
+                    fill="#0D5BFF"
+                    stroke="#FFFFFF"
+                    strokeWidth="1.4"
                   />
                   <title>{`${pt.weightKg.toFixed(1)} kg on ${pt.date}${pt.note ? ` — ${pt.note}` : ''}`}</title>
                 </g>
               );
             })}
 
-            {/* First & Last Date Labels */}
             {chart.points.length > 0 && (
               <>
-                <text
-                  x="38"
-                  y="145"
-                  textAnchor="start"
-                  fill="#64748b"
-                  fontSize="8.5"
-                  fontFamily="monospace"
-                >
+                <text x="38" y="145" textAnchor="start" fill="#64748B" fontSize="8.5">
                   {chart.points[0].date}
                 </text>
                 {chart.points.length > 1 && (
-                  <text
-                    x="306"
-                    y="145"
-                    textAnchor="end"
-                    fill="#94a3b8"
-                    fontSize="8.5"
-                    fontFamily="monospace"
-                  >
+                  <text x="306" y="145" textAnchor="end" fill="#111827" fontSize="8.5" fontWeight="600">
                     {chart.points[chart.points.length - 1].date}
                   </text>
                 )}
@@ -435,23 +409,27 @@ export function BulkProgressTab({
       </div>
 
       {/* Compact Strength Personal Bests Card */}
-      <div className="strength-card rounded-2xl p-4 border border-amber-500/25 space-y-3">
+      <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] space-y-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-xs font-mono font-bold uppercase tracking-wider text-[#F59E0B]">
-            <Trophy size={14} />
+          <div className="flex items-center gap-1.5 text-sm font-extrabold text-[var(--app-text,#111827)]">
+            <Trophy size={15} className="text-[#D97706]" />
             <span>Strength Personal Bests</span>
           </div>
-          <span className="text-[10px] font-mono text-zinc-500">Auto-tracked</span>
+          <span className="text-[11px] font-medium text-[var(--app-text-muted,#9CA3AF)]">
+            Auto-tracked
+          </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2 tabular-nums">
           {Object.values(personalBests).map((pb) => (
             <div
               key={pb.label}
-              className="rounded-xl bg-[#070C14]/90 border border-white/[0.08] p-2.5"
+              className="rounded-xl bg-[var(--app-subtle,#F8FAFC)] border border-[var(--app-border,#E8EDF5)] p-2.5"
             >
-              <p className="text-[10px] text-zinc-400 truncate">{pb.label}</p>
-              <p className="text-sm font-mono font-extrabold text-zinc-100 mt-0.5">
+              <p className="text-[11px] font-medium text-[var(--app-text-secondary,#6B7280)] truncate">
+                {pb.label}
+              </p>
+              <p className="text-sm font-extrabold text-[var(--app-text,#111827)] mt-0.5">
                 {pb.value > 0
                   ? pb.weight
                     ? `${pb.value} ${pb.unit} @ ${pb.weight}kg`
@@ -459,67 +437,69 @@ export function BulkProgressTab({
                   : '—'}
               </p>
               {pb.date && (
-                <p className="text-[9px] font-mono text-zinc-500 mt-0.5">{pb.date}</p>
+                <p className="text-[10px] text-[var(--app-text-muted,#9CA3AF)] mt-0.5">
+                  {pb.date}
+                </p>
               )}
             </div>
           ))}
         </div>
       </div>
 
-      {/* Private On-Device Progress Vault Card (hidden when Vault lives in Tools tab) */}
+      {/* Private On-Device Progress Vault Shortcut */}
       {showVaultShortcut && (
         <button
           type="button"
           onClick={() => setVaultOpen(true)}
-          className="w-full text-left strength-card rounded-2xl p-4 border border-emerald-400/40 bg-gradient-to-r from-emerald-500/14 via-[#0B1420] to-cyan-500/12 flex items-center justify-between gap-3 hover:border-emerald-300 transition-all group"
+          className="w-full text-left rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] p-4 flex items-center justify-between gap-3 hover:bg-[var(--app-subtle,#F8FAFC)] transition-colors shadow-[0_2px_10px_rgba(15,23,42,0.03)]"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-400 text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_14px_rgba(16,185,129,0.35)]">
-              <Lock size={18} strokeWidth={2.3} />
+            <div className="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
+              <Lock size={17} strokeWidth={2.2} />
             </div>
             <div className="min-w-0">
-              <span className="inline-flex items-center gap-1 text-[9px] font-mono font-bold uppercase tracking-wider text-emerald-300">
-                {t('v4.vaultBadge')}
-              </span>
-              <h3 className="text-sm font-extrabold text-zinc-50 truncate">
+              <h3 className="text-sm font-bold text-[var(--app-text,#111827)] truncate">
                 {t('v4.vaultTitle')}
               </h3>
-              <p className="text-[11px] text-zinc-400 truncate">{t('v4.vaultSub')}</p>
+              <p className="text-xs text-[var(--app-text-secondary,#6B7280)] truncate">
+                {t('v4.vaultSub')}
+              </p>
             </div>
           </div>
-          <ChevronRight
-            size={17}
-            className="text-emerald-300 shrink-0 group-hover:translate-x-0.5 transition-transform"
-          />
+          <ChevronRight size={17} className="text-[var(--app-text-muted,#9CA3AF)] shrink-0" />
         </button>
       )}
 
-      {/* Recent Body Weight History List with Delete */}
-      <div className="strength-card rounded-2xl p-4 border border-white/10 space-y-2.5">
-        <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-zinc-300">
+      {/* Recent Body Weight History List */}
+      <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] space-y-2.5">
+        <h3 className="text-sm font-extrabold text-[var(--app-text,#111827)]">
           Recent Weigh-Ins
         </h3>
 
         {orderedNewest.length === 0 ? (
-          <p className="text-xs text-zinc-500 py-2">No weigh-ins recorded yet.</p>
+          <p className="text-xs text-[var(--app-text-muted,#9CA3AF)] py-2">
+            No weigh-ins recorded yet.
+          </p>
         ) : (
-          <div className="divide-y divide-white/[0.06] rounded-xl bg-[#070C14]/80 border border-white/[0.07] overflow-hidden">
+          <div className="divide-y divide-[var(--app-border,#EDF0F5)] rounded-xl bg-[var(--app-subtle,#F8FAFC)] border border-[var(--app-border,#E8EDF5)] overflow-hidden">
             {orderedNewest.slice(0, 15).map((entry) => (
               <div
                 key={entry.id}
-                className="px-3 py-2.5 flex items-center justify-between gap-2"
+                className="px-3.5 py-2.5 flex items-center justify-between gap-2 tabular-nums"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-mono font-extrabold text-[#F59E0B]">
+                    <span className="text-sm font-extrabold text-[#0D5BFF]">
                       {Number(entry.weight_kg).toFixed(1)} kg
                     </span>
-                    <span className="text-[11px] font-mono text-zinc-400">
+                    <span className="text-xs font-medium text-[var(--app-text-secondary,#6B7280)]">
                       {entry.log_date}
                     </span>
                   </div>
                   {entry.note && (
-                    <p className="text-[11px] text-zinc-500 truncate mt-0.5">{entry.note}</p>
+                    <p className="text-xs text-[var(--app-text-secondary,#6B7280)] truncate mt-0.5">
+                      {entry.note}
+                    </p>
                   )}
                 </div>
 
@@ -527,7 +507,7 @@ export function BulkProgressTab({
                   type="button"
                   onClick={() => onDeleteWeight?.(entry.id)}
                   aria-label={`Delete weigh-in on ${entry.log_date}`}
-                  className="w-8 h-8 rounded-lg bg-zinc-900/90 border border-white/10 text-zinc-400 hover:text-rose-400 hover:border-rose-500/40 flex items-center justify-center shrink-0 transition-colors"
+                  className="w-8 h-8 rounded-full bg-white border border-[#E8EDF5] text-[#6B7280] hover:text-rose-600 hover:border-rose-200 flex items-center justify-center shrink-0 transition-colors"
                 >
                   <Trash2 size={13} />
                 </button>

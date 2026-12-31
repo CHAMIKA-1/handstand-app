@@ -34,61 +34,61 @@ export function RoadmapPhaseCard({
 
   return (
     <div
-      className={`cv-list-item pro-card rounded-2xl p-4 transition-colors duration-150 ${
+      className={`cv-list-item rounded-2xl bg-[var(--app-surface,#FFFFFF)] border p-4 transition-colors shadow-[0_2px_10px_rgba(15,23,42,0.03)] ${
         isCurrent
-          ? 'border-[#22C55E]/50 shadow-[0_0_20px_rgba(34,197,94,0.12)]'
+          ? 'border-[#0D5BFF]/45'
           : isCompleted
-            ? 'border-cyan-500/35'
-            : 'opacity-70 border-white/[0.06]'
+            ? 'border-emerald-200'
+            : 'border-[var(--app-border,#E8EDF5)] opacity-75'
       }`}
     >
       {/* Top Row */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-3 min-w-0">
           <div
-            className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 ${
+            className={`w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-sm shrink-0 tabular-nums ${
               isCompleted
-                ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/40'
+                ? 'bg-emerald-50 text-[#10B981] border border-emerald-200'
                 : isCurrent
-                  ? 'bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/40'
-                  : 'bg-zinc-900 text-zinc-500 border border-white/10'
+                  ? 'bg-[#0D5BFF] text-white'
+                  : 'bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-muted,#9CA3AF)]'
             }`}
           >
             {isCompleted ? <CheckCircle2 size={18} /> : phaseDef.phase}
           </div>
 
           <div className="min-w-0">
-            <h3 className="text-sm font-bold text-zinc-100 flex items-center gap-2 flex-wrap">
+            <h3 className="text-sm font-bold text-[var(--app-text,#111827)] flex items-center gap-2 flex-wrap">
               <span className="truncate">{phaseDef.name}</span>
               {isCurrent && (
-                <span className="text-[10px] uppercase font-bold text-[#22C55E] bg-[#22C55E]/10 px-2 py-0.5 rounded-full border border-[#22C55E]/30">
+                <span className="text-[10px] font-bold text-[#0D5BFF] bg-[#EFF6FF] px-2 py-0.5 rounded-full">
                   Active
                 </span>
               )}
               {isCompleted && (
-                <span className="text-[10px] uppercase font-bold text-cyan-300 bg-cyan-950/80 px-2 py-0.5 rounded-full border border-cyan-500/30">
-                  Cleared
+                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                  Done
                 </span>
               )}
             </h3>
-            <span className="text-[11px] font-mono text-zinc-400">
+            <span className="text-xs font-medium text-[var(--app-text-secondary,#6B7280)] tabular-nums">
               {`Weeks ${startWeek}–${endWeek} • Days ${phaseDef.startDay}–${phaseDef.endDay}`}
             </span>
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="text-xs font-mono text-zinc-300">
+          <span className="text-xs font-bold text-[var(--app-text-secondary,#6B7280)] tabular-nums">
             {`${completedDaysCount}/${totalPhaseDays}d`}
           </span>
           {isLocked ? (
-            <Lock size={15} className="text-zinc-500" />
+            <Lock size={15} className="text-[var(--app-text-muted,#9CA3AF)]" />
           ) : (
             <button
               type="button"
               onClick={() => setExpanded((p) => !p)}
               aria-label={`Toggle Phase ${phaseDef.phase} days`}
-              className="p-1.5 rounded-lg bg-zinc-900 border border-white/10 text-zinc-400 hover:text-white"
+              className="w-8 h-8 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)] flex items-center justify-center transition-colors"
             >
               {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
             </button>
@@ -97,38 +97,38 @@ export function RoadmapPhaseCard({
       </div>
 
       {/* Phase Progress Bar */}
-      <div className="mt-3 h-1.5 w-full bg-zinc-900 rounded-full overflow-hidden">
+      <div className="mt-3 h-1.5 w-full bg-[var(--app-subtle,#E8EDF5)] rounded-full overflow-hidden">
         <div
-          className={`h-full transition-all duration-300 ${
-            isCompleted ? 'bg-cyan-400' : 'bg-[#22C55E]'
+          className={`h-full rounded-full transition-all duration-300 ${
+            isCompleted ? 'bg-[#10B981]' : 'bg-[#0D5BFF]'
           }`}
           style={{ width: `${pct}%` }}
         />
       </div>
 
       {/* Benchmark Target */}
-      <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between gap-2 text-[11px]">
-        <span className="text-zinc-400 flex items-center gap-1 shrink-0">
-          <Award size={12} className="text-amber-400" />
-          Target:
+      <div className="mt-3 pt-2.5 border-t border-[var(--app-border,#EDF0F5)] flex items-center justify-between gap-2 text-xs">
+        <span className="text-[var(--app-text-secondary,#6B7280)] flex items-center gap-1 shrink-0 font-medium">
+          <Award size={13} className="text-[#D97706]" />
+          <span>Target:</span>
         </span>
-        <span className="font-mono text-zinc-200 text-right truncate">
+        <span className="font-semibold text-[var(--app-text,#111827)] text-right truncate">
           {phaseDef.tests?.map((t) => t.label).join(' & ') || 'Complete all phase days'}
-          {passedTest && <span className="ml-1.5 text-[#22C55E] font-bold">✓</span>}
+          {passedTest && <span className="ml-1.5 text-[#10B981] font-bold">✓</span>}
         </span>
       </div>
 
       {/* Expandable Completed Days & Check-in Inspector */}
       {!isLocked && expanded && (
-        <div className="mt-3 pt-3 border-t border-white/10 space-y-2.5">
+        <div className="mt-3 pt-3 border-t border-[var(--app-border,#EDF0F5)] space-y-2.5">
           {completedList.length === 0 ? (
-            <p className="text-[11px] text-zinc-500">
+            <p className="text-xs text-[var(--app-text-muted,#9CA3AF)]">
               No completed days in this phase yet.
             </p>
           ) : (
             <>
-              <p className="text-[11px] text-zinc-400">
-                Inspect a completed day to review check-ins or open the session:
+              <p className="text-xs text-[var(--app-text-secondary,#6B7280)]">
+                Tap a completed day to review check-ins or open the session:
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {completedList.map((d) => {
@@ -139,49 +139,52 @@ export function RoadmapPhaseCard({
                       key={d.day}
                       type="button"
                       onClick={() => setSelectedDay(active ? null : d)}
-                      className={`min-h-[30px] px-2.5 py-1 rounded-lg border text-[11px] font-mono transition-all ${
+                      className={`min-h-[30px] px-2.5 py-1 rounded-lg border text-xs font-bold tabular-nums transition-colors ${
                         active
-                          ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200 font-bold'
-                          : 'bg-[#0A0F14]/80 border-[#22C55E]/35 text-[#22C55E] hover:bg-emerald-950/40'
+                          ? 'bg-[#0D5BFF] border-[#0D5BFF] text-white'
+                          : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
                       }`}
                     >
-                      {`D${d.day}${hasCheckin ? ' ★' : ''}`}
+                      {`D${d.day}${hasCheckin ? ' •' : ''}`}
                     </button>
                   );
                 })}
               </div>
 
               {selectedDay && (
-                <div className="bg-[#0A0F14]/85 border border-white/10 rounded-xl p-3 space-y-1.5 text-xs">
+                <div className="bg-[var(--app-subtle,#F8FAFC)] border border-[var(--app-border,#E8EDF5)] rounded-xl p-3 space-y-1.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-zinc-100 flex items-center gap-1.5">
-                      <Calendar size={12} className="text-cyan-400" />
+                    <span className="font-bold text-[var(--app-text,#111827)] flex items-center gap-1.5">
+                      <Calendar size={13} className="text-[#0D5BFF]" />
                       {`Day ${selectedDay.day}: ${selectedDay.title}`}
                     </span>
                     <Link
                       to={`/day/${selectedDay.day}`}
-                      className="text-[11px] text-[#22C55E] font-semibold flex items-center gap-0.5 shrink-0"
+                      className="text-xs text-[#0D5BFF] font-bold inline-flex items-center gap-0.5 shrink-0"
                     >
-                      View <ArrowRight size={11} />
+                      <span>Open</span>
+                      <ArrowRight size={12} />
                     </Link>
                   </div>
                   {checkinsByDay.get(selectedDay.day) ? (
-                    <div className="text-[11px] text-zinc-300 space-y-0.5">
+                    <div className="text-xs text-[var(--app-text-secondary,#6B7280)] space-y-0.5">
                       <p>
                         Check-in:{' '}
-                        <span className="font-mono text-cyan-300">
+                        <span className="font-semibold text-[var(--app-text,#111827)]">
                           {checkinsByDay.get(selectedDay.day).difficulty} •{' '}
                           {checkinsByDay.get(selectedDay.day).wrist_comfort}
                         </span>
                       </p>
                       {checkinsByDay.get(selectedDay.day).note && (
-                        <p className="text-zinc-400">
+                        <p className="italic">
                           “{checkinsByDay.get(selectedDay.day).note}”
                         </p>
                       )}
                     </div>
                   ) : (
-                    <p className="text-[11px] text-zinc-500">No post-workout check-in saved for this day.</p>
+                    <p className="text-xs text-[var(--app-text-muted,#9CA3AF)]">
+                      No post-workout check-in saved for this day.
+                    </p>
                   )}
                 </div>
               )}
