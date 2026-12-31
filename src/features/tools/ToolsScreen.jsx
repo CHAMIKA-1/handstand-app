@@ -1,6 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  LayoutGrid,
   Lock,
   Sparkles,
   Trophy,
@@ -53,9 +52,7 @@ const TOOL_CARDS = [
     descKey: 'tools.camera.desc',
     badge: 'Grid + Slow-Mo',
     icon: Video,
-    iconBg: 'from-cyan-400 to-sky-500 text-zinc-950 shadow-[0_0_18px_rgba(6,182,212,0.4)]',
-    cardTone: 'border-cyan-400/35 from-cyan-500/14 via-[#0A1120] to-sky-500/10 hover:border-cyan-300',
-    badgeTone: 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200',
+    iconBg: 'bg-[#EEF4FF] text-[#0D5BFF]',
   },
   {
     id: 'express',
@@ -63,19 +60,15 @@ const TOOL_CARDS = [
     descKey: 'tools.express.desc',
     badge: '+50 XP',
     icon: Zap,
-    iconBg: 'from-[#22C55E] to-[#39FF14] text-zinc-950 shadow-[0_0_18px_rgba(57,255,20,0.38)]',
-    cardTone: 'border-emerald-400/35 from-emerald-500/14 via-[#0A131C] to-cyan-500/10 hover:border-emerald-300',
-    badgeTone: 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200',
+    iconBg: 'bg-emerald-50 text-emerald-600',
   },
   {
     id: 'vault',
     titleKey: 'tools.vault.title',
     descKey: 'tools.vault.desc',
-    badge: '100% Local',
+    badge: 'On-Device',
     icon: Lock,
-    iconBg: 'from-teal-400 to-emerald-400 text-zinc-950 shadow-[0_0_18px_rgba(20,184,166,0.38)]',
-    cardTone: 'border-teal-400/35 from-teal-500/14 via-[#09141C] to-emerald-500/10 hover:border-teal-300',
-    badgeTone: 'bg-teal-500/15 border-teal-400/40 text-teal-200',
+    iconBg: 'bg-teal-50 text-teal-600',
   },
   {
     id: 'leaderboard',
@@ -83,9 +76,7 @@ const TOOL_CARDS = [
     descKey: 'tools.leaderboard.desc',
     badge: 'Opt-In',
     icon: Trophy,
-    iconBg: 'from-yellow-300 via-amber-400 to-orange-500 text-zinc-950 shadow-[0_0_18px_rgba(245,158,11,0.4)]',
-    cardTone: 'border-amber-400/35 from-amber-500/14 via-[#13111B] to-orange-500/10 hover:border-amber-300',
-    badgeTone: 'bg-amber-500/15 border-amber-400/40 text-amber-200',
+    iconBg: 'bg-amber-50 text-amber-600',
   },
   {
     id: 'wrapped',
@@ -93,19 +84,15 @@ const TOOL_CARDS = [
     descKey: 'tools.wrapped.desc',
     badge: '4 Slides',
     icon: Sparkles,
-    iconBg: 'from-fuchsia-400 via-violet-500 to-cyan-400 text-zinc-950 shadow-[0_0_18px_rgba(217,70,239,0.4)]',
-    cardTone: 'border-fuchsia-400/35 from-fuchsia-500/14 via-[#111022] to-violet-500/10 hover:border-fuchsia-300',
-    badgeTone: 'bg-fuchsia-500/15 border-fuchsia-400/40 text-fuchsia-200',
+    iconBg: 'bg-indigo-50 text-indigo-600',
   },
   {
     id: 'breathing',
     titleKey: 'tools.breathing.title',
     descKey: 'tools.breathing.desc',
-    badge: '4-4-4-4 / 4-7-8',
+    badge: '4-4-4-4',
     icon: Wind,
-    iconBg: 'from-violet-400 to-cyan-400 text-zinc-950 shadow-[0_0_18px_rgba(139,92,246,0.4)]',
-    cardTone: 'border-violet-400/35 from-violet-500/14 via-[#0D1122] to-cyan-500/10 hover:border-violet-300',
-    badgeTone: 'bg-violet-500/15 border-violet-400/40 text-violet-200',
+    iconBg: 'bg-sky-50 text-sky-600',
   },
 ];
 
@@ -207,26 +194,25 @@ export function ToolsScreen() {
 
   return (
     <div className="space-y-4 pb-6 animate-tab-enter">
-      {/* Pro Tools Hub Header */}
+      {/* Clean Play Store Tools Hub Header */}
       <div className="px-0.5 space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-widest text-cyan-400">
-            <LayoutGrid size={12} />
-            <span>{t('tools.eyebrow')}</span>
-          </div>
-          <span className="px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/12 text-[10px] font-mono text-zinc-300 tabular-nums">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#0D5BFF]">
+            {t('tools.eyebrow')}
+          </p>
+          <span className="px-2.5 py-0.5 rounded-full bg-[#EEF4FF] text-[#0D5BFF] text-xs font-bold tabular-nums">
             {xpState.totalXp.toLocaleString()} XP
           </span>
         </div>
-        <h1 className="text-lg font-black tracking-tight text-zinc-50 leading-tight">
+        <h1 className="text-xl font-extrabold tracking-tight text-[var(--app-text,#111827)] leading-tight">
           {t('tools.title')}
         </h1>
-        <p className="text-xs text-zinc-400 leading-snug">
+        <p className="text-xs text-[var(--app-text-secondary,#6B7280)] leading-snug">
           {t('tools.subtitle')}
         </p>
       </div>
 
-      {/* Spacious 2-Column Neon Glass Card Grid */}
+      {/* Clean 2-Column Play Store Feature Grid */}
       <div className="grid grid-cols-2 gap-3">
         {TOOL_CARDS.map((card) => {
           const Icon = card.icon;
@@ -235,26 +221,24 @@ export function ToolsScreen() {
               key={card.id}
               type="button"
               onClick={() => handleOpenTool(card.id)}
-              className={`btn-spring pro-card rounded-2xl p-4 border bg-gradient-to-br text-left flex flex-col justify-between gap-3.5 min-h-[154px] transition-all duration-200 group ${card.cardTone}`}
+              className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] hover:border-[#0D5BFF]/45 p-4 text-left flex flex-col justify-between gap-3.5 min-h-[152px] transition-all duration-200 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30"
             >
               <div className="flex items-start justify-between gap-2">
                 <div
-                  className={`w-11 h-11 rounded-xl bg-gradient-to-br flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${card.iconBg}`}
+                  className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${card.iconBg}`}
                 >
-                  <Icon size={21} strokeWidth={2.2} />
+                  <Icon size={21} strokeWidth={2} />
                 </div>
-                <span
-                  className={`px-1.5 py-0.5 rounded-md border text-[9px] font-mono font-bold shrink-0 ${card.badgeTone}`}
-                >
+                <span className="px-2 py-0.5 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] text-[10px] font-semibold shrink-0">
                   {card.badge}
                 </span>
               </div>
 
               <div className="space-y-1">
-                <h2 className="text-sm font-black text-zinc-50 leading-tight">
+                <h2 className="text-sm font-extrabold tracking-tight text-[var(--app-text,#111827)] leading-tight">
                   {t(card.titleKey)}
                 </h2>
-                <p className="text-[11px] text-zinc-400 leading-snug line-clamp-2">
+                <p className="text-xs text-[var(--app-text-secondary,#6B7280)] leading-snug line-clamp-2">
                   {t(card.descKey)}
                 </p>
               </div>

@@ -4,9 +4,11 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useProgression } from '../progression/useProgression';
 import { useUserAppProfile } from './UserAppProfileContext';
+import { useTheme } from '../../context/ThemeContext';
 import { getDayInfo, toLocalDateString } from '../progression/progression';
 import { getFreestandingHolds, getWorkoutCheckins } from '../health/trackingRepo';
 import {
+  addBodyWeightLog,
   fetchBodyWeightLogs,
   fetchDailyRoutineHistory,
   fetchStrengthCycleState,
@@ -33,24 +35,93 @@ import { BrandLogo } from '../navigation/BrandLogo';
 import { IOSInstallModal } from '../navigation/PWAInstallBanner';
 import { isAdminUser } from '../admin/adminAuth';
 import {
+  isVoiceCoachSupported,
+  setVoiceCoachEnabled,
+  speakTestVoiceCue,
+} from '../../lib/voiceCoach';
+import { triggerSetHaptic } from '../../lib/haptics';
+import {
+  BookOpen,
+  Calendar,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Clock,
   Compass,
   Download,
-  CheckCircle2,
-  Smartphone,
-  Shield,
-  LogOut,
-  ChevronRight,
-  Info,
   Dumbbell,
-  RotateCcw,
+  Flame,
+  Globe,
+  HelpCircle,
+  History,
   Loader2,
+  LogOut,
+  Mic,
+  Moon,
+  Pencil,
+  Play,
+  Plus,
+  RotateCcw,
+  Scale,
+  Settings,
+  Shield,
+  SlidersHorizontal,
+  Smartphone,
+  Sun,
   TriangleAlert,
-  X,
   Trophy,
+  X,
 } from 'lucide-react';
 
 const HelpSafetyModal = lazy(() => import('../../components/onboarding/HelpSafetyModal'));
 const StreakFreezeModal = lazy(() => import('../../components/gamification/StreakFreezeModal'));
+
+const BMI_SEGMENTS = [
+  { label: 'Severely Underweight', color: '#4F46E5', widthPct: 4 },
+  { label: 'Underweight', color: '#3B82F6', widthPct: 10 },
+  { label: 'Healthy weight', color: '#2DD4BF', widthPct: 26 },
+  { label: 'Overweight', color: '#FACC15', widthPct: 20 },
+  { label: 'Obese I', color: '#FB923C', widthPct: 20 },
+  { label: 'Obese II', color: '#F43F5E', widthPct: 20 },
+];
+
+const BMI_TICKS = [
+  { val: '15', pct: 0 },
+  { val: '16', pct: 4 },
+  { val: '18.5', pct: 14 },
+  { val: '25', pct: 40 },
+  { val: '30', pct: 60 },
+  { val: '35', pct: 80 },
+  { val: '40', pct: 100 },
+];
+
+function getBmiCategory(bmi) {
+  if (!Number.isFinite(bmi) || bmi <= 0) {
+    return { label: 'Set height & weight', dotColor: '#9CA3AF', textColor: 'text-[var(--app-text-secondary,#6B7280)]' };
+  }
+  if (bmi < 16) return { label: 'Severely underweight', dotColor: '#4F46E5', textColor: 'text-indigo-600' };
+  if (bmi < 18.5) return { label: 'Underweight', dotColor: '#3B82F6', textColor: 'text-blue-600' };
+  if (bmi < 25) return { label: 'Healthy weight', dotColor: '#10B981', textColor: 'text-emerald-600' };
+  if (bmi < 30) return { label: 'Overweight', dotColor: '#EAB308', textColor: 'text-amber-600' };
+  if (bmi < 35) return { label: 'Moderately obese', dotColor: '#F97316', textColor: 'text-orange-600' };
+  return { label: 'Severely obese', dotColor: '#F43F5E', textColor: 'text-rose-600' };
+}
+
+function formatFeetInches(cm) {
+  const num = Number(cm);
+  if (!Number.isFinite(num) || num <= 0) return '--';
+  const totalIn = Math.round(num / 2.54);
+  const ft = Math.floor(totalIn / 12);
+  const inches = totalIn % 12;
+  return `${ft} ft ${inches} in`;
+}
+
+function formatMonthTitle(year, monthIdx) {
+  const d = new Date(year, monthIdx, 1);
+  return d.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+}
 
 function ResetProgressModal({ open, mode = 'handstand', resetting, onConfirm, onClose }) {
   useEffect(() => {
@@ -80,74 +151,76 @@ function ResetProgressModal({ open, mode = 'handstand', resetting, onConfirm, on
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[9999] bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-[9999] bg-black/55 backdrop-blur-sm flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label={modalTitle}
     >
-      <div className="relative w-full max-w-sm pro-card rounded-3xl p-5 border border-rose-500/45 space-y-4 celebration-modal-in">
+      <div className="relative w-full max-w-sm rounded-3xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-2xl p-5 space-y-4">
         <button
           type="button"
           onClick={onClose}
           disabled={resetting}
           aria-label="Close reset confirmation"
-          className="absolute top-3.5 right-3.5 w-8 h-8 rounded-xl bg-zinc-900 border border-white/10 text-zinc-400 hover:text-white flex items-center justify-center"
+          className="absolute top-4 right-4 w-8 h-8 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)] flex items-center justify-center"
         >
           <X size={15} />
         </button>
 
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-rose-500/15 border border-rose-500/45 flex items-center justify-center text-rose-400 shrink-0">
+        <div className="flex items-center gap-3 pr-8">
+          <div className="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
             <TriangleAlert size={22} strokeWidth={2} />
           </div>
           <div>
-            <h3 className="text-base font-black text-zinc-50 leading-tight">{modalTitle}</h3>
-            <p className="text-[11px] font-mono text-rose-300 mt-0.5">{modalSubtitle}</p>
+            <h3 className="text-base font-extrabold tracking-tight text-[var(--app-text,#111827)] leading-tight">
+              {modalTitle}
+            </h3>
+            <p className="text-xs font-medium text-rose-600 mt-0.5">{modalSubtitle}</p>
           </div>
         </div>
 
         <div className="space-y-2.5 text-xs leading-relaxed">
-          <div className="rounded-xl bg-rose-950/35 border border-rose-500/35 p-3 text-rose-100/95 space-y-1">
-            <p className="font-bold text-rose-200">What WILL reset:</p>
+          <div className="rounded-2xl bg-rose-50/75 border border-rose-200/80 p-3.5 space-y-1">
+            <p className="font-bold text-rose-700">What will reset:</p>
             {isFullReset ? (
-              <p className="text-zinc-300">
-                Wipes BOTH your <strong>6-Month Handstand</strong> progress (Day 1, 0 logs, 0 holds, 0 streak, phase tests) AND your <strong>6-Level Strength</strong> progression (Level 1 Day 1, 0 sessions), <strong>Daily Routine</strong> habits, and <strong>Bulk Weight logs</strong>.
+              <p className="text-[var(--app-text-secondary,#6B7280)]">
+                Resets your <strong>6-Month Handstand</strong> progress (Day 1, logs, holds, streak) AND your <strong>6-Level Strength</strong> progression, <strong>Daily Routine</strong>, and <strong>Weight logs</strong>.
               </p>
             ) : isStrengthReset ? (
-              <p className="text-zinc-300">
-                Your <strong>6-Level Strength Program</strong> returns to <strong>Level 1, Day 1 — Push</strong> (unlocked day = 1, Strength sessions &amp; progression cleared).
+              <p className="text-[var(--app-text-secondary,#6B7280)]">
+                Returns your <strong>6-Level Strength Program</strong> to <strong>Level 1, Day 1 — Push</strong> and clears Strength session logs.
               </p>
             ) : (
-              <p className="text-zinc-300">
-                Your <strong>6-Month Handstand</strong> program returns to <strong>Phase 1, Week 1, Day 1</strong> (completed days cleared, Handstand streak set to 0).
+              <p className="text-[var(--app-text-secondary,#6B7280)]">
+                Returns your <strong>6-Month Handstand</strong> program to <strong>Phase 1, Week 1, Day 1</strong> and resets Handstand streak to 0.
               </p>
             )}
           </div>
 
-          <div className="rounded-xl bg-emerald-950/35 border border-emerald-500/35 p-3 text-emerald-100/95 space-y-1">
-            <p className="font-bold text-emerald-300">What stays 100% SAFE &amp; UNTOUCHED:</p>
+          <div className="rounded-2xl bg-emerald-50/75 border border-emerald-200/80 p-3.5 space-y-1">
+            <p className="font-bold text-emerald-700">What stays safe:</p>
             {isFullReset ? (
-              <p className="text-zinc-300">
-                You stay <strong>signed in</strong> with your profile photo, display name, My Gear weights, theme settings, Private Vault photos, and account intact.
+              <p className="text-[var(--app-text-secondary,#6B7280)]">
+                You stay signed in with your photo, display name, My Gear weights, preferences, and Private Vault photos intact.
               </p>
             ) : isStrengthReset ? (
-              <p className="text-zinc-300">
-                Your <strong>6-Month Handstand</strong> progress, <strong>My Gear</strong> weights, <strong>Daily Routine</strong>, <strong>Bulk Weight logs</strong>, and Private Vault remain untouched.
+              <p className="text-[var(--app-text-secondary,#6B7280)]">
+                Handstand progress, My Gear weights, Daily Routine, Weight logs, and Private Vault stay untouched.
               </p>
             ) : (
-              <p className="text-zinc-300">
-                Your <strong>6-Level Strength</strong> progress, <strong>My Gear</strong>, <strong>Daily Routine</strong>, <strong>Bulk Weight logs</strong>, and profile settings will NOT be affected.
+              <p className="text-[var(--app-text-secondary,#6B7280)]">
+                6-Level Strength progress, My Gear, Daily Routine, Weight logs, and profile settings stay untouched.
               </p>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 pt-1">
+        <div className="grid grid-cols-2 gap-2.5 pt-1">
           <button
             type="button"
             onClick={onClose}
             disabled={resetting}
-            className="min-h-[44px] rounded-xl bg-zinc-900 border border-white/10 text-zinc-200 font-bold text-xs hover:bg-zinc-800 transition-colors"
+            className="min-h-[44px] rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text,#111827)] font-bold text-sm hover:opacity-90 transition-opacity"
           >
             Cancel
           </button>
@@ -156,7 +229,7 @@ function ResetProgressModal({ open, mode = 'handstand', resetting, onConfirm, on
             type="button"
             onClick={onConfirm}
             disabled={resetting}
-            className="min-h-[44px] rounded-xl bg-rose-500 hover:bg-rose-400 text-zinc-950 font-black text-xs flex items-center justify-center gap-1.5 transition-all disabled:opacity-60"
+            className="min-h-[44px] rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm flex items-center justify-center gap-1.5 transition-colors disabled:opacity-60"
           >
             {resetting ? (
               <>
@@ -168,7 +241,7 @@ function ResetProgressModal({ open, mode = 'handstand', resetting, onConfirm, on
                 <RotateCcw size={14} />
                 <span>
                   {isFullReset
-                    ? 'Reset Everything'
+                    ? 'Reset All'
                     : isStrengthReset
                       ? 'Reset Strength'
                       : 'Reset Handstand'}
@@ -187,10 +260,283 @@ function ResetProgressModal({ open, mode = 'handstand', resetting, onConfirm, on
   return modalContent;
 }
 
+function WeightLogModal({ open, initialWeightKg, unit, onSave, onClose }) {
+  const [inputVal, setInputVal] = useState('');
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const baseKg = Number(initialWeightKg) || 68;
+    const display = unit === 'lbs' ? (baseKg * 2.20462).toFixed(1) : baseKg.toFixed(1);
+    setInputVal(display);
+    setNote('');
+  }, [open, initialWeightKg, unit]);
+
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const num = Number(inputVal);
+    if (!Number.isFinite(num) || num <= 0) return;
+    const kg = unit === 'lbs' ? Number((num / 2.20462).toFixed(2)) : Number(num.toFixed(2));
+    setSaving(true);
+    try {
+      await onSave(kg, note.trim());
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const content = (
+    <div
+      className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Log body weight"
+    >
+      <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-2xl p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-lg font-extrabold tracking-tight text-[var(--app-text,#111827)]">
+              Log Weight
+            </h3>
+            <p className="text-xs text-[var(--app-text-secondary,#6B7280)]">
+              Updates your Weight chart &amp; live BMI immediately
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="w-8 h-8 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] flex items-center justify-center"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-[var(--app-text-secondary,#6B7280)]">
+              Weight ({unit})
+            </label>
+            <input
+              type="number"
+              step="0.1"
+              min="25"
+              max="500"
+              required
+              value={inputVal}
+              onChange={(e) => setInputVal(e.target.value)}
+              className="w-full h-12 rounded-2xl bg-[var(--app-subtle,#F1F4F9)] border border-[var(--app-border,#E8EDF5)] px-4 text-xl font-extrabold tabular-nums text-[var(--app-text,#111827)] focus:outline-none focus:border-[#0D5BFF]"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-[var(--app-text-secondary,#6B7280)]">
+              Optional Note
+            </label>
+            <input
+              type="text"
+              maxLength={60}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g., Morning fasted weigh-in"
+              className="w-full h-11 rounded-2xl bg-[var(--app-subtle,#F1F4F9)] border border-[var(--app-border,#E8EDF5)] px-3.5 text-sm text-[var(--app-text,#111827)] focus:outline-none focus:border-[#0D5BFF]"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-12 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text,#111827)] font-bold text-sm"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="h-12 rounded-full bg-[#0D5BFF] hover:bg-[#0B4EE0] text-white font-bold text-sm flex items-center justify-center gap-1.5 disabled:opacity-60"
+            >
+              {saving ? <Loader2 size={15} className="animate-spin" /> : <Plus size={16} />}
+              <span>{saving ? 'Saving...' : 'Save Entry'}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
+}
+
+function BmiEditModal({ open, initialHeightCm, initialWeightKg, onSave, onClose }) {
+  const [heightInput, setHeightInput] = useState('170');
+  const [weightInput, setWeightInput] = useState('68');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setHeightInput(String(Math.round(Number(initialHeightCm) || 170)));
+    setWeightInput(String(Number(initialWeightKg) ? Number(initialWeightKg).toFixed(1) : '68.0'));
+  }, [open, initialHeightCm, initialWeightKg]);
+
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  const hCm = Number(heightInput) || 170;
+  const wKg = Number(weightInput) || 68;
+  const previewBmi = hCm > 80 && wKg > 20 ? Number((wKg / ((hCm / 100) * (hCm / 100))).toFixed(1)) : 0;
+  const previewCat = getBmiCategory(previewBmi);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!Number.isFinite(hCm) || hCm < 100 || hCm > 240) return;
+    if (!Number.isFinite(wKg) || wKg < 25 || wKg > 300) return;
+    setSaving(true);
+    try {
+      await onSave(Math.round(hCm), Number(wKg.toFixed(1)));
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const content = (
+    <div
+      className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Edit Height and Weight for BMI"
+    >
+      <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-2xl p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-lg font-extrabold tracking-tight text-[var(--app-text,#111827)]">
+              Edit Body Metrics
+            </h3>
+            <p className="text-xs text-[var(--app-text-secondary,#6B7280)]">
+              Height &amp; weight calculate your live BMI gauge
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="w-8 h-8 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] flex items-center justify-center"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[var(--app-text-secondary,#6B7280)]">
+                Height (cm)
+              </label>
+              <input
+                type="number"
+                step="1"
+                min="100"
+                max="240"
+                required
+                value={heightInput}
+                onChange={(e) => setHeightInput(e.target.value)}
+                className="w-full h-12 rounded-2xl bg-[var(--app-subtle,#F1F4F9)] border border-[var(--app-border,#E8EDF5)] px-3.5 text-lg font-extrabold tabular-nums text-[var(--app-text,#111827)] focus:outline-none focus:border-[#0D5BFF]"
+              />
+              <p className="text-[11px] text-[var(--app-text-muted,#9CA3AF)] tabular-nums">
+                {formatFeetInches(hCm)}
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[var(--app-text-secondary,#6B7280)]">
+                Weight (kg)
+              </label>
+              <input
+                type="number"
+                step="0.1"
+                min="25"
+                max="300"
+                required
+                value={weightInput}
+                onChange={(e) => setWeightInput(e.target.value)}
+                className="w-full h-12 rounded-2xl bg-[var(--app-subtle,#F1F4F9)] border border-[var(--app-border,#E8EDF5)] px-3.5 text-lg font-extrabold tabular-nums text-[var(--app-text,#111827)] focus:outline-none focus:border-[#0D5BFF]"
+              />
+              <p className="text-[11px] text-[var(--app-text-muted,#9CA3AF)] tabular-nums">
+                {(wKg * 2.20462).toFixed(1)} lbs
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-[var(--app-subtle,#F1F4F9)] px-4 py-3 flex items-center justify-between">
+            <span className="text-xs font-semibold text-[var(--app-text-secondary,#6B7280)]">
+              Preview BMI
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-base font-extrabold tabular-nums text-[var(--app-text,#111827)]">
+                {previewBmi || '--'}
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold">
+                <span
+                  className="w-2 h-2 rounded-full"
+                  style={{ backgroundColor: previewCat.dotColor }}
+                />
+                <span className={previewCat.textColor}>{previewCat.label}</span>
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-12 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text,#111827)] font-bold text-sm"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="h-12 rounded-full bg-[#0D5BFF] hover:bg-[#0B4EE0] text-white font-bold text-sm flex items-center justify-center gap-1.5 disabled:opacity-60"
+            >
+              {saving ? <Loader2 size={15} className="animate-spin" /> : null}
+              <span>{saving ? 'Saving...' : 'Save Metrics'}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
+}
+
 export function ProfileScreen() {
-  const { user, profile, session, signOut } = useAuth();
+  const { user, profile, session, signOut, updateProfile, recordBodyMetric } = useAuth();
   const { showToast } = useToast();
-  const { t } = useLanguage();
+  const { lang, setLang, t } = useLanguage();
+  const { isDark, toggleTheme } = useTheme();
   const {
     appProfile,
     updateAppProfile,
@@ -224,11 +570,24 @@ export function ProfileScreen() {
   const [freezeOpen, setFreezeOpen] = useState(false);
   const [activatingFreeze, setActivatingFreeze] = useState(false);
 
+  // V8 Report / Settings interactive UI states
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
+  const [showHistory, setShowHistory] = useState(false);
+  const [weightUnit, setWeightUnit] = useState('kg');
+  const [weightModalOpen, setWeightModalOpen] = useState(false);
+  const [bmiModalOpen, setBmiModalOpen] = useState(false);
+  const [workoutSettingsOpen, setWorkoutSettingsOpen] = useState(false);
+  const [ttsStatusText, setTtsStatusText] = useState('');
+
   const [badgeData, setBadgeData] = useState({
     holds: [],
     strengthLogs: [],
     routineHistory: [],
     expressLogs: [],
+    weightLogs: [],
     strengthUnlockedDay: 1,
     strengthLevel: 1,
   });
@@ -242,6 +601,7 @@ export function ProfileScreen() {
           strengthLogs: [],
           routineHistory: [],
           expressLogs: [],
+          weightLogs: [],
           strengthUnlockedDay: 1,
           strengthLevel: 1,
         });
@@ -252,13 +612,15 @@ export function ProfileScreen() {
         fetchStrengthWorkoutLogs(user.id, 120).catch(() => []),
         fetchDailyRoutineHistory(user.id, 60).catch(() => ({ history: [] })),
         fetchStrengthProgression(user.id).catch(() => null),
-      ]).then(([holds, strengthLogs, routineRes, strProg]) => {
+        fetchBodyWeightLogs(user.id).catch(() => []),
+      ]).then(([holds, strengthLogs, routineRes, strProg, weightLogs]) => {
         if (!active) return;
         setBadgeData({
           holds: Array.isArray(holds) ? holds : [],
           strengthLogs: Array.isArray(strengthLogs) ? strengthLogs : [],
           routineHistory: Array.isArray(routineRes?.history) ? routineRes.history : [],
           expressLogs: getExpressWorkoutLogs(user.id),
+          weightLogs: Array.isArray(weightLogs) ? weightLogs : [],
           strengthUnlockedDay: Number(strProg?.unlocked_day) || 1,
           strengthLevel: Number(strProg?.current_level) || 1,
         });
@@ -313,18 +675,287 @@ export function ProfileScreen() {
   );
 
   const todayStr = toLocalDateString();
-  const trainedToday = useMemo(() => {
-    const hsToday = (workoutLogs || []).some(
-      (l) => (l?.completed_on || (l?.completed_at ? toLocalDateString(l.completed_at) : null)) === todayStr
-    );
-    const strToday = (badgeData.strengthLogs || []).some(
-      (l) => (l?.workout_date || (l?.completed_at ? toLocalDateString(l.completed_at) : null)) === todayStr
-    );
-    const expToday = (badgeData.expressLogs || []).some(
-      (l) => (l?.completed_on || (l?.completed_at ? toLocalDateString(l.completed_at) : null)) === todayStr
-    );
-    return hsToday || strToday || expToday;
-  }, [workoutLogs, badgeData.strengthLogs, badgeData.expressLogs, todayStr]);
+
+  // Combined workout activity dates & recent history items
+  const activitySummary = useMemo(() => {
+    const dateSet = new Set();
+    const recent = [];
+
+    for (const l of workoutLogs || []) {
+      const ds = l?.completed_on || (l?.completed_at ? toLocalDateString(l.completed_at) : null);
+      if (ds) dateSet.add(ds);
+      if (ds || l?.completed_at) {
+        recent.push({
+          id: `hs-${l.id || l.day_number}-${ds}`,
+          title: `Handstand Day ${l.day_number || ''}`.trim(),
+          date: ds || todayStr,
+          timeLabel: l?.completed_at
+            ? new Date(l.completed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : 'Completed',
+          durationMin: 22,
+          kind: 'handstand',
+          sortTs: new Date(l?.completed_at || ds || 0).getTime(),
+        });
+      }
+    }
+
+    for (const l of badgeData.strengthLogs || []) {
+      const ds = l?.workout_date || (l?.completed_at ? toLocalDateString(l.completed_at) : null);
+      if (ds) dateSet.add(ds);
+      if (ds || l?.completed_at) {
+        recent.push({
+          id: `str-${l.id || ds}`,
+          title: l.day_title || `Strength Cycle Day ${l.cycle_day || 1}`,
+          date: ds || todayStr,
+          timeLabel: l?.completed_at
+            ? new Date(l.completed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : 'Completed',
+          durationMin: Math.max(10, Number(l?.duration_minutes) || 40),
+          kind: 'strength',
+          sortTs: new Date(l?.completed_at || ds || 0).getTime(),
+        });
+      }
+    }
+
+    for (const l of badgeData.expressLogs || []) {
+      const ds = l?.completed_on || (l?.completed_at ? toLocalDateString(l.completed_at) : null);
+      if (ds) dateSet.add(ds);
+      if (ds || l?.completed_at) {
+        recent.push({
+          id: `exp-${l.id || ds}`,
+          title: '10-Min Express Session',
+          date: ds || todayStr,
+          timeLabel: l?.completed_at
+            ? new Date(l.completed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : 'Completed',
+          durationMin: 10,
+          kind: 'express',
+          sortTs: new Date(l?.completed_at || ds || 0).getTime(),
+        });
+      }
+    }
+
+    recent.sort((a, b) => b.sortTs - a.sortTs);
+
+    const hsCount = completedDays.length;
+    const strCount = (badgeData.strengthLogs || []).length;
+    const expCount = (badgeData.expressLogs || []).length;
+    const totalWorkouts = hsCount + strCount + expCount;
+    const totalKcal = hsCount * 135 + strCount * 240 + expCount * 85;
+    const totalMinutes =
+      hsCount * 22 +
+      (badgeData.strengthLogs || []).reduce((acc, s) => acc + Math.max(10, Number(s?.duration_minutes) || 40), 0) +
+      expCount * 10;
+
+    return {
+      dateSet,
+      recent: recent.slice(0, 10),
+      totalWorkouts,
+      totalKcal,
+      totalMinutes,
+    };
+  }, [workoutLogs, badgeData.strengthLogs, badgeData.expressLogs, completedDays.length, todayStr]);
+
+  const trainedToday = activitySummary.dateSet.has(todayStr);
+
+  // Calendar grid cells for selected month
+  const calendarCells = useMemo(() => {
+    const { year, month } = calendarMonth;
+    const firstDayOfWeek = new Date(year, month, 1).getDay(); // 0=Sun..6=Sat
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const cells = [];
+    for (let i = 0; i < firstDayOfWeek; i += 1) {
+      cells.push({ empty: true, key: `empty-${i}` });
+    }
+    for (let d = 1; d <= daysInMonth; d += 1) {
+      const mm = String(month + 1).padStart(2, '0');
+      const dd = String(d).padStart(2, '0');
+      const iso = `${year}-${mm}-${dd}`;
+      cells.push({
+        empty: false,
+        key: iso,
+        dayNum: d,
+        iso,
+        completed: activitySummary.dateSet.has(iso),
+        isToday: iso === todayStr,
+      });
+    }
+    return cells;
+  }, [calendarMonth, activitySummary.dateSet, todayStr]);
+
+  // Weight tracker metrics & minimalist SVG polyline data
+  const weightSummary = useMemo(() => {
+    const logs = Array.isArray(badgeData.weightLogs) ? badgeData.weightLogs : [];
+    const fallbackWeight = Number(profile?.weight_kg) || 0;
+    const latestKg = logs.length > 0 ? Number(logs[logs.length - 1].weight_kg) : fallbackWeight;
+    const allKg = logs.map((l) => Number(l.weight_kg)).filter((v) => Number.isFinite(v) && v > 0);
+    if (allKg.length === 0 && fallbackWeight > 0) allKg.push(fallbackWeight);
+    const heaviestKg = allKg.length > 0 ? Math.max(...allKg) : 0;
+    const lightestKg = allKg.length > 0 ? Math.min(...allKg) : 0;
+
+    // Chart points (last 10 entries)
+    const chartSlice = logs.slice(-10);
+    const width = 280;
+    const height = 88;
+    const padX = 16;
+    const padTop = 22;
+    const padBottom = 14;
+    let points = [];
+    if (chartSlice.length > 0) {
+      const vals = chartSlice.map((l) => Number(l.weight_kg));
+      const minV = Math.min(...vals);
+      const maxV = Math.max(...vals);
+      const range = Math.max(1, maxV - minV);
+      points = chartSlice.map((entry, idx) => {
+        const x =
+          chartSlice.length === 1
+            ? width / 2
+            : padX + (idx / (chartSlice.length - 1)) * (width - padX * 2);
+        const y =
+          padTop + (1 - (Number(entry.weight_kg) - minV) / range) * (height - padTop - padBottom);
+        return {
+          x: Number(x.toFixed(1)),
+          y: Number(y.toFixed(1)),
+          kg: Number(entry.weight_kg),
+          date: entry.log_date,
+        };
+      });
+    } else if (fallbackWeight > 0) {
+      points = [{ x: width / 2, y: height / 2 + 4, kg: fallbackWeight, date: todayStr }];
+    }
+
+    return {
+      logsCount: logs.length,
+      latestKg,
+      heaviestKg,
+      lightestKg,
+      points,
+      polyline: points.map((p) => `${p.x},${p.y}`).join(' '),
+    };
+  }, [badgeData.weightLogs, profile?.weight_kg, todayStr]);
+
+  const formatWeight = (kg) => {
+    if (!Number.isFinite(kg) || kg <= 0) return '--';
+    if (weightUnit === 'lbs') return `${(kg * 2.20462).toFixed(1)} lbs`;
+    return `${kg.toFixed(1)} kg`;
+  };
+
+  // BMI calculation & pointer position (15 → 40)
+  const heightCm = Number(profile?.height_cm) || 170;
+  const activeWeightKg = weightSummary.latestKg || Number(profile?.weight_kg) || 68;
+  const bmiValue = useMemo(() => {
+    if (!heightCm || !activeWeightKg) return 0;
+    const hM = heightCm / 100;
+    return Number((activeWeightKg / (hM * hM)).toFixed(1));
+  }, [heightCm, activeWeightKg]);
+
+  const bmiCategory = getBmiCategory(bmiValue);
+  const bmiPointerPct = bmiValue > 0 ? Math.max(2, Math.min(98, ((bmiValue - 15) / 25) * 100)) : 38;
+
+  const handleSaveWeightLog = async (kg, note) => {
+    if (!user?.id) return;
+    try {
+      const res = await addBodyWeightLog(user.id, {
+        weightKg: kg,
+        logDate: todayStr,
+        note,
+      });
+      if (typeof updateProfile === 'function') {
+        await updateProfile({ weight_kg: kg }).catch(() => {});
+      }
+      if (typeof recordBodyMetric === 'function') {
+        await recordBodyMetric({ height_cm: heightCm, weight_kg: kg }).catch(() => {});
+      }
+      setBadgeData((prev) => ({
+        ...prev,
+        weightLogs: Array.isArray(res?.logs) ? res.logs : prev.weightLogs,
+      }));
+      triggerSetHaptic();
+      showToast({
+        type: 'success',
+        title: 'Weight Logged',
+        message: `${formatWeight(kg)} saved to your Report & BMI.`,
+      });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Could Not Save Weight',
+        message: err?.message || 'Unable to save weight log.',
+      });
+    }
+  };
+
+  const handleSaveBmiMetrics = async (nextHeightCm, nextWeightKg) => {
+    if (!user?.id) return;
+    try {
+      if (typeof updateProfile === 'function') {
+        await updateProfile({ height_cm: nextHeightCm, weight_kg: nextWeightKg });
+      }
+      if (typeof recordBodyMetric === 'function') {
+        await recordBodyMetric({ height_cm: nextHeightCm, weight_kg: nextWeightKg }).catch(() => {});
+      }
+      const res = await addBodyWeightLog(user.id, {
+        weightKg: nextWeightKg,
+        logDate: todayStr,
+        note: 'BMI profile update',
+      }).catch(() => null);
+      if (Array.isArray(res?.logs)) {
+        setBadgeData((prev) => ({ ...prev, weightLogs: res.logs }));
+      }
+      triggerSetHaptic();
+      showToast({
+        type: 'success',
+        title: 'Body Metrics Updated',
+        message: `${nextHeightCm} cm • ${nextWeightKg} kg saved.`,
+      });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Update Failed',
+        message: err?.message || 'Unable to update height and weight.',
+      });
+    }
+  };
+
+  const handleVoiceCoachTest = () => {
+    triggerSetHaptic();
+    if (!isVoiceCoachSupported()) {
+      setTtsStatusText('Speech synthesis unsupported on this browser');
+      showToast({
+        type: 'info',
+        title: 'Voice Coach Unavailable',
+        message: 'Your browser does not support Web Speech synthesis.',
+      });
+      return;
+    }
+    const voices = window.speechSynthesis?.getVoices?.() || [];
+    const spoke = speakTestVoiceCue();
+    const engVoice =
+      voices.find((v) => /en[-_]US/i.test(v.lang)) ||
+      voices.find((v) => /^en/i.test(v.lang)) ||
+      voices[0];
+    const info = engVoice
+      ? `${engVoice.name} (${engVoice.lang}) • ${voices.length} voices`
+      : `${voices.length || 1} system voice ready`;
+    setTtsStatusText(info);
+    showToast({
+      type: spoke ? 'success' : 'info',
+      title: spoke ? 'Voice Coach Playing' : 'Voice Coach Blocked',
+      message: spoke ? info : 'Tap again with device volume unmuted.',
+    });
+  };
+
+  const handleToggleVoiceQuick = async (e) => {
+    e.stopPropagation();
+    const next = appProfile?.voice_coach_enabled === false;
+    setVoiceCoachEnabled(next);
+    await updateAppProfile({ voice_coach_enabled: next });
+    showToast({
+      type: 'info',
+      title: next ? 'Voice Coach On' : 'Voice Coach Muted',
+      message: next ? 'Spoken countdown cues enabled.' : 'Voice cues muted.',
+    });
+  };
 
   const handleActivateFreeze = async () => {
     if (!user?.id || activatingFreeze) return;
@@ -359,6 +990,7 @@ export function ProfileScreen() {
   const currentDay = unlockedDay || 1;
   const currentWeek = getDayInfo(currentDay)?.week || 1;
   const isAdmin = isAdminUser(user, profile, session);
+  const voiceEnabled = appProfile?.voice_coach_enabled !== false;
 
   const handleConfirmReset = async () => {
     setResetting(true);
@@ -370,6 +1002,7 @@ export function ProfileScreen() {
           strengthLogs: [],
           routineHistory: [],
           expressLogs: [],
+          weightLogs: [],
           strengthUnlockedDay: 1,
           strengthLevel: 1,
         });
@@ -377,7 +1010,7 @@ export function ProfileScreen() {
         showToast({
           type: 'success',
           title: 'Full Fresh Start Complete',
-          message: 'Handstand, Strength Levels, Daily Routine & Bulk Progress reset to Day 1.',
+          message: 'Handstand, Strength Levels, Daily Routine & Weight logs reset to Day 1.',
         });
       } else if (resetModalMode === 'strength') {
         await resetStrengthOnlyForUser(user?.id);
@@ -391,7 +1024,7 @@ export function ProfileScreen() {
         showToast({
           type: 'success',
           title: 'Strength Reset to Level 1 Day 1',
-          message: 'Handstand, Daily Routine & Bulk Progress stayed untouched.',
+          message: 'Handstand, Daily Routine & Weight logs stayed untouched.',
         });
       } else {
         await resetHandstandToDayOne();
@@ -436,11 +1069,13 @@ export function ProfileScreen() {
 
       const exportBundle = {
         exportedAt: new Date().toISOString(),
-        app: '6 Month Handstand & Strength PWA (V5)',
+        app: 'Handstand Pro • 6-Month Handstand & Strength PWA (V8)',
         athlete: {
           displayName: appProfile?.display_name,
           fitnessGoal: appProfile?.fitness_goal,
           email: userEmail,
+          heightCm,
+          weightKg: activeWeightKg,
           strengthGear: appProfile?.strength_gear,
           trainingSplitMode: appProfile?.training_split_mode,
         },
@@ -491,239 +1126,842 @@ export function ProfileScreen() {
     }
   };
 
+  const shiftMonth = (delta) => {
+    setCalendarMonth((prev) => {
+      const d = new Date(prev.year, prev.month + delta, 1);
+      return { year: d.getFullYear(), month: d.getMonth() };
+    });
+  };
+
+  const handleLanguageSwitch = async (nextLang) => {
+    triggerSetHaptic();
+    await setLang(nextLang);
+    showToast({
+      type: 'success',
+      title: nextLang === 'si' ? 'භාෂාව: සිංහල' : 'Language: English',
+      message: nextLang === 'si' ? 'සිංහල අතුරුමුහුණත සක්‍රීය කළා.' : 'Switched interface to English.',
+    });
+  };
+
   return (
-    <div className="space-y-4 pb-6">
-      {/* 1. Profile Identity Card (Avatar/Crop/Name/Goal) */}
+    <div className="space-y-4 pb-8">
+      {/* 1. Clean Athlete Header Card */}
       <ProfileIdentityCard
         userEmail={userEmail}
         currentPhase={currentPhase}
         currentWeek={currentWeek}
         currentDay={currentDay}
-        profileMetrics={profile}
+        profileMetrics={{ height_cm: heightCm, weight_kg: activeWeightKg }}
         appProfile={appProfile}
         onUpdateAppProfile={updateAppProfile}
         onUploadAvatar={uploadAvatar}
         onRemoveAvatar={removeAvatar}
       />
 
-      {/* 2. Athlete Rank & XP Card */}
-      <AthleteRankCard xpState={xpState} />
+      {/* 2. Top 3-Metric Summary Card (Workouts | Kcal | Minutes) */}
+      <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] px-3 py-4">
+        <div className="grid grid-cols-3 divide-x divide-[var(--app-border,#E8EDF5)] text-center">
+          <div className="px-2 space-y-1">
+            <div className="w-8 h-8 mx-auto rounded-xl bg-[#EEF4FF] text-[#0D5BFF] flex items-center justify-center">
+              <Trophy size={16} strokeWidth={2} />
+            </div>
+            <p className="text-xl font-extrabold tracking-tight tabular-nums text-[var(--app-text,#111827)]">
+              {activitySummary.totalWorkouts}
+            </p>
+            <p className="text-[11px] font-medium text-[var(--app-text-secondary,#6B7280)]">
+              {t('v8.report.workouts')}
+            </p>
+          </div>
 
-      {/* 3. 8 Dynamic Achievement Badges */}
+          <div className="px-2 space-y-1">
+            <div className="w-8 h-8 mx-auto rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center">
+              <Flame size={16} strokeWidth={2} />
+            </div>
+            <p className="text-xl font-extrabold tracking-tight tabular-nums text-[var(--app-text,#111827)]">
+              {activitySummary.totalKcal.toLocaleString()}
+            </p>
+            <p className="text-[11px] font-medium text-[var(--app-text-secondary,#6B7280)]">
+              {t('v8.report.kcal')}
+            </p>
+          </div>
+
+          <div className="px-2 space-y-1">
+            <div className="w-8 h-8 mx-auto rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <Clock size={16} strokeWidth={2} />
+            </div>
+            <p className="text-xl font-extrabold tracking-tight tabular-nums text-[var(--app-text,#111827)]">
+              {activitySummary.totalMinutes}
+            </p>
+            <p className="text-[11px] font-medium text-[var(--app-text-secondary,#6B7280)]">
+              {t('v8.report.minutes')}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Monthly Activity Dot Calendar & Streak Card */}
+      <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 space-y-3.5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Calendar size={16} className="text-[#0D5BFF]" />
+            <h3 className="text-sm font-extrabold tracking-tight text-[var(--app-text,#111827)]">
+              {t('v8.report.history')}
+            </h3>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => shiftMonth(-1)}
+              aria-label="Previous month"
+              className="w-7 h-7 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] hover:text-[#0D5BFF] flex items-center justify-center"
+            >
+              <ChevronLeft size={15} />
+            </button>
+            <span className="min-w-[78px] text-center text-xs font-bold tabular-nums text-[var(--app-text,#111827)]">
+              {formatMonthTitle(calendarMonth.year, calendarMonth.month)}
+            </span>
+            <button
+              type="button"
+              onClick={() => shiftMonth(1)}
+              aria-label="Next month"
+              className="w-7 h-7 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] hover:text-[#0D5BFF] flex items-center justify-center"
+            >
+              <ChevronRight size={15} />
+            </button>
+          </div>
+        </div>
+
+        {/* S M T W T F S Header */}
+        <div className="grid grid-cols-7 gap-1 text-center">
+          {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((lbl, idx) => (
+            <span
+              key={`${lbl}-${idx}`}
+              className="text-[11px] font-semibold text-[var(--app-text-muted,#9CA3AF)] py-1"
+            >
+              {lbl}
+            </span>
+          ))}
+          {calendarCells.map((cell) => {
+            if (cell.empty) {
+              return <div key={cell.key} className="h-8" />;
+            }
+            return (
+              <div key={cell.key} className="flex items-center justify-center h-8">
+                <span
+                  className={`w-7 h-7 rounded-full flex items-center justify-center text-xs tabular-nums transition-colors ${
+                    cell.completed
+                      ? 'bg-[#0D5BFF] text-white font-bold'
+                      : cell.isToday
+                        ? 'ring-2 ring-[#0D5BFF] text-[#0D5BFF] font-extrabold'
+                        : 'text-[var(--app-text-secondary,#6B7280)] font-medium'
+                  }`}
+                >
+                  {cell.dayNum}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Streak & Personal Best Footer */}
+        <div className="pt-3 border-t border-[var(--app-border,#E8EDF5)] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center">
+              <Flame size={16} strokeWidth={2.2} />
+            </div>
+            <div>
+              <p className="text-[11px] font-medium text-[var(--app-text-secondary,#6B7280)]">
+                {t('v8.report.dayStreak')}
+              </p>
+              <p className="text-sm font-extrabold tabular-nums text-[var(--app-text,#111827)]">
+                {progression?.current_streak || 0} {t('v8.report.days')}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="text-right">
+              <p className="text-[11px] font-medium text-[var(--app-text-secondary,#6B7280)]">
+                {t('v8.report.personalBest')}
+              </p>
+              <p className="text-sm font-extrabold tabular-nums text-[#D97706]">
+                {Math.max(progression?.longest_streak || 0, progression?.current_streak || 0)}{' '}
+                {t('v8.report.days')}
+              </p>
+            </div>
+            <StreakFreezePill
+              freezeState={freezeState}
+              onClick={() => setFreezeOpen(true)}
+              compact
+            />
+          </div>
+        </div>
+
+        {/* Collapsible Recent Workout History */}
+        <div className="pt-2 border-t border-[var(--app-border,#E8EDF5)]">
+          <button
+            type="button"
+            onClick={() => setShowHistory((p) => !p)}
+            className="w-full flex items-center justify-between py-1 text-xs font-semibold text-[#0D5BFF] focus:outline-none"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <History size={14} />
+              <span>
+                {t('v8.report.recentSessions')} ({activitySummary.recent.length})
+              </span>
+            </span>
+            {showHistory ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+          </button>
+
+          {showHistory && (
+            <div className="mt-2 space-y-1.5">
+              {activitySummary.recent.length === 0 ? (
+                <p className="text-xs text-[var(--app-text-muted,#9CA3AF)] py-2 text-center">
+                  Complete your first workout to populate session history.
+                </p>
+              ) : (
+                activitySummary.recent.map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-xl bg-[var(--app-subtle,#F1F4F9)] px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold text-[var(--app-text,#111827)] truncate">
+                        {item.title}
+                      </p>
+                      <p className="text-[11px] text-[var(--app-text-secondary,#6B7280)] tabular-nums">
+                        {item.date} • {item.timeLabel}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-bold text-[#0D5BFF] tabular-nums">
+                      {item.durationMin} min
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 4. Weight Tracker Card */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between px-0.5">
+          <h3 className="text-base font-extrabold tracking-tight text-[var(--app-text,#111827)]">
+            {t('v8.report.weight')}
+          </h3>
+          <div className="flex items-center gap-2">
+            <div className="inline-flex rounded-full bg-[var(--app-subtle,#F1F4F9)] p-0.5 text-[11px] font-bold">
+              {['kg', 'lbs'].map((u) => (
+                <button
+                  key={u}
+                  type="button"
+                  onClick={() => setWeightUnit(u)}
+                  className={`px-2.5 py-0.5 rounded-full transition-colors ${
+                    weightUnit === u
+                      ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] shadow-sm'
+                      : 'text-[var(--app-text-secondary,#6B7280)]'
+                  }`}
+                >
+                  {u}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setWeightModalOpen(true)}
+              className="px-3.5 py-1.5 rounded-full bg-[#0D5BFF] hover:bg-[#0B4EE0] text-white text-xs font-bold transition-colors"
+            >
+              {t('v8.report.logBtn')}
+            </button>
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 space-y-3">
+          <div className="flex items-end justify-between gap-2 tabular-nums">
+            <div>
+              <p className="text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)]">
+                {t('v8.report.current')}
+              </p>
+              <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text,#111827)] mt-0.5">
+                {formatWeight(weightSummary.latestKg)}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-4 text-right">
+              <div>
+                <p className="text-[11px] text-[var(--app-text-muted,#9CA3AF)]">
+                  {t('v8.report.heaviest')}
+                </p>
+                <p className="text-xs font-bold text-[var(--app-text,#111827)]">
+                  {formatWeight(weightSummary.heaviestKg)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] text-[var(--app-text-muted,#9CA3AF)]">
+                  {t('v8.report.lightest')}
+                </p>
+                <p className="text-xs font-bold text-[var(--app-text,#111827)]">
+                  {formatWeight(weightSummary.lightestKg)}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Minimalist SVG Line/Point Chart */}
+          {weightSummary.points.length > 0 ? (
+            <div className="w-full overflow-hidden rounded-xl bg-[var(--app-subtle,#F1F4F9)]/55 px-2 pt-1 pb-2">
+              <svg viewBox="0 0 280 92" className="w-full h-24 overflow-visible" role="img" aria-label="Weight progress chart">
+                {/* Subtle horizontal guides */}
+                <line x1="12" y1="26" x2="268" y2="26" stroke="currentColor" className="text-[var(--app-border,#E8EDF5)]" strokeWidth="1" strokeDasharray="3 3" />
+                <line x1="12" y1="54" x2="268" y2="54" stroke="currentColor" className="text-[var(--app-border,#E8EDF5)]" strokeWidth="1" strokeDasharray="3 3" />
+                <line x1="12" y1="78" x2="268" y2="78" stroke="currentColor" className="text-[var(--app-border,#E8EDF5)]" strokeWidth="1" />
+
+                {weightSummary.points.length > 1 && (
+                  <polyline
+                    fill="none"
+                    stroke="#0D5BFF"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={weightSummary.polyline}
+                  />
+                )}
+
+                {weightSummary.points.map((pt, idx) => {
+                  const isLast = idx === weightSummary.points.length - 1;
+                  const label =
+                    weightUnit === 'lbs'
+                      ? (pt.kg * 2.20462).toFixed(1)
+                      : pt.kg.toFixed(1);
+                  const pillX = Math.max(24, Math.min(256, pt.x));
+                  const pillY = Math.max(12, pt.y - 16);
+                  return (
+                    <g key={`${pt.date}-${idx}`}>
+                      <circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={isLast ? 4.5 : 3}
+                        fill={isLast ? '#0D5BFF' : '#FFFFFF'}
+                        stroke="#0D5BFF"
+                        strokeWidth="2"
+                      />
+                      {isLast && (
+                        <g>
+                          <rect
+                            x={pillX - 20}
+                            y={pillY - 10}
+                            width="40"
+                            height="18"
+                            rx="9"
+                            fill="#111827"
+                          />
+                          <text
+                            x={pillX}
+                            y={pillY + 2}
+                            textAnchor="middle"
+                            fill="#FFFFFF"
+                            fontSize="9"
+                            fontWeight="700"
+                          >
+                            {label}
+                          </text>
+                        </g>
+                      )}
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+          ) : (
+            <div className="rounded-xl bg-[var(--app-subtle,#F1F4F9)] py-4 px-3 text-center text-xs text-[var(--app-text-secondary,#6B7280)]">
+              Tap <strong>Log</strong> to record your first weigh-in and start tracking trends.
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 5. Colored BMI Gauge Bar Card (15 — 16 — 18.5 — 25 — 30 — 35 — 40) */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between px-0.5">
+          <h3 className="text-base font-extrabold tracking-tight text-[var(--app-text,#111827)]">
+            {t('v8.report.bmi')}
+          </h3>
+          <button
+            type="button"
+            onClick={() => setBmiModalOpen(true)}
+            className="px-3.5 py-1.5 rounded-full bg-[#0D5BFF] hover:bg-[#0B4EE0] text-white text-xs font-bold transition-colors"
+          >
+            {t('v8.report.editBtn')}
+          </button>
+        </div>
+
+        <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-3xl font-extrabold tracking-tight tabular-nums text-[var(--app-text,#111827)]">
+              {bmiValue > 0 ? bmiValue.toFixed(1) : '--'}
+            </span>
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold">
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ backgroundColor: bmiCategory.dotColor }}
+              />
+              <span className={bmiCategory.textColor}>{bmiCategory.label}</span>
+            </div>
+          </div>
+
+          {/* 6-Segment Horizontal BMI Gauge with Accurate Pointer */}
+          <div className="space-y-1.5 pt-2">
+            <div className="relative h-3">
+              <div
+                className="absolute bottom-0 -translate-x-1/2 transition-all duration-300"
+                style={{ left: `${bmiPointerPct}%` }}
+              >
+                <div
+                  className="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[8px]"
+                  style={{ borderTopColor: isDark ? '#F8FAFC' : '#111827' }}
+                />
+              </div>
+            </div>
+
+            <div className="h-2.5 w-full rounded-full overflow-hidden flex gap-[2px]">
+              {BMI_SEGMENTS.map((seg) => (
+                <div
+                  key={seg.label}
+                  style={{ width: `${seg.widthPct}%`, backgroundColor: seg.color }}
+                  className="h-full first:rounded-l-full last:rounded-r-full"
+                />
+              ))}
+            </div>
+
+            <div className="relative h-4 text-[10px] font-semibold tabular-nums text-[var(--app-text-muted,#9CA3AF)]">
+              {BMI_TICKS.map((tick) => (
+                <span
+                  key={tick.val}
+                  style={{ left: `${tick.pct}%` }}
+                  className={`absolute top-0 ${
+                    tick.pct === 0
+                      ? 'translate-x-0'
+                      : tick.pct === 100
+                        ? '-translate-x-full'
+                        : '-translate-x-1/2'
+                  }`}
+                >
+                  {tick.val}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Hairline Divider + Height Row */}
+          <div className="pt-3 border-t border-[var(--app-border,#E8EDF5)] flex items-center justify-between">
+            <span className="text-xs font-semibold text-[var(--app-text-secondary,#6B7280)]">
+              {t('v8.report.height')}
+            </span>
+            <button
+              type="button"
+              onClick={() => setBmiModalOpen(true)}
+              className="inline-flex items-center gap-2 text-xs font-bold tabular-nums text-[var(--app-text,#111827)] hover:text-[#0D5BFF] transition-colors"
+            >
+              <span>
+                {heightCm} cm ({formatFeetInches(heightCm)})
+              </span>
+              <Pencil size={12} className="text-[var(--app-text-muted,#9CA3AF)]" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 6. Clean White Athlete Rank & Achievements */}
+      <AthleteRankCard xpState={xpState} />
       <AchievementBadgesGrid
         badges={achievements.badges}
         unlockedCount={achievements.unlockedCount}
         totalCount={achievements.totalCount}
       />
 
-      {/* 4. Settings (Language, Theme, Sound/Haptics/Voice, AM/PM Split, Setup Wizard, Help & JSON Export) */}
-      <ProfileSettingsCard
-        appProfile={appProfile}
-        onUpdateAppProfile={updateAppProfile}
-        onOpenHelp={() => setHelpOpen(true)}
-        onOpenSetupWizard={openSetupWizard}
-        onExportJson={handleExportJson}
-      />
+      {/* 7. Play Store Clean Grouped Settings List */}
+      <div className="space-y-3 pt-1">
+        <h3 className="text-base font-extrabold tracking-tight text-[var(--app-text,#111827)] px-0.5">
+          {t('v8.settings.title')}
+        </h3>
 
-      {/* 5. Progress & Reset Section (Handstand / Strength / Full Fresh Start) */}
-      <div className="pro-card rounded-2xl p-4 space-y-3 border-emerald-500/25">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-neon text-xs font-mono font-bold uppercase tracking-wider">
-            <div className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center">
-              <Trophy size={14} strokeWidth={2} />
+        {/* Group 1: Training, Voice TTS, Body Profile, Language, Appearance */}
+        <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] overflow-hidden divide-y divide-[var(--app-border,#E8EDF5)]">
+          {/* Workout & Rest Settings (Expandable) */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setWorkoutSettingsOpen((p) => !p)}
+              className="w-full min-h-[60px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--app-subtle,#F1F4F9)]/60 transition-colors text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[#EFF6FF] text-[#0D5BFF] flex items-center justify-center shrink-0">
+                  <Settings size={18} strokeWidth={2} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[var(--app-text,#111827)] truncate">
+                    {t('v8.settings.workoutRest')}
+                  </p>
+                  <p className="text-xs text-[var(--app-text-secondary,#6B7280)] truncate">
+                    Sound, haptics, AM/PM split, export &amp; resets
+                  </p>
+                </div>
+              </div>
+              {workoutSettingsOpen ? (
+                <ChevronUp size={18} className="text-[var(--app-text-muted,#9CA3AF)] shrink-0" />
+              ) : (
+                <ChevronRight size={18} className="text-[var(--app-text-muted,#9CA3AF)] shrink-0" />
+              )}
+            </button>
+
+            {workoutSettingsOpen && (
+              <div className="px-4 pb-4 space-y-3 border-t border-[var(--app-border,#E8EDF5)] bg-[var(--app-surface,#FFFFFF)]">
+                <ProfileSettingsCard
+                  appProfile={appProfile}
+                  onUpdateAppProfile={updateAppProfile}
+                  onExportJson={handleExportJson}
+                />
+
+                {/* Placement Test & Safe Program Resets */}
+                <div className="pt-2 border-t border-[var(--app-border,#E8EDF5)] space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)] tabular-nums">
+                    <span>Program Progress</span>
+                    <span>
+                      HS D{currentDay}/182 • STR L{badgeData.strengthLevel} D{badgeData.strengthUnlockedDay}/168
+                    </span>
+                  </div>
+
+                  <Link
+                    to="/placement"
+                    className="w-full min-h-[40px] px-3 rounded-xl bg-[#EEF4FF] text-[#0D5BFF] hover:bg-[#E0ECFF] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <Compass size={14} strokeWidth={2} />
+                    <span>Handstand Placement Test</span>
+                  </Link>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setResetModalMode('handstand')}
+                      className="min-h-[38px] px-2.5 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-700 hover:bg-rose-100 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <RotateCcw size={13} />
+                      <span>Reset Handstand</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setResetModalMode('strength')}
+                      className="min-h-[38px] px-2.5 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-800 hover:bg-amber-100 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Dumbbell size={13} />
+                      <span>Reset Strength</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setResetModalMode('full')}
+                    className="w-full min-h-[40px] px-3 rounded-xl bg-rose-600/10 border border-rose-300/70 text-rose-700 hover:bg-rose-600/15 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <TriangleAlert size={14} />
+                    <span>Full Fresh Start (Reset Everything)</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Voice Coach (TTS Test) */}
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={handleVoiceCoachTest}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleVoiceCoachTest();
+              }
+            }}
+            className="w-full min-h-[60px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--app-subtle,#F1F4F9)]/60 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <Mic size={18} strokeWidth={2} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[var(--app-text,#111827)] truncate">
+                  {t('v8.settings.voiceTts')}
+                </p>
+                <p className="text-xs text-[var(--app-text-secondary,#6B7280)] truncate">
+                  {ttsStatusText || 'Tap to test live countdown voice'}
+                </p>
+              </div>
             </div>
-            <span>Progress &amp; Reset</span>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EEF4FF] text-[#0D5BFF] text-[11px] font-bold">
+                <Play size={10} fill="currentColor" />
+                <span>Test</span>
+              </span>
+              <button
+                type="button"
+                onClick={handleToggleVoiceQuick}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                  voiceEnabled
+                    ? 'bg-[#0D5BFF] text-white'
+                    : 'bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)]'
+                }`}
+              >
+                {voiceEnabled ? t('settings.on') : t('settings.off')}
+              </button>
+            </div>
           </div>
-          <span className="text-[11px] font-mono text-zinc-400 tabular-nums">
-            HS D{currentDay}/182 • STR D{badgeData.strengthUnlockedDay}/168
-          </span>
-        </div>
 
-        <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
-          <div className="rounded-xl bg-[#070C14]/85 border border-white/10 p-2.5">
-            <p className="text-[10px] text-zinc-400">Handstand</p>
-            <p className="text-xs font-mono font-bold text-cyan-300 mt-0.5">
-              P{currentPhase} • D{currentDay}
-            </p>
-          </div>
-          <div className="rounded-xl bg-[#070C14]/85 border border-white/10 p-2.5">
-            <p className="text-[10px] text-zinc-400">Strength</p>
-            <p className="text-xs font-mono font-bold text-amber-300 mt-0.5">
-              L{badgeData.strengthLevel} • D{badgeData.strengthUnlockedDay}
-            </p>
-          </div>
-          <div className="rounded-xl bg-[#070C14]/85 border border-white/10 p-2.5">
-            <p className="text-[10px] text-zinc-400">Streak</p>
-            <p className="text-xs font-mono font-bold text-orange-300 mt-0.5">
-              {progression?.current_streak || 0}d
-            </p>
-          </div>
-        </div>
-
-        {/* Weekly Streak Freeze Row */}
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-[#070C14]/85 border border-sky-500/20 px-3 py-2">
-          <span className="text-[11px] font-semibold text-zinc-300">
-            {t('freeze.title')}
-          </span>
-          <StreakFreezePill
-            freezeState={freezeState}
-            onClick={() => setFreezeOpen(true)}
-            compact
-          />
-        </div>
-
-        <Link
-          to="/placement"
-          className="w-full min-h-[40px] px-3 rounded-xl bg-cyan-500/10 border border-cyan-500/35 text-cyan-300 hover:bg-cyan-500/20 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
-        >
-          <Compass size={14} strokeWidth={2} />
-          <span>Optional Handstand Placement Test</span>
-        </Link>
-
-        <div className="grid grid-cols-2 gap-2">
+          {/* Body Profile & Onboarding */}
           <button
             type="button"
-            onClick={() => setResetModalMode('handstand')}
-            className="min-h-[40px] px-2.5 rounded-xl bg-rose-950/35 border border-rose-500/35 text-rose-200 hover:bg-rose-950/65 hover:border-rose-400/65 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all"
+            onClick={() => {
+              triggerSetHaptic();
+              openSetupWizard();
+            }}
+            className="w-full min-h-[60px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--app-subtle,#F1F4F9)]/60 transition-colors text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30"
           >
-            <RotateCcw size={13} strokeWidth={2} />
-            <span>Reset Handstand</span>
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <SlidersHorizontal size={18} strokeWidth={2} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[var(--app-text,#111827)] truncate">
+                  {t('v8.settings.bodyProfile')}
+                </p>
+                <p className="text-xs text-[var(--app-text-secondary,#6B7280)] truncate">
+                  Update goals, height, weight &amp; gear setup
+                </p>
+              </div>
+            </div>
+            <ChevronRight size={18} className="text-[var(--app-text-muted,#9CA3AF)] shrink-0" />
+          </button>
+
+          {/* Language Options (EN / සිංහල) */}
+          <div className="min-h-[60px] px-4 py-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                <Globe size={18} strokeWidth={2} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[var(--app-text,#111827)] truncate">
+                  {t('v8.settings.language')}
+                </p>
+                <p className="text-xs text-[var(--app-text-secondary,#6B7280)] truncate">
+                  {lang === 'si' ? 'සිංහල' : 'English'}
+                </p>
+              </div>
+            </div>
+            <div className="inline-flex rounded-full bg-[var(--app-subtle,#F1F4F9)] p-0.5 text-xs font-bold shrink-0">
+              <button
+                type="button"
+                onClick={() => handleLanguageSwitch('en')}
+                className={`px-3 py-1 rounded-full transition-colors ${
+                  lang === 'en'
+                    ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] shadow-sm'
+                    : 'text-[var(--app-text-secondary,#6B7280)]'
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => handleLanguageSwitch('si')}
+                className={`px-3 py-1 rounded-full transition-colors ${
+                  lang === 'si'
+                    ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] shadow-sm'
+                    : 'text-[var(--app-text-secondary,#6B7280)]'
+                }`}
+              >
+                සිං
+              </button>
+            </div>
+          </div>
+
+          {/* Appearance (Clean Light / Matte Dark) */}
+          <button
+            type="button"
+            onClick={() => {
+              triggerSetHaptic();
+              toggleTheme();
+            }}
+            className="w-full min-h-[60px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--app-subtle,#F1F4F9)]/60 transition-colors text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                {isDark ? <Moon size={18} strokeWidth={2} /> : <Sun size={18} strokeWidth={2} />}
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[var(--app-text,#111827)] truncate">
+                  {t('v8.settings.appearance')}
+                </p>
+                <p className="text-xs text-[var(--app-text-secondary,#6B7280)] truncate">
+                  {isDark ? t('v8.settings.darkMode') : t('v8.settings.lightMode')}
+                </p>
+              </div>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-xs font-bold text-[#0D5BFF] shrink-0">
+              {isDark ? 'Dark' : 'Light'}
+            </span>
+          </button>
+        </div>
+
+        {/* Group 2: Quick Tour, Safety & Wrist Guide, Admin (if admin), Sign Out */}
+        <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] overflow-hidden divide-y divide-[var(--app-border,#E8EDF5)]">
+          <button
+            type="button"
+            onClick={openQuickTour}
+            className="w-full min-h-[58px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--app-subtle,#F1F4F9)]/60 transition-colors text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center shrink-0">
+                <BookOpen size={18} strokeWidth={2} />
+              </div>
+              <p className="text-sm font-bold text-[var(--app-text,#111827)] truncate">
+                {t('v8.settings.quickTour')}
+              </p>
+            </div>
+            <ChevronRight size={18} className="text-[var(--app-text-muted,#9CA3AF)] shrink-0" />
           </button>
 
           <button
             type="button"
-            onClick={() => setResetModalMode('strength')}
-            className="min-h-[40px] px-2.5 rounded-xl bg-amber-950/35 border border-amber-500/35 text-amber-200 hover:bg-amber-950/65 hover:border-amber-400/65 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all"
+            onClick={() => setHelpOpen(true)}
+            className="w-full min-h-[58px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--app-subtle,#F1F4F9)]/60 transition-colors text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30"
           >
-            <Dumbbell size={13} strokeWidth={2} />
-            <span>Reset Strength</span>
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <HelpCircle size={18} strokeWidth={2} />
+              </div>
+              <p className="text-sm font-bold text-[var(--app-text,#111827)] truncate">
+                {t('v8.settings.safetyGuide')}
+              </p>
+            </div>
+            <ChevronRight size={18} className="text-[var(--app-text-muted,#9CA3AF)] shrink-0" />
+          </button>
+
+          {/* Strictly gated to authorized admin */}
+          {isAdmin && (
+            <Link
+              to="/admin"
+              className="w-full min-h-[58px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--app-subtle,#F1F4F9)]/60 transition-colors"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[#EEF4FF] text-[#0D5BFF] flex items-center justify-center shrink-0">
+                  <Shield size={18} strokeWidth={2} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[var(--app-text,#111827)] truncate">
+                    Admin Panel
+                  </p>
+                  <p className="text-xs text-[var(--app-text-secondary,#6B7280)] truncate">
+                    Athlete KPIs, wrist alerts &amp; exports
+                  </p>
+                </div>
+              </div>
+              <ChevronRight size={18} className="text-[var(--app-text-muted,#9CA3AF)] shrink-0" />
+            </Link>
+          )}
+
+          <button
+            type="button"
+            onClick={signOut}
+            className="w-full min-h-[58px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-rose-50/50 transition-colors text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                <LogOut size={18} strokeWidth={2} />
+              </div>
+              <p className="text-sm font-bold text-rose-600 truncate">
+                {t('v8.settings.signOut')}
+              </p>
+            </div>
+            <ChevronRight size={18} className="text-[var(--app-text-muted,#9CA3AF)] shrink-0" />
           </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setResetModalMode('full')}
-          className="w-full min-h-[42px] px-3 rounded-xl bg-rose-500/15 border border-rose-500/50 text-rose-300 hover:bg-rose-500/25 hover:border-rose-400 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all"
-        >
-          <TriangleAlert size={14} strokeWidth={2} />
-          <span>Full Fresh Start (Reset Everything to Day 1)</span>
-        </button>
       </div>
 
-      {/* Admin Entry (STRICTLY visible to VITE_ADMIN_EMAIL only) */}
-      {isAdmin && (
-        <Link
-          to="/admin"
-          className="pro-card rounded-2xl p-4 border-cyan-500/40 flex items-center justify-between gap-3 hover:border-cyan-400/70 transition-all group"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-cyan-950/70 border border-cyan-500/40 flex items-center justify-center text-cyan-300">
-              <Shield size={20} strokeWidth={2} />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-zinc-100">Admin Panel</h3>
-              <p className="text-xs text-zinc-400">View athlete KPIs, wrist alerts &amp; CSV exports</p>
-            </div>
-          </div>
-          <ChevronRight size={18} className="text-cyan-400 group-hover:translate-x-0.5 transition-transform" />
-        </Link>
-      )}
-
       {/* PWA Installation Card */}
-      <div className="pro-card rounded-2xl p-4 space-y-3">
-        <div className="flex items-center gap-2 text-[#22C55E] text-xs font-semibold uppercase tracking-wider">
-          <div className="w-7 h-7 rounded-lg bg-emerald-500/12 border border-emerald-400/30 flex items-center justify-center">
-            <Smartphone size={14} strokeWidth={2} />
-          </div>
-          <span>Mobile App Installation</span>
-        </div>
-
-        <div>
-          <h3 className="text-sm font-semibold text-zinc-100">Install 6 Month Handstand</h3>
-          <p className="text-xs text-zinc-400 mt-0.5">
-            Run standalone on your home screen with offline workouts, audio cues, haptics, and wake lock.
-          </p>
-        </div>
-
-        {isInstalled ? (
-          <div className="bg-[#0A0F14]/80 border border-[#22C55E]/35 rounded-xl p-3 flex items-center gap-3 text-[#22C55E]">
-            <CheckCircle2 size={20} className="shrink-0" />
-            <div className="text-xs">
-              <span className="font-semibold block text-zinc-100">App Installed</span>
-              <span className="text-zinc-400">Running cleanly in standalone mode.</span>
+      <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#EEF4FF] text-[#0D5BFF] flex items-center justify-center shrink-0">
+              <Smartphone size={18} strokeWidth={2} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-[var(--app-text,#111827)]">
+                Install Mobile App
+              </h3>
+              <p className="text-xs text-[var(--app-text-secondary,#6B7280)]">
+                Offline workouts, voice coach &amp; fullscreen home icon
+              </p>
             </div>
           </div>
-        ) : isInstallable ? (
-          <button
-            type="button"
-            onClick={installApp}
-            className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#22C55E] text-zinc-950 font-bold text-sm flex items-center justify-center gap-2 hover:bg-[#22C55E]/90 active:scale-[0.98] transition-all shadow-[0_0_16px_rgba(34,197,94,0.3)]"
-          >
-            <Download size={18} />
-            <span>Install App</span>
-          </button>
-        ) : isIOS ? (
-          <button
-            type="button"
-            onClick={() => setShowIOSGuide(true)}
-            className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-bold text-xs flex items-center justify-center gap-2 hover:bg-cyan-500/30 transition-all"
-          >
-            <Smartphone size={16} />
-            <span>Add to iPhone Home Screen Guide</span>
-          </button>
-        ) : (
-          <div className="bg-[#0A0F14]/70 border border-white/10 rounded-xl p-3 flex items-center justify-between gap-2 text-xs text-zinc-400">
-            <div className="flex items-center gap-2">
-              <Smartphone size={16} className="text-zinc-500 shrink-0" />
-              <span>Available via browser Install / Share menu</span>
-            </div>
+          {isInstalled && <CheckCircle2 size={20} className="text-emerald-500 shrink-0" />}
+        </div>
+
+        {!isInstalled && (
+          isInstallable ? (
             <button
               type="button"
               onClick={installApp}
-              className="min-h-[38px] px-3 py-1 rounded-lg bg-zinc-800 text-zinc-200 font-medium hover:bg-zinc-700 transition-colors shrink-0"
+              className="w-full h-11 rounded-full bg-[#0D5BFF] hover:bg-[#0B4EE0] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors"
             >
-              Install App
+              <Download size={16} />
+              <span>Install App</span>
             </button>
-          </div>
+          ) : isIOS ? (
+            <button
+              type="button"
+              onClick={() => setShowIOSGuide(true)}
+              className="w-full h-11 rounded-full bg-[#EEF4FF] text-[#0D5BFF] font-bold text-xs flex items-center justify-center gap-2 hover:bg-[#E0ECFF] transition-colors"
+            >
+              <Smartphone size={15} />
+              <span>Add to iPhone Home Screen Guide</span>
+            </button>
+          ) : (
+            <div className="rounded-xl bg-[var(--app-subtle,#F1F4F9)] px-3 py-2.5 flex items-center justify-between gap-2 text-xs text-[var(--app-text-secondary,#6B7280)]">
+              <span>Available via browser Install / Share menu</span>
+              <button
+                type="button"
+                onClick={installApp}
+                className="px-3 py-1 rounded-full bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] text-[#0D5BFF] font-bold shrink-0"
+              >
+                Install
+              </button>
+            </div>
+          )
         )}
       </div>
 
-      {/* About App & Logo Card */}
-      <div className="pro-card rounded-2xl p-4 space-y-3">
-        <div className="flex items-center gap-2 text-cyan-400 text-xs font-semibold uppercase tracking-wider">
-          <Info size={15} />
-          <span>About Application</span>
-        </div>
-        <div className="flex items-center justify-between gap-3">
-          <BrandLogo size={44} showWordmark={true} subtitle="Version 7.0 • Handstand & 6-Level Strength" />
-        </div>
-      </div>
-
-      {/* Account Actions */}
-      <div className="pro-card rounded-2xl overflow-hidden divide-y divide-white/10">
-        <button
-          type="button"
-          onClick={signOut}
-          className="w-full min-h-[48px] px-4 py-3 flex items-center justify-between hover:bg-white/[0.04] transition-colors text-left"
-        >
-          <div className="flex items-center gap-3 text-sm text-rose-400 font-medium">
-            <LogOut size={18} />
-            <span>Sign Out</span>
-          </div>
-        </button>
-
-        <div className="min-h-[48px] px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3 text-sm text-zinc-200">
-            <Shield size={18} className="text-[#22C55E]" />
-            <span>Safety Disclaimer &amp; Terms</span>
-          </div>
-          <span className="text-xs font-mono text-zinc-400">
-            {profile?.disclaimer_accepted_at ? 'Accepted' : 'Required'}
-          </span>
-        </div>
+      {/* Minimal About Footer */}
+      <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] px-4 py-3 flex items-center justify-between gap-3">
+        <BrandLogo size={36} showWordmark={true} subtitle="Version 8.0 • Handstand & Strength" />
+        <Scale size={16} className="text-[var(--app-text-muted,#9CA3AF)] shrink-0" />
       </div>
 
       <IOSInstallModal open={showIOSGuide} onClose={() => setShowIOSGuide(false)} />
+      <WeightLogModal
+        open={weightModalOpen}
+        initialWeightKg={activeWeightKg}
+        unit={weightUnit}
+        onSave={handleSaveWeightLog}
+        onClose={() => setWeightModalOpen(false)}
+      />
+      <BmiEditModal
+        open={bmiModalOpen}
+        initialHeightCm={heightCm}
+        initialWeightKg={activeWeightKg}
+        onSave={handleSaveBmiMetrics}
+        onClose={() => setBmiModalOpen(false)}
+      />
       {helpOpen && (
         <Suspense fallback={null}>
           <HelpSafetyModal

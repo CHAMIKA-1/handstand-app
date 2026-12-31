@@ -14,72 +14,71 @@ export function FreestandingProgressChart({ holds = [] }) {
     .slice(0, 5);
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-3">
       {/* Summary Stat Cards */}
       <div className="grid grid-cols-3 gap-2.5">
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3 text-center">
-          <div className="flex items-center justify-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-            <Trophy size={11} className="text-neon" />
+        <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-3 text-center">
+          <div className="flex items-center justify-center gap-1 text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)]">
+            <Trophy size={12} className="text-amber-500" />
             <span>All-Time PB</span>
           </div>
-          <p className="text-lg font-mono font-extrabold text-neon mt-1">
+          <p className="text-lg font-extrabold tabular-nums text-[#0D5BFF] mt-1">
             {stats.allTimePbSec.toFixed(1)}s
           </p>
         </div>
 
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3 text-center">
-          <div className="flex items-center justify-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-            <TrendingUp size={11} className="text-cyan-400" />
+        <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-3 text-center">
+          <div className="flex items-center justify-center gap-1 text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)]">
+            <TrendingUp size={12} className="text-[#0D5BFF]" />
             <span>Recent Avg</span>
           </div>
-          <p className="text-lg font-mono font-extrabold text-cyan-300 mt-1">
+          <p className="text-lg font-extrabold tabular-nums text-[var(--app-text,#111827)] mt-1">
             {stats.recentAvgSec.toFixed(1)}s
           </p>
         </div>
 
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3 text-center">
-          <div className="flex items-center justify-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-            <Layers size={11} className="text-zinc-400" />
+        <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-3 text-center">
+          <div className="flex items-center justify-center gap-1 text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)]">
+            <Layers size={12} className="text-[var(--app-text-muted,#9CA3AF)]" />
             <span>Total Holds</span>
           </div>
-          <p className="text-lg font-mono font-extrabold text-zinc-100 mt-1">
+          <p className="text-lg font-extrabold tabular-nums text-[var(--app-text,#111827)] mt-1">
             {stats.totalLogged}
           </p>
         </div>
       </div>
 
-      {/* Dark-mode SVG Progression Line Graph */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-2.5">
+      {/* Clean Studio SVG Progression Line Graph */}
+      <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold text-zinc-200 uppercase tracking-wider">
+          <h3 className="text-sm font-extrabold tracking-tight text-[var(--app-text,#111827)]">
             Freestanding Progression
           </h3>
-          <span className="text-[11px] font-mono text-zinc-500">
+          <span className="text-xs font-semibold text-[var(--app-text-secondary,#6B7280)] tabular-nums">
             {holds.length > 20 ? 'Last 20 holds' : `${holds.length} holds`}
           </span>
         </div>
 
         {chart.points.length === 0 ? (
-          <div className="h-32 rounded-xl bg-zinc-950/70 border border-zinc-800/70 flex items-center justify-center text-center px-4">
-            <p className="text-xs text-zinc-500">
-              Log your first freestanding hold above to start tracking your Personal Best curve.
+          <div className="h-28 rounded-xl bg-[var(--app-subtle,#F1F4F9)] flex items-center justify-center text-center px-4">
+            <p className="text-xs text-[var(--app-text-secondary,#6B7280)]">
+              Log your first freestanding hold to start tracking your Personal Best curve.
             </p>
           </div>
         ) : (
           <svg
             viewBox="0 0 320 145"
-            className="w-full h-36 bg-zinc-950/80 rounded-xl border border-zinc-800/70 overflow-visible"
+            className="w-full h-36 bg-[var(--app-subtle,#F1F4F9)]/65 rounded-xl border border-[var(--app-border,#E8EDF5)] overflow-visible"
             role="img"
             aria-label="Freestanding handstand hold progression graph"
           >
             <defs>
               <linearGradient id="hsHoldGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#39FF14" stopOpacity="0.32" />
-                <stop offset="100%" stopColor="#39FF14" stopOpacity="0.02" />
+                <stop offset="0%" stopColor="#0D5BFF" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="#0D5BFF" stopOpacity="0.02" />
               </linearGradient>
             </defs>
 
-            {/* Horizontal dashed gridlines */}
             {chart.yTicks.map((tick) => (
               <g key={tick.value}>
                 <line
@@ -87,7 +86,7 @@ export function FreestandingProgressChart({ holds = [] }) {
                   y1={tick.y}
                   x2="306"
                   y2={tick.y}
-                  stroke="#27272a"
+                  stroke="#CBD5E1"
                   strokeDasharray="3 3"
                   strokeWidth="1"
                 />
@@ -95,31 +94,28 @@ export function FreestandingProgressChart({ holds = [] }) {
                   x="27"
                   y={tick.y + 3}
                   textAnchor="end"
-                  fill="#71717a"
+                  fill="#6B7280"
                   fontSize="9"
-                  fontFamily="monospace"
+                  fontWeight="600"
                 >
                   {tick.value}s
                 </text>
               </g>
             ))}
 
-            {/* Shaded curve area */}
             {chart.areaPath && <path d={chart.areaPath} fill="url(#hsHoldGrad)" />}
 
-            {/* Trend line */}
             {chart.linePath && (
               <path
                 d={chart.linePath}
                 fill="none"
-                stroke="#39FF14"
-                strokeWidth="2.2"
+                stroke="#0D5BFF"
+                strokeWidth="2.4"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
             )}
 
-            {/* Data points */}
             {chart.points.map((pt) => (
               <g key={pt.id}>
                 {pt.isPb && (
@@ -128,18 +124,18 @@ export function FreestandingProgressChart({ holds = [] }) {
                     cy={pt.y}
                     r="6"
                     fill="none"
-                    stroke="#22d3ee"
+                    stroke="#D97706"
                     strokeWidth="1.5"
-                    opacity="0.8"
+                    opacity="0.85"
                   />
                 )}
                 <circle
                   cx={pt.x}
                   cy={pt.y}
-                  r={pt.isPb ? '3.5' : '2.8'}
-                  fill={pt.isPb ? '#22d3ee' : '#39FF14'}
-                  stroke="#09090b"
-                  strokeWidth="1"
+                  r={pt.isPb ? '3.8' : '3'}
+                  fill={pt.isPb ? '#D97706' : '#0D5BFF'}
+                  stroke="#FFFFFF"
+                  strokeWidth="1.5"
                 />
                 <title>{`${pt.durationSec.toFixed(1)}s (${pt.date})`}</title>
               </g>
@@ -147,29 +143,28 @@ export function FreestandingProgressChart({ holds = [] }) {
           </svg>
         )}
 
-        {/* Recent Logged Holds */}
         {orderedNewest.length > 0 && (
           <div className="pt-1 space-y-1.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+            <p className="text-[11px] font-bold text-[var(--app-text-secondary,#6B7280)]">
               Recent Logged Holds
             </p>
-            <div className="divide-y divide-zinc-800/60 bg-zinc-950/60 border border-zinc-800/60 rounded-xl overflow-hidden">
+            <div className="divide-y divide-[var(--app-border,#E8EDF5)] bg-[var(--app-subtle,#F1F4F9)] rounded-xl overflow-hidden">
               {orderedNewest.map((item) => {
                 const dur = getHoldDurationSec(item);
                 const isPbMatch = stats.allTimePbSec > 0 && dur === stats.allTimePbSec;
                 return (
                   <div
                     key={item.id}
-                    className="px-3 py-2 flex items-center justify-between text-xs"
+                    className="px-3 py-2 flex items-center justify-between text-xs tabular-nums"
                   >
-                    <span className="font-mono text-zinc-400">{item.logged_date}</span>
+                    <span className="text-[var(--app-text-secondary,#6B7280)]">{item.logged_date}</span>
                     <div className="flex items-center gap-2">
                       {isPbMatch && (
-                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-950/80 border border-neon/40 text-neon">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700">
                           PB
                         </span>
                       )}
-                      <span className="font-mono font-bold text-zinc-100">
+                      <span className="font-bold text-[var(--app-text,#111827)]">
                         {dur.toFixed(1)}s
                       </span>
                     </div>

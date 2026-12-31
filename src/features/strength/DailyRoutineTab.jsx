@@ -120,20 +120,19 @@ function CustomizeRoutineModal({
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[9999] bg-black/84 backdrop-blur-md flex items-end sm:items-center justify-center p-3"
+      className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Customize Daily Routine"
     >
-      <div className="w-full max-w-md max-h-[85vh] overflow-y-auto strength-card rounded-3xl p-4 sm:p-5 border border-cyan-500/35 space-y-4 celebration-modal-in">
+      <div className="w-full max-w-md max-h-[86vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-2xl p-5 space-y-4">
         {/* Header */}
         <div className="flex items-center justify-between gap-2">
           <div>
-            <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
-              <SlidersHorizontal size={11} />
-              <span>Personalize Your Schedule</span>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#0D5BFF]">
+              Personalize Schedule
             </p>
-            <h3 className="text-base font-black text-zinc-50 mt-0.5">
+            <h3 className="text-lg font-extrabold tracking-tight text-[var(--app-text,#111827)]">
               Customize Daily Routine
             </h3>
           </div>
@@ -142,18 +141,18 @@ function CustomizeRoutineModal({
             type="button"
             onClick={onClose}
             aria-label="Close customize routine modal"
-            className="w-8 h-8 rounded-xl bg-zinc-900 border border-white/10 text-zinc-400 hover:text-white flex items-center justify-center"
+            className="w-8 h-8 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)] flex items-center justify-center"
           >
-            <X size={15} />
+            <X size={16} />
           </button>
         </div>
 
         {/* Add Custom Habit Form */}
         <form
           onSubmit={handleAddCustomHabit}
-          className="rounded-2xl bg-[#070C16]/90 border border-white/10 p-3.5 space-y-2.5"
+          className="rounded-2xl bg-[var(--app-subtle,#F1F4F9)] p-3.5 space-y-2.5"
         >
-          <p className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#F59E0B]">
+          <p className="text-xs font-bold text-[var(--app-text,#111827)]">
             Add Custom Habit
           </p>
 
@@ -161,7 +160,7 @@ function CustomizeRoutineModal({
             <div>
               <label
                 htmlFor="custom-habit-time"
-                className="block text-[10px] font-mono text-zinc-400 mb-1"
+                className="block text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)] mb-1"
               >
                 Time
               </label>
@@ -170,14 +169,14 @@ function CustomizeRoutineModal({
                 type="time"
                 value={time24}
                 onChange={(e) => setTime24(e.target.value)}
-                className="w-full min-h-[38px] rounded-xl bg-zinc-950 border border-white/15 px-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-cyan-400"
+                className="w-full min-h-[40px] rounded-xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] px-2 text-xs font-semibold tabular-nums text-[var(--app-text,#111827)] focus:outline-none focus:border-[#0D5BFF]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="custom-habit-title"
-                className="block text-[10px] font-mono text-zinc-400 mb-1"
+                className="block text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)] mb-1"
               >
                 Habit Title
               </label>
@@ -188,7 +187,7 @@ function CustomizeRoutineModal({
                 placeholder="e.g., Protein Shake / 10k Steps"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full min-h-[38px] rounded-xl bg-zinc-950 border border-white/15 px-2.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-[#F59E0B]"
+                className="w-full min-h-[40px] rounded-xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] px-3 text-xs text-[var(--app-text,#111827)] placeholder:text-[var(--app-text-muted,#9CA3AF)] focus:outline-none focus:border-[#0D5BFF]"
               />
             </div>
           </div>
@@ -199,39 +198,37 @@ function CustomizeRoutineModal({
             placeholder="Optional note (e.g., 500ml water + electrolytes)"
             value={subtitle}
             onChange={(e) => setSubtitle(e.target.value)}
-            className="w-full min-h-[36px] rounded-xl bg-zinc-950 border border-white/10 px-2.5 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-cyan-500/60"
+            className="w-full min-h-[38px] rounded-xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] px-3 text-xs text-[var(--app-text,#111827)] placeholder:text-[var(--app-text-muted,#9CA3AF)] focus:outline-none focus:border-[#0D5BFF]"
           />
 
-          {formError && (
-            <p className="text-[11px] text-rose-300">{formError}</p>
-          )}
+          {formError && <p className="text-xs text-rose-600 font-medium">{formError}</p>}
 
           <button
             type="submit"
-            className="w-full min-h-[38px] rounded-xl bg-gradient-to-r from-[#F97316] to-[#F59E0B] text-zinc-950 font-extrabold text-xs flex items-center justify-center gap-1.5 hover:brightness-105 transition-all"
+            className="w-full min-h-[40px] rounded-full bg-[#0D5BFF] hover:bg-[#0B4EE0] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
           >
             <Plus size={14} />
-            <span>Add to My Timeline</span>
+            <span>Add to Timeline</span>
           </button>
         </form>
 
         {/* Custom Habits List */}
         {customItems.length > 0 && (
           <div className="space-y-1.5">
-            <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400">
+            <p className="text-[11px] font-bold text-[var(--app-text-secondary,#6B7280)]">
               Your Custom Habits ({customItems.length})
             </p>
             <div className="space-y-1.5">
               {customItems.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-xl bg-[#090F1A] border border-amber-500/30 px-3 py-2 flex items-center justify-between gap-2"
+                  className="rounded-xl bg-[var(--app-subtle,#F1F4F9)] px-3 py-2 flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <span className="text-[10px] font-mono font-bold text-cyan-300">
+                    <span className="text-[11px] font-bold text-[#0D5BFF] tabular-nums">
                       {item.timeLabel}
                     </span>
-                    <p className="text-xs font-bold text-zinc-100 truncate">
+                    <p className="text-xs font-bold text-[var(--app-text,#111827)] truncate">
                       {item.title}
                     </p>
                   </div>
@@ -239,7 +236,7 @@ function CustomizeRoutineModal({
                     type="button"
                     onClick={() => handleDeleteCustomHabit(item.id)}
                     aria-label={`Remove ${item.title}`}
-                    className="w-8 h-8 rounded-lg bg-zinc-900 border border-white/10 text-zinc-400 hover:text-rose-400 hover:border-rose-500/40 flex items-center justify-center shrink-0"
+                    className="w-8 h-8 rounded-lg bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] text-[var(--app-text-secondary,#6B7280)] hover:text-rose-600 flex items-center justify-center shrink-0"
                   >
                     <Trash2 size={13} />
                   </button>
@@ -249,39 +246,41 @@ function CustomizeRoutineModal({
           </div>
         )}
 
-        {/* Default Starter Template Items (Hide / Unhide) */}
-        <div className="space-y-1.5">
+        {/* Default Starter Template Items */}
+        <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400">
-              Starter Schedule Items (Show / Hide)
+            <p className="text-[11px] font-bold text-[var(--app-text-secondary,#6B7280)]">
+              Default Schedule Items
             </p>
             {(hiddenIds.length > 0 || customItems.length > 0) && (
               <button
                 type="button"
                 onClick={handleResetDefaults}
-                className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-cyan-300 hover:text-cyan-200"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0D5BFF]"
               >
-                <RotateCcw size={10} />
+                <RotateCcw size={11} />
                 <span>Reset Default</span>
               </button>
             )}
           </div>
 
-          <div className="divide-y divide-white/[0.06] rounded-2xl bg-[#070C16]/85 border border-white/10 overflow-hidden">
+          <div className="divide-y divide-[var(--app-border,#E8EDF5)] rounded-2xl border border-[var(--app-border,#E8EDF5)] overflow-hidden">
             {defaultItems.map((item) => {
               const isHidden = hiddenIds.includes(item.id);
               return (
                 <div
                   key={item.id}
-                  className="px-3 py-2 flex items-center justify-between gap-2"
+                  className="px-3 py-2.5 flex items-center justify-between gap-2 bg-[var(--app-surface,#FFFFFF)]"
                 >
                   <div className="min-w-0">
-                    <span className="text-[10px] font-mono text-cyan-300/85">
+                    <span className="text-[11px] font-semibold text-[#0D5BFF] tabular-nums">
                       {item.timeLabel}
                     </span>
                     <p
                       className={`text-xs font-semibold truncate ${
-                        isHidden ? 'text-zinc-500 line-through' : 'text-zinc-100'
+                        isHidden
+                          ? 'text-[var(--app-text-muted,#9CA3AF)] line-through'
+                          : 'text-[var(--app-text,#111827)]'
                       }`}
                     >
                       {item.title}
@@ -292,10 +291,10 @@ function CustomizeRoutineModal({
                     type="button"
                     onClick={() => handleToggleDefaultVisibility(item.id)}
                     aria-label={isHidden ? `Show ${item.title}` : `Hide ${item.title}`}
-                    className={`min-h-[30px] px-2.5 rounded-lg border text-[10px] font-mono font-bold flex items-center gap-1 shrink-0 transition-all ${
+                    className={`min-h-[30px] px-2.5 rounded-full text-[11px] font-bold flex items-center gap-1 shrink-0 transition-colors ${
                       isHidden
-                        ? 'bg-zinc-900 border-white/10 text-zinc-500 hover:text-zinc-200'
-                        : 'bg-cyan-500/15 border-cyan-400/45 text-cyan-200'
+                        ? 'bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)]'
+                        : 'bg-[#EEF4FF] text-[#0D5BFF]'
                     }`}
                   >
                     {isHidden ? <EyeOff size={12} /> : <Eye size={12} />}
@@ -310,7 +309,7 @@ function CustomizeRoutineModal({
         <button
           type="button"
           onClick={onClose}
-          className="w-full min-h-[42px] rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-zinc-100 font-bold text-xs transition-colors"
+          className="w-full h-11 rounded-full bg-[#0D5BFF] hover:bg-[#0B4EE0] text-white font-bold text-sm transition-colors"
         >
           Done
         </button>
@@ -338,7 +337,6 @@ export function DailyRoutineTab({
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [breatheOpen, setBreatheOpen] = useState(false);
 
-  // Refresh live clock every 30s so NOW / UP NEXT highlight & midnight date rollover stay live
   useEffect(() => {
     const id = window.setInterval(() => {
       setNowDate(new Date());
@@ -362,7 +360,6 @@ export function DailyRoutineTab({
     };
   }, [schedule.items, completedMap]);
 
-  // Determine active NOW block or UP NEXT block based on local device time
   const highlightInfo = useMemo(() => {
     const nowMin = getLiveMinutes(nowDate);
     const activeItem = schedule.items.find(
@@ -379,8 +376,7 @@ export function DailyRoutineTab({
     return lastItem ? { id: lastItem.id, badge: 'WIND DOWN' } : { id: null, badge: '' };
   }, [nowDate, schedule.items]);
 
-  // SVG completion ring geometry
-  const ringSize = 86;
+  const ringSize = 84;
   const strokeWidth = 7;
   const radius = (ringSize - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -406,25 +402,18 @@ export function DailyRoutineTab({
 
   return (
     <div className="space-y-4">
-      {/* Top Completion Ring + Streak + Mode Hero Card */}
-      <div className="strength-card rounded-2xl p-4 border border-cyan-500/30 space-y-3">
+      {/* Clean White Daily Habits & Nutrition Timeline Hero Card */}
+      <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 space-y-3.5">
         <div className="flex items-center gap-4">
-          {/* Glowing SVG Progress Ring */}
-          <div className="relative w-[86px] h-[86px] shrink-0 flex items-center justify-center">
+          {/* Crisp Royal Blue Circular Progress Ring */}
+          <div className="relative w-[84px] h-[84px] shrink-0 flex items-center justify-center">
             <svg width={ringSize} height={ringSize} className="-rotate-90">
-              <defs>
-                <linearGradient id="routineRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#F97316" />
-                  <stop offset="50%" stopColor="#EC4899" />
-                  <stop offset="100%" stopColor="#06B6D4" />
-                </linearGradient>
-              </defs>
               <circle
                 cx={ringSize / 2}
                 cy={ringSize / 2}
                 r={radius}
                 fill="none"
-                stroke="rgba(255,255,255,0.08)"
+                stroke="#E8EDF5"
                 strokeWidth={strokeWidth}
               />
               <circle
@@ -432,22 +421,19 @@ export function DailyRoutineTab({
                 cy={ringSize / 2}
                 r={radius}
                 fill="none"
-                stroke="url(#routineRingGrad)"
+                stroke="#0D5BFF"
                 strokeWidth={strokeWidth}
                 strokeLinecap="round"
                 strokeDasharray={circumference}
                 strokeDashoffset={dashOffset}
-                style={{
-                  transition: 'stroke-dashoffset 0.5s ease',
-                  filter: 'drop-shadow(0 0 8px rgba(6,182,212,0.55))',
-                }}
+                style={{ transition: 'stroke-dashoffset 0.4s ease' }}
               />
             </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-lg font-mono font-black text-zinc-50 leading-none">
+            <div className="absolute inset-0 flex flex-col items-center justify-center tabular-nums">
+              <span className="text-lg font-extrabold text-[var(--app-text,#111827)] leading-none">
                 {percent}%
               </span>
-              <span className="text-[9px] font-mono text-zinc-400 mt-0.5">
+              <span className="text-[10px] font-semibold text-[var(--app-text-secondary,#6B7280)] mt-0.5">
                 {doneCount}/{totalCount}
               </span>
             </div>
@@ -455,85 +441,75 @@ export function DailyRoutineTab({
 
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
-                  schedule.isWeekend
-                    ? 'bg-cyan-500/15 border-cyan-400/50 text-cyan-300'
-                    : 'bg-amber-500/15 border-amber-500/45 text-amber-300'
-                }`}
-              >
-                <Calendar size={10} />
-                <span>
-                  {schedule.isWeekend ? 'Weekend Mode — 8:00 AM Wake' : 'Weekday Mode'}
-                </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EEF4FF] text-[#0D5BFF] text-[11px] font-bold">
+                <Calendar size={11} />
+                <span>{schedule.isWeekend ? 'Weekend Mode' : 'Weekday Mode'}</span>
+              </span>
+
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-bold tabular-nums">
+                <Flame size={11} className="text-rose-500" />
+                <span>{streak}d Streak</span>
               </span>
             </div>
 
             <div>
-              <h2 className="text-sm font-extrabold text-zinc-50 leading-tight">
+              <h2 className="text-base font-extrabold tracking-tight text-[var(--app-text,#111827)] leading-tight">
                 Daily Habits &amp; Nutrition Timeline
               </h2>
-              <p className="text-[11px] font-mono text-zinc-400 mt-0.5 flex items-center gap-1.5">
-                <Clock size={11} className="text-cyan-400" />
+              <p className="text-xs text-[var(--app-text-secondary,#6B7280)] mt-0.5 flex items-center gap-1.5 tabular-nums">
+                <Clock size={12} className="text-[#0D5BFF]" />
                 <span>
                   {formattedDate} • {formattedTime}
                 </span>
               </p>
             </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#090F18] border border-amber-500/30 text-[11px] font-mono font-bold text-[#F59E0B]">
-                <Flame size={12} />
-                <span>{streak}d Streak</span>
-              </span>
-              <span className="text-[10px] text-zinc-500">Resets daily at midnight</span>
-            </div>
           </div>
         </div>
 
-        {/* Customize Routine + Guided Box Breathing Row */}
-        <div className="pt-2 border-t border-white/[0.08] flex items-center justify-between gap-2 flex-wrap">
+        {/* Clean White / Light-Blue Action Pills */}
+        <div className="pt-3 border-t border-[var(--app-border,#E8EDF5)] flex items-center gap-2 flex-wrap">
           <button
             type="button"
             onClick={() => setBreatheOpen(true)}
-            className="min-h-[34px] px-3 rounded-xl bg-violet-500/15 border border-violet-400/45 text-violet-200 hover:bg-violet-500/25 text-[11px] font-bold flex items-center gap-1.5 transition-all"
+            className="flex-1 min-h-[38px] px-3 rounded-full bg-[#EEF4FF] text-[#0D5BFF] hover:bg-[#E0ECFF] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30"
           >
-            <Wind size={12} />
+            <Wind size={14} />
             <span>{t('v4.breatheBtn')}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setCustomizeOpen(true)}
-            className="min-h-[34px] px-3 rounded-xl bg-cyan-500/15 border border-cyan-400/45 text-cyan-200 hover:bg-cyan-500/25 text-[11px] font-bold flex items-center gap-1.5 shrink-0 transition-all"
+            className="flex-1 min-h-[38px] px-3 rounded-full bg-[var(--app-subtle,#F1F4F9)] border border-[var(--app-border,#E8EDF5)] text-[var(--app-text,#111827)] hover:bg-[#E8EEF7] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30"
           >
-            <SlidersHorizontal size={12} />
+            <SlidersHorizontal size={13} />
             <span>{t('strength.customizeRoutine')}</span>
           </button>
         </div>
+
         {(customCount > 0 || hiddenCount > 0) && (
-          <p className="text-[10px] text-zinc-500">
+          <p className="text-[11px] text-[var(--app-text-muted,#9CA3AF)]">
             Customized ({customCount} added, {hiddenCount} hidden)
           </p>
         )}
       </div>
 
-      {/* Live Timeline Checklist */}
+      {/* Pure White Habit Checklist Rows */}
       {schedule.items.length === 0 ? (
-        <div className="strength-card rounded-2xl p-6 text-center border border-white/10 space-y-3">
-          <p className="text-xs text-zinc-400">
+        <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] p-6 text-center space-y-3">
+          <p className="text-xs text-[var(--app-text-secondary,#6B7280)]">
             All routine items are currently hidden. Customize your routine to show items or add your own habits.
           </p>
           <button
             type="button"
             onClick={() => setCustomizeOpen(true)}
-            className="px-4 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 text-xs font-bold"
+            className="px-4 py-2 rounded-full bg-[#0D5BFF] text-white text-xs font-bold"
           >
             Customize Routine
           </button>
         </div>
       ) : (
-        <div className="relative space-y-2.5">
+        <div className="space-y-2.5">
           {schedule.items.map((item) => {
             const isChecked = Boolean(completedMap[item.id]);
             const isHighlighted = highlightInfo.id === item.id;
@@ -542,16 +518,14 @@ export function DailyRoutineTab({
             return (
               <div
                 key={item.id}
-                className={`strength-card rounded-2xl p-3.5 border transition-all ${
+                className={`rounded-2xl bg-[var(--app-surface,#FFFFFF)] border p-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition-colors ${
                   isHighlighted
-                    ? 'border-cyan-400/75 shadow-[0_0_24px_rgba(6,182,212,0.22)] ring-1 ring-amber-400/30'
-                    : isChecked
-                      ? 'border-amber-500/35 bg-[#0E1622]/75'
-                      : 'border-white/10'
+                    ? 'border-[#0D5BFF]'
+                    : 'border-[var(--app-border,#E8EDF5)]'
                 }`}
               >
                 <div className="flex items-start gap-3">
-                  {/* 1-Tap Check Button */}
+                  {/* Crisp Circular Tap-to-Complete Checkbox */}
                   <button
                     type="button"
                     onClick={() => {
@@ -559,39 +533,38 @@ export function DailyRoutineTab({
                       onToggleItem?.(item.id);
                     }}
                     aria-label={`Toggle ${item.title}`}
-                    className={`mt-0.5 w-7 h-7 rounded-xl border flex items-center justify-center shrink-0 transition-all active:scale-90 ${
+                    className={`mt-0.5 w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30 ${
                       isChecked
-                        ? 'bg-gradient-to-br from-[#F97316] to-[#F59E0B] border-amber-300 text-zinc-950 shadow-[0_0_14px_rgba(245,158,11,0.5)] set-check-pop'
-                        : 'bg-zinc-900/90 border-white/20 text-zinc-500 hover:border-cyan-400/60'
+                        ? 'bg-[#0D5BFF] border-[#0D5BFF] text-white'
+                        : 'bg-[var(--app-surface,#FFFFFF)] border-[#CBD5E1] text-[var(--app-text-muted,#9CA3AF)] hover:border-[#0D5BFF]'
                     }`}
                   >
-                    {isChecked ? <Check size={15} strokeWidth={3} /> : <Icon size={13} />}
+                    {isChecked ? <Check size={14} strokeWidth={3} /> : <Icon size={12} />}
                   </button>
 
                   {/* Content */}
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[11px] font-mono font-bold text-cyan-300">
+                        <span className="text-xs font-bold text-[#0D5BFF] tabular-nums">
                           {item.timeLabel}
                         </span>
                         {item.isCustom && (
-                          <span className="px-1.5 py-[1px] rounded bg-fuchsia-500/15 border border-fuchsia-400/40 text-[9px] font-mono font-bold text-fuchsia-200">
-                            CUSTOM
+                          <span className="px-1.5 py-0.5 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[10px] font-bold text-[var(--app-text-secondary,#6B7280)]">
+                            Custom
                           </span>
                         )}
                       </div>
 
                       <div className="flex items-center gap-1.5">
                         {isHighlighted && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500/25 to-cyan-500/25 border border-cyan-400/60 text-[9px] font-mono font-black uppercase tracking-wider text-amber-200 animate-pulse">
-                            <span className="w-1.5 h-1.5 rounded-full bg-cyan-300" />
-                            <span>{highlightInfo.badge}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-[#EEF4FF] text-[#0D5BFF] text-[10px] font-bold uppercase tracking-wide">
+                            {highlightInfo.badge}
                           </span>
                         )}
                         {item.isStrengthSession && isChecked && (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-[9px] font-mono font-bold text-emerald-300">
-                            LOGGED ✓
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                            Logged
                           </span>
                         )}
                       </div>
@@ -600,16 +573,18 @@ export function DailyRoutineTab({
                     <button
                       type="button"
                       onClick={() => onToggleItem?.(item.id)}
-                      className="text-left w-full"
+                      className="text-left w-full focus:outline-none"
                     >
                       <h3
                         className={`text-sm font-bold leading-snug transition-colors ${
-                          isChecked ? 'text-zinc-400 line-through decoration-amber-400/60' : 'text-zinc-100'
+                          isChecked
+                            ? 'text-[var(--app-text-muted,#9CA3AF)] line-through'
+                            : 'text-[var(--app-text,#111827)]'
                         }`}
                       >
                         {item.title}
                       </h3>
-                      <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                      <p className="text-xs text-[var(--app-text-secondary,#6B7280)] mt-0.5 leading-snug">
                         {item.subtitle}
                       </p>
                     </button>
@@ -620,9 +595,10 @@ export function DailyRoutineTab({
                         <button
                           type="button"
                           onClick={() => navigate(item.actionLink.to)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/45 text-emerald-300 text-xs font-bold hover:bg-emerald-500/25 transition-all"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EEF4FF] text-[#0D5BFF] text-xs font-bold hover:bg-[#E0ECFF] transition-colors"
                         >
                           <span>{item.actionLink.label}</span>
+                          <ArrowRight size={13} />
                         </button>
                       </div>
                     )}
@@ -632,7 +608,7 @@ export function DailyRoutineTab({
                         <button
                           type="button"
                           onClick={onJumpToStrength}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/50 text-amber-300 text-xs font-bold hover:bg-amber-500/25 transition-all"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EEF4FF] text-[#0D5BFF] text-xs font-bold hover:bg-[#E0ECFF] transition-colors"
                         >
                           <span>Open Strength Workout</span>
                           <ArrowRight size={13} />
@@ -647,13 +623,13 @@ export function DailyRoutineTab({
                           item.timers.length > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'
                         }`}
                       >
-                        {item.timers.map((t) => (
+                        {item.timers.map((timerCfg) => (
                           <InlineBlockTimer
-                            key={t.id}
-                            title={t.label}
-                            durationSeconds={t.seconds}
-                            accent={t.tone === 'calm' ? 'cyan' : 'amber'}
-                            tone={t.tone}
+                            key={timerCfg.id}
+                            title={timerCfg.label}
+                            durationSeconds={timerCfg.seconds}
+                            accent={timerCfg.tone === 'calm' ? 'cyan' : 'amber'}
+                            tone={timerCfg.tone}
                             compact
                           />
                         ))}
@@ -676,7 +652,7 @@ export function DailyRoutineTab({
         onClose={() => setCustomizeOpen(false)}
       />
 
-      {/* Guided Box Breathing & Cooldown Visualizer (lazy-loaded on tap) */}
+      {/* Guided Box Breathing & Cooldown Visualizer */}
       {breatheOpen && (
         <Suspense fallback={null}>
           <BreathingVisualizerModal

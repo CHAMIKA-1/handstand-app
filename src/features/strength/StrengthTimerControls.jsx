@@ -163,25 +163,31 @@ export function InlineBlockTimer({
   if (compact) {
     return (
       <div
-        className={`rounded-xl bg-[#0A1019]/90 border px-2.5 py-2 flex items-center justify-between gap-2 transition-all ${activeBorder}`}
+        className={`rounded-xl bg-[var(--app-subtle,#F1F4F9)] border px-3 py-2 flex items-center justify-between gap-2 transition-colors ${
+          isRunning ? 'border-[#0D5BFF]' : 'border-[var(--app-border,#E8EDF5)]'
+        }`}
       >
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold text-zinc-300 truncate">{title}</p>
-          <p className={`text-sm font-mono font-extrabold leading-tight ${finished ? 'text-emerald-400' : accentText}`}>
+          <p className="text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)] truncate">
+            {title}
+          </p>
+          <p
+            className={`text-sm font-extrabold tabular-nums leading-tight ${
+              finished ? 'text-emerald-600' : 'text-[var(--app-text,#111827)]'
+            }`}
+          >
             {formatClock(timeLeft)}
           </p>
         </div>
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={handleToggle}
             aria-label={isRunning ? `Pause ${title}` : `Start ${title}`}
-            className={`min-h-[30px] min-w-[30px] px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-all ${
+            className={`min-h-[32px] px-3 rounded-full text-xs font-bold flex items-center justify-center gap-1 transition-colors ${
               isRunning
-                ? 'bg-zinc-800 text-amber-300 border border-amber-500/40'
-                : isAmber
-                  ? 'bg-[#F59E0B] text-zinc-950 hover:bg-amber-400'
-                  : 'bg-[#06B6D4] text-zinc-950 hover:bg-cyan-400'
+                ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] border border-[#0D5BFF]'
+                : 'bg-[#0D5BFF] text-white hover:bg-[#0B4EE0]'
             }`}
           >
             {isRunning ? <Pause size={12} /> : <Play size={12} />}
@@ -191,7 +197,7 @@ export function InlineBlockTimer({
             type="button"
             onClick={handleReset}
             aria-label={`Reset ${title}`}
-            className="min-h-[30px] min-w-[30px] rounded-lg bg-zinc-900 border border-white/10 text-zinc-400 hover:text-zinc-100 flex items-center justify-center"
+            className="min-h-[32px] min-w-[32px] rounded-full bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] text-[var(--app-text-secondary,#6B7280)] hover:text-[#0D5BFF] flex items-center justify-center"
           >
             <RotateCcw size={12} />
           </button>
@@ -201,30 +207,40 @@ export function InlineBlockTimer({
   }
 
   return (
-    <div className={`strength-card rounded-2xl p-4 border transition-all ${activeBorder}`}>
+    <div
+      className={`rounded-2xl bg-[var(--app-surface,#FFFFFF)] border p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition-colors ${
+        isRunning ? 'border-[#0D5BFF]' : 'border-[var(--app-border,#E8EDF5)]'
+      }`}
+    >
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className={`flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider ${accentText}`}>
-            <Timer size={12} />
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[#0D5BFF]">
+            <Timer size={13} />
             <span>{title}</span>
           </div>
-          {subtitle && <p className="text-xs text-zinc-400 mt-0.5">{subtitle}</p>}
+          {subtitle && (
+            <p className="text-xs text-[var(--app-text-secondary,#6B7280)] mt-0.5">{subtitle}</p>
+          )}
         </div>
 
         <div className="text-right shrink-0">
-          <p className={`text-2xl font-mono font-black tracking-tight ${finished ? 'text-emerald-400' : 'text-zinc-100'}`}>
+          <p
+            className={`text-2xl font-extrabold tracking-tight tabular-nums ${
+              finished ? 'text-emerald-600' : 'text-[var(--app-text,#111827)]'
+            }`}
+          >
             {formatClock(timeLeft)}
           </p>
           {finished && (
-            <span className="text-[10px] font-mono font-semibold text-emerald-400">DONE ✓</span>
+            <span className="text-[11px] font-bold text-emerald-600">Done</span>
           )}
         </div>
       </div>
 
       {/* Progress Track */}
-      <div className="mt-3 h-1.5 rounded-full bg-zinc-900 overflow-hidden">
+      <div className="mt-3 h-1.5 rounded-full bg-[var(--app-subtle,#F1F4F9)] overflow-hidden">
         <div
-          className={`h-full rounded-full transition-all duration-300 ${barFill}`}
+          className="h-full rounded-full bg-[#0D5BFF] transition-all duration-300"
           style={{ width: `${progressPct}%` }}
         />
       </div>
@@ -233,12 +249,10 @@ export function InlineBlockTimer({
         <button
           type="button"
           onClick={handleToggle}
-          className={`flex-1 min-h-[38px] rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all ${
+          className={`flex-1 min-h-[40px] rounded-full font-bold text-xs flex items-center justify-center gap-1.5 transition-colors ${
             isRunning
-              ? 'bg-zinc-800 text-amber-300 border border-amber-500/40'
-              : isAmber
-                ? 'bg-[#F59E0B] text-zinc-950 hover:bg-amber-400 shadow-[0_0_16px_rgba(245,158,11,0.28)]'
-                : 'bg-[#06B6D4] text-zinc-950 hover:bg-cyan-400 shadow-[0_0_16px_rgba(6,182,212,0.28)]'
+              ? 'bg-[#EEF4FF] text-[#0D5BFF] border border-[#0D5BFF]/30'
+              : 'bg-[#0D5BFF] text-white hover:bg-[#0B4EE0]'
           }`}
         >
           {isRunning ? <Pause size={14} /> : <Play size={14} />}
@@ -249,7 +263,7 @@ export function InlineBlockTimer({
           type="button"
           onClick={handleReset}
           aria-label={`Reset ${title}`}
-          className="min-h-[38px] px-3 rounded-xl bg-zinc-900/90 border border-white/10 text-zinc-300 hover:text-white text-xs font-semibold flex items-center gap-1"
+          className="min-h-[40px] px-4 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)] text-xs font-bold flex items-center gap-1"
         >
           <RotateCcw size={13} />
           <span>Reset</span>

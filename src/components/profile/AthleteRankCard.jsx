@@ -17,25 +17,24 @@ export function RankIcon({ iconName, size = 14, strokeWidth = 2, className = '' 
 }
 
 /**
- * Compact glowing rank badge pill for HomeGreetingHeader and Leaderboard rows.
+ * Clean rank badge pill for HomeGreetingHeader and Leaderboard rows.
  */
 export function AthleteRankPill({ rank, compact = false }) {
   if (!rank) return null;
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border font-mono font-bold whitespace-nowrap ${
-        compact ? 'px-2 py-0.5 text-[9px]' : 'px-2.5 py-1 text-[10px]'
-      } ${rank.badgeClass}`}
-      style={{ boxShadow: `0 0 12px ${rank.glowRgba}` }}
+      className={`inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 text-amber-800 font-semibold whitespace-nowrap tabular-nums ${
+        compact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-[11px]'
+      }`}
     >
-      <RankIcon iconName={rank.iconName} size={compact ? 10 : 11} strokeWidth={2.2} />
+      <RankIcon iconName={rank.iconName} size={compact ? 10 : 12} strokeWidth={2.2} className="text-amber-600" />
       <span>{`Lv.${rank.level} ${rank.title}`}</span>
     </span>
   );
 }
 
 /**
- * Rich glowing Athlete Rank & XP Progress Card displayed in ProfileScreen.
+ * Clean Play Store Athlete Rank & XP Progress Card displayed in ProfileScreen.
  */
 export function AthleteRankCard({ xpState }) {
   const { t } = useLanguage();
@@ -44,37 +43,23 @@ export function AthleteRankCard({ xpState }) {
   const { totalXp, currentRank, nextRank, progressPct, xpToNext, breakdown } = xpState;
 
   return (
-    <div
-      className="pro-card rounded-2xl p-4 space-y-3.5 relative overflow-hidden border-white/15"
-      style={{ boxShadow: `0 0 28px ${currentRank.glowRgba}` }}
-    >
-      {/* Subtle tier aura */}
-      <div
-        className="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full blur-3xl opacity-25"
-        style={{ backgroundColor: currentRank.primaryHex }}
-      />
-
+    <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 space-y-4">
       {/* Top Row: Emblem + Rank Title + Total XP */}
-      <div className="relative flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div
-            className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${currentRank.gradient} text-zinc-950 flex items-center justify-center shrink-0 shadow-lg`}
-            style={{ boxShadow: `0 0 20px ${currentRank.glowRgba}` }}
-          >
-            <RankIcon iconName={currentRank.iconName} size={23} strokeWidth={2.3} />
+          <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-600 flex items-center justify-center shrink-0">
+            <RankIcon iconName={currentRank.iconName} size={22} strokeWidth={2.1} />
           </div>
 
           <div className="min-w-0">
-            <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--app-text-secondary,#6B7280)]">
               {t('rank.title')}
             </p>
             <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-              <h3 className="text-base font-black text-zinc-50 leading-tight truncate">
+              <h3 className="text-base font-extrabold tracking-tight text-[var(--app-text,#111827)] leading-tight truncate">
                 {currentRank.title}
               </h3>
-              <span
-                className={`px-2 py-0.5 rounded-full border text-[10px] font-mono font-extrabold ${currentRank.badgeClass}`}
-              >
+              <span className="px-2 py-0.5 rounded-full bg-[#EEF4FF] text-[#0D5BFF] text-[10px] font-bold tabular-nums">
                 {t('rank.level', { level: currentRank.level })}
               </span>
             </div>
@@ -82,39 +67,36 @@ export function AthleteRankCard({ xpState }) {
         </div>
 
         <div className="text-right shrink-0 tabular-nums">
-          <p
-            className="text-lg font-mono font-black leading-none"
-            style={{ color: currentRank.primaryHex }}
-          >
+          <p className="text-lg font-extrabold text-[#0D5BFF] leading-none">
             {totalXp.toLocaleString()}
           </p>
-          <p className="text-[10px] font-mono text-zinc-400 mt-0.5">TOTAL XP</p>
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--app-text-muted,#9CA3AF)] mt-1">
+            Total XP
+          </p>
         </div>
       </div>
 
       {/* XP Progress Bar to Next Rank */}
-      <div className="relative space-y-1.5">
-        <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
-          <span className="text-zinc-300 font-semibold">
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between text-xs tabular-nums">
+          <span className="text-[var(--app-text-secondary,#6B7280)] font-medium">
             {nextRank
               ? t('rank.nextRank', { xp: xpToNext.toLocaleString(), rank: nextRank.title })
               : t('rank.maxRank')}
           </span>
-          <span className="font-bold" style={{ color: currentRank.primaryHex }}>
-            {progressPct}%
-          </span>
+          <span className="font-bold text-[#0D5BFF]">{progressPct}%</span>
         </div>
-        <div className="h-2.5 rounded-full bg-zinc-900/95 border border-white/10 overflow-hidden">
+        <div className="h-2 rounded-full bg-[var(--app-subtle,#F1F4F9)] overflow-hidden">
           <div
-            className={`h-full rounded-full bg-gradient-to-r ${currentRank.gradient} transition-all duration-500`}
+            className="h-full rounded-full bg-[#0D5BFF] transition-all duration-500"
             style={{ width: `${Math.max(progressPct, totalXp > 0 ? 4 : 0)}%` }}
           />
         </div>
       </div>
 
-      {/* Compact XP Source Pills */}
+      {/* Compact XP Source Breakdown */}
       {breakdown && (
-        <div className="relative grid grid-cols-5 gap-1 text-center tabular-nums">
+        <div className="grid grid-cols-5 gap-1.5 text-center tabular-nums">
           {[
             { label: 'HS', val: breakdown.handstandXp, hint: '+100/day' },
             { label: 'STR', val: breakdown.strengthXp, hint: '+100/ses' },
@@ -125,10 +107,12 @@ export function AthleteRankCard({ xpState }) {
             <div
               key={item.label}
               title={`${item.label}: ${item.hint}`}
-              className="rounded-xl bg-[#070C14]/85 border border-white/[0.08] py-1.5 px-1"
+              className="rounded-xl bg-[var(--app-subtle,#F1F4F9)] py-1.5 px-1"
             >
-              <p className="text-[8px] font-mono uppercase text-zinc-500">{item.label}</p>
-              <p className="text-[10px] font-mono font-extrabold text-zinc-200 mt-0.5">
+              <p className="text-[9px] font-semibold uppercase text-[var(--app-text-muted,#9CA3AF)]">
+                {item.label}
+              </p>
+              <p className="text-[11px] font-bold text-[var(--app-text,#111827)] mt-0.5">
                 +{item.val}
               </p>
             </div>
@@ -136,9 +120,9 @@ export function AthleteRankCard({ xpState }) {
         </div>
       )}
 
-      {/* 6-Rank Roadmap Preview */}
-      <div className="relative pt-2.5 border-t border-white/10 space-y-1.5">
-        <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400">
+      {/* 6-Rank Ladder */}
+      <div className="pt-3 border-t border-[var(--app-border,#E8EDF5)] space-y-2">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--app-text-secondary,#6B7280)]">
           {t('rank.roadmap')}
         </p>
         <div className="grid grid-cols-3 gap-1.5">
@@ -148,23 +132,23 @@ export function AthleteRankCard({ xpState }) {
             return (
               <div
                 key={tier.id}
-                className={`rounded-xl px-2 py-1.5 border flex items-center gap-1.5 transition-all ${
+                className={`rounded-xl px-2 py-2 border flex items-center gap-1.5 transition-colors ${
                   isCurrent
-                    ? `${tier.badgeClass} shadow-sm`
+                    ? 'bg-[#F5F9FF] border-[#0D5BFF] text-[#0D5BFF]'
                     : reached
-                      ? 'bg-white/[0.05] border-white/15 text-zinc-200'
-                      : 'bg-[#070C14]/65 border-white/[0.06] text-zinc-500 opacity-75'
+                      ? 'bg-[var(--app-subtle,#F1F4F9)] border-transparent text-[var(--app-text,#111827)]'
+                      : 'bg-[var(--app-subtle,#F1F4F9)]/60 border-transparent text-[var(--app-text-muted,#9CA3AF)]'
                 }`}
               >
                 <RankIcon
                   iconName={tier.iconName}
                   size={12}
-                  strokeWidth={2.2}
+                  strokeWidth={2.1}
                   className="shrink-0"
                 />
                 <div className="min-w-0">
-                  <p className="text-[9px] font-bold truncate leading-tight">{tier.title}</p>
-                  <p className="text-[8px] font-mono opacity-80 tabular-nums">
+                  <p className="text-[10px] font-bold truncate leading-tight">{tier.title}</p>
+                  <p className="text-[9px] opacity-80 tabular-nums">
                     {tier.minXp.toLocaleString()}+ XP
                   </p>
                 </div>

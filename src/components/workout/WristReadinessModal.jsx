@@ -55,9 +55,9 @@ export function saveTodayWristReadiness(userId, status) {
 }
 
 const BADGE_STYLES = {
-  Fresh: 'bg-emerald-500/15 border-emerald-400/45 text-emerald-300',
-  Tight: 'bg-amber-500/15 border-amber-400/50 text-amber-300',
-  Sore: 'bg-rose-500/18 border-rose-400/55 text-rose-300',
+  Fresh: 'bg-emerald-50 border-emerald-200 text-emerald-700',
+  Tight: 'bg-amber-50 border-amber-200 text-amber-700',
+  Sore: 'bg-rose-50 border-rose-200 text-rose-700',
 };
 
 export function WristReadinessBadge({ status, onClick }) {
@@ -70,16 +70,18 @@ export function WristReadinessBadge({ status, onClick }) {
         : status === 'Sore'
           ? t('wrist.sore')
           : null;
-  const style = BADGE_STYLES[status] || 'bg-zinc-900 border-white/15 text-zinc-300';
+  const style =
+    BADGE_STYLES[status] ||
+    'bg-[var(--app-subtle,#F1F4F9)] border-[var(--app-border,#E8EDF5)] text-[var(--app-text-secondary,#6B7280)]';
 
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-bold transition-all hover:brightness-110 active:scale-95 ${style}`}
+      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-semibold transition-colors active:scale-95 ${style}`}
       title="Tap to update today's wrist readiness check"
     >
-      <Hand size={11} strokeWidth={2} />
+      <Hand size={12} strokeWidth={2} />
       <span>{statusText ? `${t('wrist.badgeLabel')}: ${statusText}` : t('wrist.checkLabel')}</span>
     </button>
   );
@@ -129,7 +131,6 @@ export function WristReadinessModal({
     }
   }, [open]);
 
-  // Wall-clock tick loop (50ms resolution, zero drift for 3s Prep + 60s Warmup)
   useEffect(() => {
     if (!open || !warmupRunning) return undefined;
     const id = window.setInterval(() => {
@@ -171,7 +172,6 @@ export function WristReadinessModal({
     return () => window.clearInterval(id);
   }, [open, warmupRunning, prepLeft]);
 
-  // Tick-locked prep spoken digits (3, 2, 1)
   useEffect(() => {
     if (!open || !warmupRunning || prepLeft < 1 || prepLeft > PREP_SECONDS) return;
     if (lastPrepRef.current !== prepLeft) {
@@ -182,7 +182,6 @@ export function WristReadinessModal({
     }
   }, [open, warmupRunning, prepLeft]);
 
-  // Tick-locked halfway & final 5-4-3-2-1 countdown
   useEffect(() => {
     if (!open || !warmupRunning || prepLeft > 0) return;
     if (!halfwayRef.current && warmupLeft === 30) {
@@ -250,31 +249,31 @@ export function WristReadinessModal({
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[9999] bg-black/84 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Pre-Workout Wrist Readiness Check"
     >
-      <div className="relative w-full max-w-sm pro-card rounded-3xl p-5 border border-cyan-500/35 space-y-4 celebration-modal-in">
+      <div className="relative w-full max-w-sm rounded-3xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-2xl p-5 space-y-4">
         <button
           type="button"
           onClick={onClose}
           aria-label="Close wrist readiness check"
-          className="absolute top-3.5 right-3.5 w-8 h-8 rounded-xl bg-zinc-900 border border-white/10 text-zinc-400 hover:text-white flex items-center justify-center"
+          className="absolute top-4 right-4 w-8 h-8 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)] flex items-center justify-center"
         >
-          <X size={15} />
+          <X size={16} />
         </button>
 
         {/* Header */}
-        <div className="flex items-center gap-3 pr-6">
-          <div className="w-11 h-11 rounded-2xl bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-3 pr-8">
+          <div className="w-11 h-11 rounded-2xl bg-[#EEF4FF] text-[#0D5BFF] flex items-center justify-center shrink-0">
             <Hand size={22} strokeWidth={2} />
           </div>
           <div>
-            <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-400">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#0D5BFF]">
               {t('wrist.eyebrow')}
             </p>
-            <h3 className="text-base font-black text-zinc-50 leading-tight mt-0.5">
+            <h3 className="text-base font-extrabold tracking-tight text-[var(--app-text,#111827)] leading-tight mt-0.5">
               {t('wrist.question')}
             </h3>
           </div>
@@ -286,70 +285,63 @@ export function WristReadinessModal({
             <button
               type="button"
               onClick={() => choose('Fresh')}
-              className="w-full p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-400/45 hover:bg-emerald-500/20 text-left flex items-center gap-3 transition-all active:scale-[0.98]"
+              className="w-full p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 hover:border-emerald-400 text-left flex items-center gap-3 transition-colors active:scale-[0.98]"
             >
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/45 text-emerald-300 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
                 <ShieldCheck size={20} strokeWidth={2} />
               </div>
               <div>
-                <p className="text-sm font-extrabold text-emerald-200">{t('wrist.fresh')}</p>
-                <p className="text-[11px] text-zinc-300">
-                  {t('wrist.freshDesc')}
-                </p>
+                <p className="text-sm font-bold text-emerald-900">{t('wrist.fresh')}</p>
+                <p className="text-xs text-emerald-800/80">{t('wrist.freshDesc')}</p>
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => choose('Tight')}
-              className="w-full p-3.5 rounded-2xl bg-amber-500/10 border border-amber-400/45 hover:bg-amber-500/20 text-left flex items-center gap-3 transition-all active:scale-[0.98]"
+              className="w-full p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 hover:border-amber-400 text-left flex items-center gap-3 transition-colors active:scale-[0.98]"
             >
-              <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/45 text-amber-300 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                 <Hand size={20} strokeWidth={2} />
               </div>
               <div>
-                <p className="text-sm font-extrabold text-amber-200">{t('wrist.tight')}</p>
-                <p className="text-[11px] text-zinc-300">
-                  {t('wrist.tightDesc')}
-                </p>
+                <p className="text-sm font-bold text-amber-900">{t('wrist.tight')}</p>
+                <p className="text-xs text-amber-800/80">{t('wrist.tightDesc')}</p>
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => choose('Sore')}
-              className="w-full p-3.5 rounded-2xl bg-rose-500/10 border border-rose-400/45 hover:bg-rose-500/20 text-left flex items-center gap-3 transition-all active:scale-[0.98]"
+              className="w-full p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200 hover:border-rose-400 text-left flex items-center gap-3 transition-colors active:scale-[0.98]"
             >
-              <div className="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-400/45 text-rose-300 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
                 <TriangleAlert size={20} strokeWidth={2} />
               </div>
               <div>
-                <p className="text-sm font-extrabold text-rose-200">{t('wrist.sore')}</p>
-                <p className="text-[11px] text-zinc-300">
-                  {t('wrist.soreDesc')}
-                </p>
+                <p className="text-sm font-bold text-rose-900">{t('wrist.sore')}</p>
+                <p className="text-xs text-rose-800/80">{t('wrist.soreDesc')}</p>
               </div>
             </button>
           </div>
         ) : (
-          /* Guided Follow-Up for Tight or Sore */
           <div className="space-y-3.5">
             {selected === 'Tight' ? (
-              <div className="rounded-2xl bg-amber-950/35 border border-amber-400/40 p-3.5 text-xs text-amber-100 leading-relaxed space-y-1">
-                <p className="font-extrabold text-amber-200">{t('wrist.tightTitle')}</p>
-                <p className="text-zinc-300">{t('wrist.tightTip')}</p>
+              <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5 text-xs leading-relaxed space-y-1">
+                <p className="font-bold text-amber-900">{t('wrist.tightTitle')}</p>
+                <p className="text-amber-800">{t('wrist.tightTip')}</p>
               </div>
             ) : (
-              <div className="rounded-2xl bg-rose-950/35 border border-rose-400/45 p-3.5 text-xs text-rose-100 leading-relaxed space-y-1">
-                <p className="font-extrabold text-rose-200">{t('wrist.soreTitle')}</p>
-                <p className="text-zinc-300">{t('wrist.soreTip')}</p>
+              <div className="rounded-2xl bg-rose-50 border border-rose-200 p-3.5 text-xs leading-relaxed space-y-1">
+                <p className="font-bold text-rose-900">{t('wrist.soreTitle')}</p>
+                <p className="text-rose-800">{t('wrist.soreTip')}</p>
               </div>
             )}
 
             {/* 60-Second Guided Wrist Warm-Up / Mobility Timer */}
-            <div className="rounded-2xl bg-[#070C15] border border-white/10 p-3.5 flex items-center justify-between gap-3">
+            <div className="rounded-2xl bg-[var(--app-subtle,#F1F4F9)] p-3.5 flex items-center justify-between gap-3">
               <div>
-                <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-300">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-[#0D5BFF]">
                   {prepLeft > 0
                     ? `Get Ready • ${prepLeft}`
                     : goBanner
@@ -359,8 +351,12 @@ export function WristReadinessModal({
                         : t('wrist.timerMobility')}
                 </p>
                 <p
-                  className={`text-3xl font-mono font-black tabular-nums mt-0.5 ${
-                    prepLeft > 0 ? 'text-amber-300' : goBanner ? 'text-[#39FF14]' : 'text-zinc-50'
+                  className={`text-3xl font-extrabold tabular-nums mt-0.5 ${
+                    prepLeft > 0
+                      ? 'text-amber-600'
+                      : goBanner
+                        ? 'text-emerald-600'
+                        : 'text-[var(--app-text,#111827)]'
                   }`}
                 >
                   {prepLeft > 0
@@ -370,8 +366,8 @@ export function WristReadinessModal({
                       : `00:${String(warmupLeft).padStart(2, '0')}`}
                 </p>
                 {warmupDone && (
-                  <p className="text-[10px] font-mono text-emerald-400 flex items-center gap-1 mt-0.5">
-                    <CheckCircle2 size={11} /> {t('wrist.complete')}
+                  <p className="text-xs font-semibold text-emerald-600 flex items-center gap-1 mt-0.5">
+                    <CheckCircle2 size={12} /> {t('wrist.complete')}
                   </p>
                 )}
               </div>
@@ -380,7 +376,7 @@ export function WristReadinessModal({
                 <button
                   type="button"
                   onClick={toggleWarmup}
-                  className="min-h-[40px] px-3.5 rounded-xl bg-gradient-to-r from-[#22C55E] to-[#06B6D4] text-zinc-950 font-black text-xs flex items-center gap-1.5"
+                  className="min-h-[40px] px-4 rounded-full bg-[#0D5BFF] hover:bg-[#0B4EE0] text-white font-bold text-xs flex items-center gap-1.5 transition-colors"
                 >
                   {warmupRunning ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
                   <span>{warmupRunning ? t('wrist.pause') : warmupDone ? t('wrist.again') : t('wrist.do60s')}</span>
@@ -399,7 +395,7 @@ export function WristReadinessModal({
                     halfwayRef.current = false;
                   }}
                   aria-label="Reset 60s timer"
-                  className="w-10 h-10 rounded-xl bg-zinc-900 border border-white/10 text-zinc-300 flex items-center justify-center"
+                  className="w-10 h-10 rounded-full bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] text-[var(--app-text-secondary,#6B7280)] flex items-center justify-center"
                 >
                   <RotateCcw size={14} />
                 </button>
@@ -414,7 +410,7 @@ export function WristReadinessModal({
                     onClose?.();
                     onBackToWorkouts();
                   }}
-                  className="flex-1 min-h-[42px] rounded-xl bg-zinc-900 border border-white/12 text-zinc-300 font-bold text-xs"
+                  className="flex-1 h-11 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text,#111827)] font-bold text-xs"
                 >
                   {t('wrist.restToday')}
                 </button>
@@ -422,7 +418,7 @@ export function WristReadinessModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 min-h-[42px] rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-zinc-50 font-extrabold text-xs transition-colors"
+                className="flex-1 h-11 rounded-full bg-[#0D5BFF] hover:bg-[#0B4EE0] text-white font-bold text-xs transition-colors"
               >
                 {warmupDone
                   ? t('wrist.startWorkout')

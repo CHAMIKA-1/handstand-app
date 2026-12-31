@@ -68,146 +68,167 @@ export function LoginScreen() {
   };
 
   return (
-    <div className="flex-1 flex flex-col justify-between max-w-sm mx-auto w-full py-3">
+    <div className="flex-1 flex flex-col justify-center max-w-sm mx-auto w-full py-6">
       <div className="space-y-5">
-        <div className="pro-card rounded-2xl p-6 flex flex-col items-center text-center gap-3.5 border-amber-400/25 bg-gradient-to-b from-[#0A0E17] to-black">
-          <div className="p-1 rounded-[22px] bg-gradient-to-tr from-amber-400/40 via-cyan-400/30 to-amber-300/40 shadow-[0_0_28px_rgba(251,191,36,0.22),0_0_20px_rgba(6,182,212,0.16)]">
-            <BrandLogo size={84} rounded="rounded-2xl" />
-          </div>
+        {/* Clean Brand Header Card */}
+        <div className="rounded-3xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_12px_rgba(15,23,42,0.04)] p-6 flex flex-col items-center text-center gap-3">
+          <BrandLogo size={76} rounded="rounded-2xl" />
           <div className="space-y-1">
-            <h1 className="text-xl font-black tracking-tight leading-tight text-slate-50">
-              <span className="block tracking-wide">6-MONTH HANDSTAND</span>
-              <span className="block text-lg bg-gradient-to-r from-[#FBBF24] via-[#F59E0B] to-[#06B6D4] bg-clip-text text-transparent">
-                &amp; STRENGTH
-              </span>
+            <h1 className="text-xl font-extrabold tracking-tight text-[var(--app-text,#111827)]">
+              HANDSTAND <span className="text-[#0D5BFF]">PRO</span>
             </h1>
-            <p className="text-[11px] font-mono uppercase tracking-widest text-zinc-400">
-              Handstand Pro • Calisthenics &amp; Hypertrophy
+            <p className="text-xs font-medium text-[var(--app-text-secondary,#6B7280)]">
+              6-Month Handstand &amp; 6-Level Strength
             </p>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-950/70 border border-cyan-500/40 text-[10px] font-semibold text-cyan-300 mt-1">
-              <Lock size={11} /> {isLocalMode ? 'Local Storage Authentication' : 'Supabase Cloud Sync Auth'}
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EEF4FF] text-[#0D5BFF] text-[11px] font-semibold mt-1">
+              <Lock size={11} />
+              <span>{isLocalMode ? 'Local Mode Storage' : 'Cloud Synced Account'}</span>
             </div>
           </div>
         </div>
 
-        <div className="space-y-1">
-          <h2 className="text-2xl font-bold tracking-tight text-zinc-100">
-            {mode === 'signin' ? 'Welcome Back' : 'Create Account'}
-          </h2>
-          <p className="text-xs text-zinc-400">
-            {mode === 'signin'
-              ? 'Sign in to access your saved progressions and metrics.'
-              : 'Start your 6-month journey from zero to freestanding handstand.'}
-          </p>
-        </div>
+        {/* Auth Form Card */}
+        <div className="rounded-3xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_12px_rgba(15,23,42,0.04)] p-5 space-y-4">
+          <div className="space-y-1">
+            <h2 className="text-xl font-extrabold tracking-tight text-[var(--app-text,#111827)]">
+              {mode === 'signin' ? 'Welcome Back' : 'Create Account'}
+            </h2>
+            <p className="text-xs text-[var(--app-text-secondary,#6B7280)]">
+              {mode === 'signin'
+                ? 'Sign in to access your saved progressions and metrics.'
+                : 'Start your 6-month journey from zero to freestanding handstand.'}
+            </p>
+          </div>
 
-        <div className="grid grid-cols-2 p-1 bg-zinc-900 border border-zinc-800 rounded-xl text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => { setMode('signin'); setErrorMsg(''); }}
-            className={`py-2 rounded-lg transition-all ${
-              mode === 'signin' ? 'bg-zinc-800 text-neon shadow-sm' : 'text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => { setMode('signup'); setErrorMsg(''); }}
-            className={`py-2 rounded-lg transition-all ${
-              mode === 'signup' ? 'bg-zinc-800 text-neon shadow-sm' : 'text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            Sign Up
-          </button>
-        </div>
+          <div className="grid grid-cols-2 p-1 bg-[var(--app-subtle,#EEF2F7)] rounded-full text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => { setMode('signin'); setErrorMsg(''); }}
+              className={`py-2 rounded-full transition-colors ${
+                mode === 'signin'
+                  ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] shadow-sm'
+                  : 'text-[var(--app-text-secondary,#6B7280)]'
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => { setMode('signup'); setErrorMsg(''); }}
+              className={`py-2 rounded-full transition-colors ${
+                mode === 'signup'
+                  ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] shadow-sm'
+                  : 'text-[var(--app-text-secondary,#6B7280)]'
+              }`}
+            >
+              Sign Up
+            </button>
+          </div>
 
-        <AuthNotice
-          isSupabaseConfigured={isSupabaseConfigured}
-          isLocalMode={isLocalMode}
-          errorMsg={errorMsg}
-          infoMsg={infoMsg}
-        />
+          <AuthNotice
+            isSupabaseConfigured={isSupabaseConfigured}
+            isLocalMode={isLocalMode}
+            errorMsg={errorMsg}
+            infoMsg={infoMsg}
+          />
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
-          {mode === 'signup' && (
+          <form onSubmit={handleSubmit} className="space-y-3.5">
+            {mode === 'signup' && (
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-[var(--app-text-secondary,#6B7280)]">
+                  Full Name
+                </label>
+                <div className="relative">
+                  <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--app-text-muted,#9CA3AF)]" />
+                  <input
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Alex Athlete"
+                    className="w-full min-h-[46px] bg-[var(--app-subtle,#F1F4F9)] border border-[var(--app-border,#E8EDF5)] rounded-2xl pl-10 pr-3 text-sm text-[var(--app-text,#111827)] placeholder:text-[var(--app-text-muted,#9CA3AF)] focus:outline-none focus:border-[#0D5BFF]"
+                  />
+                </div>
+              </div>
+            )}
+
             <div className="space-y-1">
-              <label className="text-xs font-medium text-zinc-300">Full Name</label>
+              <label className="text-xs font-semibold text-[var(--app-text-secondary,#6B7280)]">
+                Email Address
+              </label>
               <div className="relative">
-                <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500" />
+                <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--app-text-muted,#9CA3AF)]" />
                 <input
-                  type="text"
+                  type="email"
                   required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Alex Athlete"
-                  className="w-full min-h-[44px] bg-zinc-900 border border-zinc-800 rounded-xl pl-10 pr-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-neon focus:ring-1 focus:ring-neon"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="athlete@example.com"
+                  className="w-full min-h-[46px] bg-[var(--app-subtle,#F1F4F9)] border border-[var(--app-border,#E8EDF5)] rounded-2xl pl-10 pr-3 text-sm text-[var(--app-text,#111827)] placeholder:text-[var(--app-text-muted,#9CA3AF)] focus:outline-none focus:border-[#0D5BFF]"
                 />
               </div>
             </div>
-          )}
 
-          <div className="space-y-1">
-            <label className="text-xs font-medium text-zinc-300">Email Address</label>
-            <div className="relative">
-              <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500" />
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="athlete@example.com"
-                className="w-full min-h-[44px] bg-zinc-900 border border-zinc-800 rounded-xl pl-10 pr-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-neon focus:ring-1 focus:ring-neon"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <div className="flex justify-between items-center">
-              <label className="text-xs font-medium text-zinc-300">Password</label>
-              {mode === 'signin' && (
-                <Link to="/reset-password" className="text-[11px] text-zinc-400 hover:text-neon transition-colors">
-                  Forgot password?
-                </Link>
-              )}
-            </div>
-            <div className="relative">
-              <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500" />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••••••"
-                className="w-full min-h-[44px] bg-zinc-900 border border-zinc-800 rounded-xl pl-10 pr-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-neon focus:ring-1 focus:ring-neon"
-              />
-            </div>
-          </div>
-
-          {mode === 'signup' && (
-            <div className="pt-1">
-              <label className="flex items-start gap-2.5 cursor-pointer text-xs text-zinc-400">
+            <div className="space-y-1">
+              <div className="flex justify-between items-center">
+                <label className="text-xs font-semibold text-[var(--app-text-secondary,#6B7280)]">
+                  Password
+                </label>
+                {mode === 'signin' && (
+                  <Link to="/reset-password" className="text-xs font-semibold text-[#0D5BFF] hover:underline">
+                    Forgot password?
+                  </Link>
+                )}
+              </div>
+              <div className="relative">
+                <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--app-text-muted,#9CA3AF)]" />
                 <input
-                  type="checkbox"
-                  checked={termsAccepted}
-                  onChange={(e) => setTermsAccepted(e.target.checked)}
-                  className="mt-0.5 rounded border-zinc-700 bg-zinc-900 text-neon focus:ring-neon"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                  className="w-full min-h-[46px] bg-[var(--app-subtle,#F1F4F9)] border border-[var(--app-border,#E8EDF5)] rounded-2xl pl-10 pr-3 text-sm text-[var(--app-text,#111827)] placeholder:text-[var(--app-text-muted,#9CA3AF)] focus:outline-none focus:border-[#0D5BFF]"
                 />
-                <span className="leading-tight">
-                  I agree to the <Link to="/terms" className="text-neon hover:underline">Terms</Link> and <Link to="/privacy" className="text-neon hover:underline">Privacy Policy</Link>.
-                </span>
-              </label>
+              </div>
             </div>
-          )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full min-h-[44px] rounded-xl bg-neon text-zinc-950 font-bold text-sm hover:bg-neon/90 active:scale-98 transition-all shadow-[0_0_15px_rgba(57,255,20,0.25)] flex items-center justify-center gap-2"
-          >
-            {loading ? <Loader2 size={18} className="animate-spin" /> : <span>{mode === 'signin' ? 'Sign In' : 'Create Account'}</span>}
-          </button>
-        </form>
+            {mode === 'signup' && (
+              <div className="pt-1">
+                <label className="flex items-start gap-2.5 cursor-pointer text-xs text-[var(--app-text-secondary,#6B7280)]">
+                  <input
+                    type="checkbox"
+                    checked={termsAccepted}
+                    onChange={(e) => setTermsAccepted(e.target.checked)}
+                    className="mt-0.5 rounded border-[var(--app-border,#E8EDF5)] text-[#0D5BFF] focus:ring-[#0D5BFF]"
+                  />
+                  <span className="leading-tight">
+                    I agree to the{' '}
+                    <Link to="/terms" className="text-[#0D5BFF] font-semibold hover:underline">
+                      Terms
+                    </Link>{' '}
+                    and{' '}
+                    <Link to="/privacy" className="text-[#0D5BFF] font-semibold hover:underline">
+                      Privacy Policy
+                    </Link>.
+                  </span>
+                </label>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full h-12 rounded-full bg-gradient-to-r from-[#00B4FF] to-[#0D5BFF] text-white font-bold text-sm shadow-sm hover:opacity-95 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              {loading ? (
+                <Loader2 size={18} className="animate-spin" />
+              ) : (
+                <span>{mode === 'signin' ? 'Sign In' : 'Create Account'}</span>
+              )}
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );

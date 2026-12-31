@@ -1,34 +1,34 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   ArrowRight,
   Check,
-  Clock,
   Dumbbell,
   Flame,
-  Globe,
-  Layers,
-  Play,
-  SlidersHorizontal,
+  Minus,
+  Plus,
+  Scale,
   Sparkles,
-  Sun,
-  Trophy,
+  Target,
   X,
   Zap,
 } from 'lucide-react';
-import { BrandLogo } from '../../features/navigation/BrandLogo';
+import { useAuth } from '../../features/auth/useAuth';
 import { useLanguage } from '../../features/i18n/LanguageContext';
 import {
   BODYWEIGHT_ONLY_GEAR,
   DEFAULT_STRENGTH_GEAR,
-  STANDARD_DUMBBELL_GEAR,
   TRAINING_SPLIT_MODES,
+  isBodyweightOnlyGear,
 } from '../../features/strength/strengthData';
 import { applyExperiencedStrengthStart } from '../../features/strength/strengthProgressionRepo';
+import { addBodyWeightLog } from '../../features/strength/strengthRepo';
+import { toLocalDateString } from '../../features/progression/progression';
 import { triggerCelebrateHaptic, triggerSetHaptic } from '../../lib/haptics';
 
 const WIZARD_KEY_PREFIX = 'v7_onboarding_done_';
+const PULLUP_BAR_KEY = 'v8_has_pullup_bar';
 
 export function hasCompletedV7Onboarding(userId) {
   if (!userId || typeof window === 'undefined' || !window.localStorage) return false;
@@ -48,48 +48,101 @@ export function markV7OnboardingDone(userId) {
   }
 }
 
-const GEAR_PRESETS = [
+export function getSavedWeeklyGoal(userId) {
+  if (!userId || typeof window === 'undefined' || !window.localStorage) return 7;
+  try {
+    const val = Number(window.localStorage.getItem(`v8_weekly_goal_${userId}`));
+    return val >= 3 && val <= 7 ? val : 7;
+  } catch {
+    return 7;
+  }
+}
+
+function saveWeeklyGoal(userId, days) {
+  if (!userId || typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(`v8_weekly_goal_${userId}`, String(days));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function computeBmiStatus(weightKg, heightCm) {
+  const hM = Math.max(1.1, (Number(heightCm) || 170) / 100);
+  const w = Math.max(30, Number(weightKg) || 68);
+  const val = Number((w / (hM * hM)).toFixed(1));
+  if (val < 18.5) {
+    return { value: val, label: 'Underweight', dot: 'bg-[#3B82F6]', text: 'text-[#2563EB]' };
+  }
+  if (val < 25) {
+    return { value: val, label: 'Healthy weight', dot: 'bg-[#10B981]', text: 'text-[#059669]' };
+  }
+  if (val < 30) {
+    return { value: val, label: 'Overweight', dot: 'bg-[#F59E0B]', text: 'text-[#D97706]' };
+  }
+  return { value: val, label: 'Obese', dot: 'bg-[#F43F5E]', text: 'text-[#E11D48]' };
+}
+
+function formatFeetInches(cm) {
+  const totalIn = Math.round((Number(cm) || 170) / 2.54);
+  const ft = Math.floor(totalIn / 12);
+  const inches = totalIn % 12;
+  return `${ft} ft ${inches} in`;
+}
+
+const GOAL_CARDS = [
   {
-    id: 'pro',
-    titleKey: 'v7.wiz.gearPro',
-    descKey: 'v7.wiz.gearProDesc',
-    badge: '13 / 6.5 / 5 / 2 kg',
-    gear: DEFAULT_STRENGTH_GEAR,
-    icon: Dumbbell,
-    accent: 'from-amber-500/20 to-orange-500/15 border-amber-400/60',
-  },
-  {
-    id: 'standard',
-    titleKey: 'v7.wiz.gearStd',
-    descKey: 'v7.wiz.gearStdDesc',
-    badge: '10 / 5 / 3 / 2 kg',
-    gear: STANDARD_DUMBBELL_GEAR,
-    icon: Zap,
-    accent: 'from-cyan-500/20 to-sky-500/15 border-cyan-400/60',
-  },
-  {
-    id: 'bodyweight',
-    titleKey: 'v7.wiz.gearBw',
-    descKey: 'v7.wiz.gearBwDesc',
-    badge: '0 kg • No Dumbbells',
-    gear: BODYWEIGHT_ONLY_GEAR,
+    id: 'handstand',
+    titleKey: 'v8.wiz.goalHandstand',
+    descKey: 'v8.wiz.goalHandstandDesc',
+    goalValue: 'Master Freestanding Handstand',
     icon: Flame,
-    accent: 'from-emerald-500/20 to-teal-500/15 border-emerald-400/60',
+    iconBg: 'bg-[#EFF6FF] text-[#0D5BFF]',
   },
   {
-    id: 'custom',
-    titleKey: 'v7.wiz.gearCustom',
-    descKey: 'v7.wiz.gearCustomDesc',
-    badge: 'My Gear Tab',
-    gear: null,
-    icon: SlidersHorizontal,
-    accent: 'from-violet-500/20 to-fuchsia-500/15 border-violet-400/60',
+    id: 'strength',
+    titleKey: 'v8.wiz.goalStrength',
+    descKey: 'v8.wiz.goalStrengthDesc',
+    goalValue: 'Build Lean Full-Body Strength',
+    icon: Dumbbell,
+    iconBg: 'bg-[#FFFBEB] text-[#D97706]',
+  },
+  {
+    id: 'athlete',
+    titleKey: 'v8.wiz.goalAthlete',
+    descKey: 'v8.wiz.goalAthleteDesc',
+    goalValue: 'Freestanding Handstand & Lean Strength',
+    icon: Target,
+    iconBg: 'bg-[#ECFDF5] text-[#059669]',
   },
 ];
 
+const EXPERIENCE_CARDS = [
+  {
+    id: 'beginner',
+    titleKey: 'v8.wiz.expBeginner',
+    descKey: 'v8.wiz.expBeginnerDesc',
+    bolts: 1,
+  },
+  {
+    id: 'intermediate',
+    titleKey: 'v8.wiz.expIntermediate',
+    descKey: 'v8.wiz.expIntermediateDesc',
+    bolts: 2,
+  },
+  {
+    id: 'advanced',
+    titleKey: 'v8.wiz.expAdvanced',
+    descKey: 'v8.wiz.expAdvancedDesc',
+    bolts: 3,
+  },
+];
+
+const WEEKLY_GOAL_OPTIONS = [3, 4, 5, 6, 7];
+
 /**
- * Interactive 4-Step First-Run Onboarding Wizard (lazy-loaded, portaled at z-[9999]).
- * Persists cleanly inside existing `user_app_profiles` fields + `v7_onboarding_done_<uid>`.
+ * V8 Eye-Friendly Clean White Card-Based 4-Step Onboarding & Body Profile Wizard.
+ * Portaled cleanly at z-[9999].
  */
 export function OnboardingWizardModal({
   open,
@@ -99,27 +152,44 @@ export function OnboardingWizardModal({
   onFinish,
   onSkip,
 }) {
+  const { profile, updateProfile, recordBodyMetric } = useAuth();
   const { lang, setLang, t } = useLanguage();
+
   const [step, setStep] = useState(0); // 0..3
-  const [experience, setExperience] = useState('fresh'); // 'fresh' | 'experienced'
-  const [gearPreset, setGearPreset] = useState('pro');
-  const [splitMode, setSplitMode] = useState(
-    appProfile?.training_split_mode === TRAINING_SPLIT_MODES.COMBINED
-      ? TRAINING_SPLIT_MODES.COMBINED
-      : TRAINING_SPLIT_MODES.SPLIT_AM_PM
+  const [goalId, setGoalId] = useState('athlete');
+  const [unitSystem, setUnitSystem] = useState('metric'); // 'metric' | 'imperial'
+  const [heightCm, setHeightCm] = useState(() => Number(profile?.height_cm) || 170);
+  const [weightKg, setWeightKg] = useState(() => Number(profile?.weight_kg) || 68);
+  const [experience, setExperience] = useState('beginner'); // 'beginner' | 'intermediate' | 'advanced'
+  const [weeklyGoal, setWeeklyGoal] = useState(() => getSavedWeeklyGoal(userId));
+  const [hasDumbbells, setHasDumbbells] = useState(
+    () => !isBodyweightOnlyGear(appProfile?.strength_gear)
   );
-  const [personalizing, setPersonalizing] = useState(false);
+  const [hasPullupBar, setHasPullupBar] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      const saved = window.localStorage.getItem(PULLUP_BAR_KEY);
+      return saved === null ? true : saved === '1';
+    } catch {
+      return true;
+    }
+  });
+  const [bodyweightOnly, setBodyweightOnly] = useState(() =>
+    isBodyweightOnlyGear(appProfile?.strength_gear)
+  );
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setStep(0);
-    setPersonalizing(false);
-    setSplitMode(
-      appProfile?.training_split_mode === TRAINING_SPLIT_MODES.COMBINED
-        ? TRAINING_SPLIT_MODES.COMBINED
-        : TRAINING_SPLIT_MODES.SPLIT_AM_PM
-    );
-  }, [open, appProfile?.training_split_mode]);
+    setSaving(false);
+    if (Number(profile?.height_cm) > 100) setHeightCm(Number(profile.height_cm));
+    if (Number(profile?.weight_kg) > 25) setWeightKg(Number(profile.weight_kg));
+    setWeeklyGoal(getSavedWeeklyGoal(userId));
+    const isBw = isBodyweightOnlyGear(appProfile?.strength_gear);
+    setBodyweightOnly(isBw);
+    setHasDumbbells(!isBw);
+  }, [open, profile?.height_cm, profile?.weight_kg, userId, appProfile?.strength_gear]);
 
   useEffect(() => {
     if (!open || typeof document === 'undefined') return undefined;
@@ -130,420 +200,605 @@ export function OnboardingWizardModal({
     };
   }, [open]);
 
+  const bmiInfo = useMemo(() => computeBmiStatus(weightKg, heightCm), [weightKg, heightCm]);
+
   if (!open) return null;
 
   const totalSteps = 4;
-  const pct = Math.round(((step + 1) / totalSteps) * 100);
+  const progressPct = Math.round(((step + 1) / totalSteps) * 100);
+  const weightLbs = Math.round(weightKg * 2.20462);
 
   const handleSkip = () => {
     if (userId) markV7OnboardingDone(userId);
     onSkip?.();
   };
 
-  const handleCompleteWizard = async () => {
-    if (personalizing) return;
+  const handleFinish = async () => {
+    if (saving) return;
     triggerCelebrateHaptic();
-    setPersonalizing(true);
-
+    setSaving(true);
     try {
-      const selectedPreset = GEAR_PRESETS.find((g) => g.id === gearPreset);
-      const patch = {
-        training_split_mode: splitMode,
-        onboarding_seen: true,
-      };
-      if (selectedPreset?.gear) {
-        patch.strength_gear = { ...selectedPreset.gear };
+      const selectedGoal = GOAL_CARDS.find((g) => g.id === goalId) || GOAL_CARDS[2];
+      const nextGear = bodyweightOnly
+        ? { ...BODYWEIGHT_ONLY_GEAR }
+        : hasDumbbells
+          ? appProfile?.strength_gear && !isBodyweightOnlyGear(appProfile.strength_gear)
+            ? appProfile.strength_gear
+            : { ...DEFAULT_STRENGTH_GEAR }
+          : { ...BODYWEIGHT_ONLY_GEAR };
+
+      const splitMode =
+        goalId === 'athlete'
+          ? TRAINING_SPLIT_MODES.SPLIT_AM_PM
+          : appProfile?.training_split_mode || TRAINING_SPLIT_MODES.SPLIT_AM_PM;
+
+      // Save body metrics (Height & Weight) + seed initial Weight Log for Profile/Report
+      const cleanHeight = Math.round(heightCm * 10) / 10;
+      const cleanWeight = Math.round(weightKg * 10) / 10;
+
+      const tasks = [];
+      if (onUpdateAppProfile) {
+        tasks.push(
+          onUpdateAppProfile({
+            fitness_goal: selectedGoal.goalValue,
+            strength_gear: nextGear,
+            training_split_mode: splitMode,
+            onboarding_seen: true,
+          })
+        );
+      }
+      if (updateProfile) {
+        tasks.push(
+          updateProfile({
+            height_cm: cleanHeight,
+            weight_kg: cleanWeight,
+          }).catch(() => {})
+        );
+      }
+      if (recordBodyMetric) {
+        tasks.push(recordBodyMetric({ weight_kg: cleanWeight }).catch(() => {}));
+      }
+      if (userId) {
+        tasks.push(
+          addBodyWeightLog(userId, {
+            weightKg: cleanWeight,
+            logDate: toLocalDateString(),
+            note: 'Initial body profile',
+          }).catch(() => {})
+        );
+        saveWeeklyGoal(userId, weeklyGoal);
+        try {
+          window.localStorage.setItem(PULLUP_BAR_KEY, hasPullupBar ? '1' : '0');
+        } catch {
+          // Ignore storage error
+        }
+        if (experience === 'advanced') {
+          tasks.push(applyExperiencedStrengthStart(userId, 29).catch(() => {}));
+        }
+        markV7OnboardingDone(userId);
       }
 
-      const workPromise = (async () => {
-        if (onUpdateAppProfile) {
-          await onUpdateAppProfile(patch);
-        }
-        if (experience === 'experienced' && userId) {
-          await applyExperiencedStrengthStart(userId, 29);
-        }
-        if (userId) {
-          markV7OnboardingDone(userId);
-        }
-      })();
-
-      const prefersReduced =
-        typeof window !== 'undefined' &&
-        window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-      const delayMs = prefersReduced ? 120 : 900;
-
-      await Promise.all([
-        workPromise,
-        new Promise((resolve) => window.setTimeout(resolve, delayMs)),
-      ]);
-
-      onFinish?.({ experience, gearPreset, splitMode });
+      await Promise.all(tasks);
+      onFinish?.({ goalId, heightCm: cleanHeight, weightKg: cleanWeight, experience, weeklyGoal });
     } finally {
-      setPersonalizing(false);
+      setSaving(false);
     }
   };
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[9999] bg-black/88 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-4"
+      className="fixed inset-0 z-[9999] bg-[#F5F7FA] text-[#111827] flex justify-center select-none overflow-hidden"
       role="dialog"
       aria-modal="true"
-      aria-label="Personalize Your 6-Month Plan"
+      aria-label="Personalize Your Training Plan"
     >
-      <div className="relative w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden rounded-3xl bg-[#090E19] border border-white/15 border-t-amber-300/35 shadow-[0_24px_70px_rgba(0,0,0,0.92)] celebration-modal-in">
-        {/* Ambient Luxury Gold/Cyan Spotlight */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(ellipse_at_top,rgba(251,191,36,0.16),rgba(6,182,212,0.1)_48%,transparent_76%)]" />
-
-        {personalizing ? (
-          /* Sleek 0.9s Personalization Shimmer Confirmation */
-          <div className="relative z-10 px-6 py-12 text-center space-y-5 animate-tab-enter">
-            <div className="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-br from-amber-400/20 via-cyan-400/20 to-emerald-400/20 border border-amber-300/45 flex items-center justify-center shadow-[0_0_36px_rgba(245,158,11,0.3)]">
-              <BrandLogo size={54} rounded="rounded-2xl" />
-            </div>
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-mono font-bold uppercase tracking-widest text-amber-300 flex items-center justify-center gap-1.5">
-                <Sparkles size={12} />
-                <span>Handstand Pro</span>
-              </p>
-              <h2 className="text-lg font-black text-zinc-50 leading-tight">
-                {t('v7.wiz.personalizing')}
-              </h2>
-              <p className="text-xs text-zinc-400">
-                {t('v7.wiz.personalizingSub')}
-              </p>
-            </div>
-            <div className="max-w-xs mx-auto h-2.5 rounded-full bg-zinc-900 border border-white/10 overflow-hidden relative">
-              <div className="h-full w-full rounded-full bg-gradient-to-r from-amber-400 via-[#39FF14] to-cyan-400 shadow-[0_0_16px_rgba(57,255,20,0.45)]" />
-              <div className="pointer-events-none absolute inset-0 shimmer-bar" />
-            </div>
-          </div>
-        ) : (
-          <>
-            {/* Top Header + Progress Bar */}
-            <div className="relative z-10 shrink-0 px-5 pt-4 pb-3 space-y-2.5 border-b border-white/[0.08]">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-mono font-black uppercase tracking-widest text-cyan-300">
-                  {t('v7.wiz.stepOf', { current: step + 1, total: totalSteps })}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleSkip}
-                  className="text-[11px] font-semibold text-zinc-400 hover:text-zinc-100 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/5 transition-colors"
-                >
-                  <span>{t('tour.skip')}</span>
-                  <X size={13} />
-                </button>
-              </div>
-
-              <div className="h-1.5 rounded-full bg-zinc-900 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-400 via-[#39FF14] to-cyan-400 transition-all duration-300"
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Scrollable Step Body */}
-            <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 py-4">
-              {step === 0 && (
-                /* STEP 1: WELCOME & LIVE LANGUAGE */
-                <div key="wiz-0" className="space-y-4 text-center animate-tab-enter">
-                  <div className="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-br from-amber-400/20 via-[#0C1524] to-cyan-400/20 border border-amber-300/40 flex items-center justify-center shadow-[0_0_32px_rgba(6,182,212,0.22)]">
-                    <BrandLogo size={54} rounded="rounded-2xl" />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <h2 className="text-xl font-black text-zinc-50 leading-tight">
-                      {t('v7.wiz.s1Title')}
-                    </h2>
-                    <p className="text-xs text-zinc-400 leading-relaxed max-w-xs mx-auto">
-                      {t('v7.wiz.s1Desc')}
-                    </p>
-                  </div>
-
-                  <div className="pt-1 space-y-2 text-left">
-                    <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5 px-1">
-                      <Globe size={12} className="text-cyan-400" />
-                      <span>{t('settings.language')}</span>
-                    </p>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {[
-                        { id: 'en', badge: 'EN', title: 'English', sub: 'Clear cues & stats' },
-                        { id: 'si', badge: 'සිං', title: 'සිංහල', sub: 'සිංහල මාර්ගෝපදේශ' },
-                      ].map((opt) => {
-                        const active = lang === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => {
-                              triggerSetHaptic();
-                              setLang(opt.id);
-                            }}
-                            className={`btn-spring rounded-2xl p-3.5 border text-left space-y-1.5 transition-all ${
-                              active
-                                ? 'bg-gradient-to-br from-emerald-500/20 to-cyan-500/15 border-[#39FF14] shadow-[0_0_18px_rgba(57,255,20,0.22)]'
-                                : 'bg-[#070C15] border-white/12 hover:border-white/25'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="px-2 py-0.5 rounded-md bg-black/50 border border-white/15 text-[10px] font-mono font-black text-zinc-100">
-                                {opt.badge}
-                              </span>
-                              {active && (
-                                <span className="w-5 h-5 rounded-full bg-[#39FF14] text-zinc-950 flex items-center justify-center">
-                                  <Check size={12} strokeWidth={3} />
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-sm font-black text-zinc-50">{opt.title}</p>
-                            <p className="text-[11px] text-zinc-400">{opt.sub}</p>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {step === 1 && (
-                /* STEP 2: EXPERIENCE LEVEL */
-                <div key="wiz-1" className="space-y-3.5 animate-tab-enter">
-                  <div className="space-y-1">
-                    <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">
-                      <Trophy size={11} />
-                      <span>{t('v7.wiz.s2Eyebrow')}</span>
-                    </span>
-                    <h2 className="text-lg font-black text-zinc-50 leading-tight">
-                      {t('v7.wiz.s2Title')}
-                    </h2>
-                    <p className="text-xs text-zinc-400 leading-relaxed">
-                      {t('v7.wiz.s2Desc')}
-                    </p>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerSetHaptic();
-                        setExperience('fresh');
-                      }}
-                      className={`btn-spring w-full rounded-2xl p-4 border text-left flex items-start gap-3 transition-all ${
-                        experience === 'fresh'
-                          ? 'bg-gradient-to-r from-emerald-500/18 to-cyan-500/12 border-[#39FF14] shadow-[0_0_20px_rgba(57,255,20,0.2)]'
-                          : 'bg-[#070C15] border-white/12 hover:border-white/25'
-                      }`}
-                    >
-                      <div className="w-10 h-10 rounded-xl bg-emerald-500/18 border border-emerald-400/45 text-[#39FF14] flex items-center justify-center shrink-0">
-                        <Flame size={19} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-sm font-black text-zinc-50">{t('v7.wiz.expFresh')}</p>
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/18 border border-emerald-400/45 text-[9px] font-mono font-black text-emerald-300 shrink-0">
-                            DEFAULT
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
-                          {t('v7.wiz.expFreshDesc')}
-                        </p>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerSetHaptic();
-                        setExperience('experienced');
-                      }}
-                      className={`btn-spring w-full rounded-2xl p-4 border text-left flex items-start gap-3 transition-all ${
-                        experience === 'experienced'
-                          ? 'bg-gradient-to-r from-amber-500/20 to-orange-500/12 border-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.24)]'
-                          : 'bg-[#070C15] border-white/12 hover:border-white/25'
-                      }`}
-                    >
-                      <div className="w-10 h-10 rounded-xl bg-amber-500/18 border border-amber-400/45 text-amber-300 flex items-center justify-center shrink-0">
-                        <Dumbbell size={19} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-sm font-black text-zinc-50">{t('v7.wiz.expL2')}</p>
-                          <span className="px-2 py-0.5 rounded-full bg-amber-500/18 border border-amber-400/45 text-[9px] font-mono font-black text-amber-200 shrink-0">
-                            DAY 29
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
-                          {t('v7.wiz.expL2Desc')}
-                        </p>
-                      </div>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {step === 2 && (
-                /* STEP 3: YOUR HOME GEAR PRESET */
-                <div key="wiz-2" className="space-y-3 animate-tab-enter">
-                  <div className="space-y-1">
-                    <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">
-                      <Dumbbell size={11} />
-                      <span>{t('v7.wiz.s3Eyebrow')}</span>
-                    </span>
-                    <h2 className="text-lg font-black text-zinc-50 leading-tight">
-                      {t('v7.wiz.s3Title')}
-                    </h2>
-                    <p className="text-xs text-zinc-400 leading-relaxed">
-                      {t('v7.wiz.s3Desc')}
-                    </p>
-                  </div>
-
-                  <div className="space-y-2">
-                    {GEAR_PRESETS.map((preset) => {
-                      const Icon = preset.icon;
-                      const active = gearPreset === preset.id;
-                      return (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          onClick={() => {
-                            triggerSetHaptic();
-                            setGearPreset(preset.id);
-                          }}
-                          className={`btn-spring w-full rounded-2xl p-3.5 border text-left flex items-center gap-3 transition-all ${
-                            active
-                              ? `bg-gradient-to-r ${preset.accent} shadow-lg`
-                              : 'bg-[#070C15] border-white/12 hover:border-white/25'
-                          }`}
-                        >
-                          <div className="w-9 h-9 rounded-xl bg-black/45 border border-white/12 text-zinc-100 flex items-center justify-center shrink-0">
-                            <Icon size={17} />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="text-xs font-black text-zinc-50 truncate">
-                                {t(preset.titleKey)}
-                              </p>
-                              <span className="text-[10px] font-mono font-bold text-amber-200 shrink-0">
-                                {preset.badge}
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
-                              {t(preset.descKey)}
-                            </p>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {step === 3 && (
-                /* STEP 4: DAILY TRAINING RHYTHM */
-                <div key="wiz-3" className="space-y-3.5 animate-tab-enter">
-                  <div className="space-y-1">
-                    <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-300">
-                      <Clock size={11} />
-                      <span>{t('v7.wiz.s4Eyebrow')}</span>
-                    </span>
-                    <h2 className="text-lg font-black text-zinc-50 leading-tight">
-                      {t('v7.wiz.s4Title')}
-                    </h2>
-                    <p className="text-xs text-zinc-400 leading-relaxed">
-                      {t('v7.wiz.s4Desc')}
-                    </p>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerSetHaptic();
-                        setSplitMode(TRAINING_SPLIT_MODES.SPLIT_AM_PM);
-                      }}
-                      className={`btn-spring w-full rounded-2xl p-4 border text-left flex items-start gap-3 transition-all ${
-                        splitMode === TRAINING_SPLIT_MODES.SPLIT_AM_PM
-                          ? 'bg-gradient-to-r from-cyan-500/20 to-emerald-500/14 border-cyan-400 shadow-[0_0_20px_rgba(6,182,212,0.22)]'
-                          : 'bg-[#070C15] border-white/12 hover:border-white/25'
-                      }`}
-                    >
-                      <div className="w-10 h-10 rounded-xl bg-cyan-500/18 border border-cyan-400/45 text-cyan-300 flex items-center justify-center shrink-0">
-                        <Sun size={19} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-black text-zinc-50">{t('split.amPmTitle')}</p>
-                        <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
-                          {t('split.amPmDesc')}
-                        </p>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerSetHaptic();
-                        setSplitMode(TRAINING_SPLIT_MODES.COMBINED);
-                      }}
-                      className={`btn-spring w-full rounded-2xl p-4 border text-left flex items-start gap-3 transition-all ${
-                        splitMode === TRAINING_SPLIT_MODES.COMBINED
-                          ? 'bg-gradient-to-r from-amber-500/20 to-violet-500/14 border-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.22)]'
-                          : 'bg-[#070C15] border-white/12 hover:border-white/25'
-                      }`}
-                    >
-                      <div className="w-10 h-10 rounded-xl bg-amber-500/18 border border-amber-400/45 text-amber-300 flex items-center justify-center shrink-0">
-                        <Layers size={19} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-black text-zinc-50">{t('split.combinedTitle')}</p>
-                        <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
-                          {t('split.combinedDesc')}
-                        </p>
-                      </div>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Sticky Footer Navigation */}
-            <div className="relative z-10 shrink-0 px-5 py-3.5 border-t border-white/[0.08] bg-slate-950/90 flex items-center gap-2">
-              {step > 0 && (
+      <div className="w-full max-w-lg h-[100dvh] bg-[#F5F7FA] sm:border-x sm:border-[#E8EDF5] flex flex-col overflow-hidden">
+        {/* Top Clean Header + Slim Royal Blue Progress Bar */}
+        <div className="shrink-0 bg-white border-b border-[#E8EDF5] px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {step > 0 ? (
                 <button
                   type="button"
                   onClick={() => setStep((s) => Math.max(0, s - 1))}
-                  className="btn-spring min-h-[44px] px-3.5 rounded-xl bg-zinc-900 border border-white/12 text-zinc-200 font-bold text-xs flex items-center gap-1"
+                  aria-label="Previous step"
+                  className="w-8 h-8 rounded-full bg-[#F1F4F9] text-[#111827] flex items-center justify-center hover:bg-[#E8EDF5] transition-colors"
                 >
-                  <ArrowLeft size={14} />
-                  <span>{t('tour.back')}</span>
+                  <ArrowLeft size={15} />
                 </button>
+              ) : (
+                <img
+                  src="/images/app-logo.png"
+                  alt="Handstand Pro"
+                  className="w-8 h-8 rounded-lg object-cover bg-[#0B1220]"
+                />
               )}
+              <span className="text-xs font-bold text-[#6B7280] tabular-nums">
+                {t('v7.wiz.stepOf', { current: step + 1, total: totalSteps })}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {/* Compact EN / සිං Pill */}
+              <div className="flex items-center p-0.5 rounded-full bg-[#F1F4F9] text-[10px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setLang('en')}
+                  className={`px-2 py-0.5 rounded-full transition-colors ${
+                    lang === 'en' ? 'bg-white text-[#0D5BFF] shadow-sm' : 'text-[#6B7280]'
+                  }`}
+                >
+                  EN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLang('si')}
+                  className={`px-2 py-0.5 rounded-full transition-colors ${
+                    lang === 'si' ? 'bg-white text-[#0D5BFF] shadow-sm' : 'text-[#6B7280]'
+                  }`}
+                >
+                  සිං
+                </button>
+              </div>
 
               <button
                 type="button"
-                onClick={() => {
-                  triggerSetHaptic();
-                  if (step < totalSteps - 1) setStep((s) => s + 1);
-                  else handleCompleteWizard();
-                }}
-                className="btn-spring flex-1 min-h-[46px] rounded-xl bg-gradient-to-r from-[#F59E0B] via-[#39FF14] to-[#06B6D4] text-zinc-950 font-black text-sm flex items-center justify-center gap-1.5 shadow-[0_0_24px_rgba(57,255,20,0.28)]"
+                onClick={handleSkip}
+                className="text-xs font-semibold text-[#6B7280] hover:text-[#111827] inline-flex items-center gap-1 px-2 py-1 rounded-full"
               >
-                {step === totalSteps - 1 ? (
-                  <>
-                    <Play size={15} fill="currentColor" />
-                    <span>{t('v7.wiz.finishBtn')}</span>
-                  </>
-                ) : (
-                  <>
-                    <span>{t('tour.next')}</span>
-                    <ArrowRight size={15} />
-                  </>
-                )}
+                <span>{t('tour.skip')}</span>
+                <X size={13} />
               </button>
             </div>
-          </>
-        )}
+          </div>
+
+          <div className="h-1.5 rounded-full bg-[#E8EDF5] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[#0D5BFF] transition-all duration-300"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Scrollable Eye-Friendly White Card Body */}
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-6">
+          {step === 0 && (
+            /* STEP 1: YOUR MAIN GOAL */
+            <div key="step-goal" className="space-y-5 animate-tab-enter">
+              <div className="space-y-1.5">
+                <h2 className="text-2xl font-extrabold text-[#111827] tracking-tight leading-tight">
+                  {t('v8.wiz.s1Title')}
+                </h2>
+                <p className="text-sm text-[#6B7280] leading-relaxed">
+                  {t('v8.wiz.s1Desc')}
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                {GOAL_CARDS.map((card) => {
+                  const Icon = card.icon;
+                  const selected = goalId === card.id;
+                  return (
+                    <button
+                      key={card.id}
+                      type="button"
+                      onClick={() => {
+                        triggerSetHaptic();
+                        setGoalId(card.id);
+                      }}
+                      className={`w-full rounded-2xl p-4 text-left flex items-center gap-3.5 transition-colors ${
+                        selected
+                          ? 'bg-[#F5F9FF] border-2 border-[#0D5BFF]'
+                          : 'bg-white border border-[#E8EDF5] hover:bg-[#F8FAFC]'
+                      }`}
+                    >
+                      <div
+                        className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${card.iconBg}`}
+                      >
+                        <Icon size={22} strokeWidth={2.2} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[15px] font-bold text-[#111827] leading-snug">
+                          {t(card.titleKey)}
+                        </p>
+                        <p className="text-xs text-[#6B7280] mt-0.5 leading-snug">
+                          {t(card.descKey)}
+                        </p>
+                      </div>
+                      <span
+                        className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 border ${
+                          selected
+                            ? 'bg-[#0D5BFF] border-[#0D5BFF] text-white'
+                            : 'bg-white border-[#CBD5E1] text-transparent'
+                        }`}
+                      >
+                        <Check size={13} strokeWidth={3} />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {step === 1 && (
+            /* STEP 2: BODY STATS — HEIGHT & WEIGHT + LIVE INSTANT BMI */
+            <div key="step-body" className="space-y-5 animate-tab-enter">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <h2 className="text-2xl font-extrabold text-[#111827] tracking-tight leading-tight">
+                    {t('v8.wiz.s2Title')}
+                  </h2>
+                  <p className="text-sm text-[#6B7280]">
+                    {t('v8.wiz.s2Desc')}
+                  </p>
+                </div>
+
+                {/* Unit Switcher Pill */}
+                <div className="shrink-0 flex items-center p-0.5 rounded-full bg-[#E8EDF5] text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setUnitSystem('metric')}
+                    className={`px-2.5 py-1 rounded-full transition-colors ${
+                      unitSystem === 'metric' ? 'bg-white text-[#0D5BFF] shadow-sm' : 'text-[#6B7280]'
+                    }`}
+                  >
+                    cm/kg
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUnitSystem('imperial')}
+                    className={`px-2.5 py-1 rounded-full transition-colors ${
+                      unitSystem === 'imperial' ? 'bg-white text-[#0D5BFF] shadow-sm' : 'text-[#6B7280]'
+                    }`}
+                  >
+                    ft/lbs
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-3xl bg-white border border-[#E8EDF5] p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)] space-y-6">
+                {/* HEIGHT CONTROL */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#6B7280]">
+                      {t('v8.wiz.heightLabel')}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerSetHaptic();
+                          setHeightCm((h) => Math.max(120, Math.round((h - 1) * 10) / 10));
+                        }}
+                        aria-label="Decrease height"
+                        className="w-9 h-9 rounded-full bg-[#F1F4F9] hover:bg-[#E8EDF5] text-[#111827] flex items-center justify-center"
+                      >
+                        <Minus size={15} />
+                      </button>
+                      <span className="min-w-[92px] text-center text-2xl font-extrabold text-[#111827] tabular-nums">
+                        {unitSystem === 'metric' ? `${heightCm} cm` : formatFeetInches(heightCm)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerSetHaptic();
+                          setHeightCm((h) => Math.min(220, Math.round((h + 1) * 10) / 10));
+                        }}
+                        aria-label="Increase height"
+                        className="w-9 h-9 rounded-full bg-[#F1F4F9] hover:bg-[#E8EDF5] text-[#111827] flex items-center justify-center"
+                      >
+                        <Plus size={15} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <input
+                    type="range"
+                    min="130"
+                    max="215"
+                    step="1"
+                    value={heightCm}
+                    onChange={(e) => setHeightCm(Number(e.target.value))}
+                    aria-label="Height slider"
+                    className="w-full accent-[#0D5BFF] h-2 bg-[#E8EDF5] rounded-full cursor-pointer"
+                  />
+                </div>
+
+                <div className="border-t border-[#EDF0F5]" />
+
+                {/* WEIGHT CONTROL */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#6B7280]">
+                      {t('v8.wiz.weightLabel')}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerSetHaptic();
+                          setWeightKg((w) => Math.max(35, Math.round((w - 0.5) * 10) / 10));
+                        }}
+                        aria-label="Decrease weight"
+                        className="w-9 h-9 rounded-full bg-[#F1F4F9] hover:bg-[#E8EDF5] text-[#111827] flex items-center justify-center"
+                      >
+                        <Minus size={15} />
+                      </button>
+                      <span className="min-w-[92px] text-center text-2xl font-extrabold text-[#111827] tabular-nums">
+                        {unitSystem === 'metric' ? `${weightKg.toFixed(1)} kg` : `${weightLbs} lbs`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerSetHaptic();
+                          setWeightKg((w) => Math.min(180, Math.round((w + 0.5) * 10) / 10));
+                        }}
+                        aria-label="Increase weight"
+                        className="w-9 h-9 rounded-full bg-[#F1F4F9] hover:bg-[#E8EDF5] text-[#111827] flex items-center justify-center"
+                      >
+                        <Plus size={15} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <input
+                    type="range"
+                    min="38"
+                    max="150"
+                    step="0.5"
+                    value={weightKg}
+                    onChange={(e) => setWeightKg(Number(e.target.value))}
+                    aria-label="Weight slider"
+                    className="w-full accent-[#0D5BFF] h-2 bg-[#E8EDF5] rounded-full cursor-pointer"
+                  />
+                </div>
+
+                {/* LIVE INSTANT BMI PREVIEW STRIP */}
+                <div className="rounded-2xl bg-[#F8FAFC] border border-[#E8EDF5] px-4 py-3 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Scale size={16} className="text-[#0D5BFF]" />
+                    <span className="text-xs font-bold text-[#6B7280]">Live BMI</span>
+                    <span className="text-lg font-extrabold text-[#111827] tabular-nums">
+                      {bmiInfo.value}
+                    </span>
+                  </div>
+                  <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${bmiInfo.text}`}>
+                    <span className={`w-2.5 h-2.5 rounded-full ${bmiInfo.dot}`} />
+                    <span>{bmiInfo.label}</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {step === 2 && (
+            /* STEP 3: EXPERIENCE LEVEL & WEEKLY GOAL */
+            <div key="step-exp" className="space-y-5 animate-tab-enter">
+              <div className="space-y-1.5">
+                <h2 className="text-2xl font-extrabold text-[#111827] tracking-tight leading-tight">
+                  {t('v8.wiz.s3Title')}
+                </h2>
+                <p className="text-sm text-[#6B7280]">
+                  {t('v8.wiz.s3Desc')}
+                </p>
+              </div>
+
+              <div className="space-y-2.5">
+                {EXPERIENCE_CARDS.map((card) => {
+                  const selected = experience === card.id;
+                  return (
+                    <button
+                      key={card.id}
+                      type="button"
+                      onClick={() => {
+                        triggerSetHaptic();
+                        setExperience(card.id);
+                      }}
+                      className={`w-full rounded-2xl p-4 text-left flex items-center justify-between gap-3 transition-colors ${
+                        selected
+                          ? 'bg-[#F5F9FF] border-2 border-[#0D5BFF]'
+                          : 'bg-white border border-[#E8EDF5] hover:bg-[#F8FAFC]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[15px] font-bold text-[#111827]">
+                          {t(card.titleKey)}
+                        </p>
+                        <p className="text-xs text-[#6B7280] mt-0.5 leading-snug">
+                          {t(card.descKey)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        {[1, 2, 3].map((b) => (
+                          <Zap
+                            key={b}
+                            size={15}
+                            className={
+                              b <= card.bolts
+                                ? 'text-[#0D5BFF] fill-[#0D5BFF]'
+                                : 'text-[#DDE3EC] fill-[#DDE3EC]'
+                            }
+                          />
+                        ))}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Clean Weekly Goal Pill Row */}
+              <div className="rounded-2xl bg-white border border-[#E8EDF5] p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold text-[#111827]">{t('v8.weeklyGoal')}</span>
+                  <span className="text-xs font-extrabold text-[#0D5BFF] tabular-nums">
+                    {weeklyGoal} days / week
+                  </span>
+                </div>
+                <div className="grid grid-cols-5 gap-2">
+                  {WEEKLY_GOAL_OPTIONS.map((days) => {
+                    const active = weeklyGoal === days;
+                    return (
+                      <button
+                        key={days}
+                        type="button"
+                        onClick={() => {
+                          triggerSetHaptic();
+                          setWeeklyGoal(days);
+                        }}
+                        className={`h-11 rounded-xl font-extrabold text-sm tabular-nums transition-colors ${
+                          active
+                            ? 'bg-[#0D5BFF] text-white'
+                            : 'bg-[#F1F4F9] text-[#111827] hover:bg-[#E8EDF5]'
+                        }`}
+                      >
+                        {days}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {step === 3 && (
+            /* STEP 4: TRAINING SETUP / MY GEAR */
+            <div key="step-gear" className="space-y-5 animate-tab-enter">
+              <div className="space-y-1.5">
+                <h2 className="text-2xl font-extrabold text-[#111827] tracking-tight leading-tight">
+                  {t('v8.wiz.s4Title')}
+                </h2>
+                <p className="text-sm text-[#6B7280]">
+                  {t('v8.wiz.s4Desc')}
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                {/* Dumbbells Toggle Card */}
+                <div className="rounded-2xl bg-white border border-[#E8EDF5] p-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] text-[#0D5BFF] flex items-center justify-center shrink-0">
+                      <Dumbbell size={20} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#111827]">Home Dumbbells</p>
+                      <p className="text-xs text-[#6B7280] mt-0.5">
+                        Adjustable weights (fine-tune anytime in My Gear)
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={hasDumbbells && !bodyweightOnly}
+                    onClick={() => {
+                      triggerSetHaptic();
+                      const next = !(hasDumbbells && !bodyweightOnly);
+                      setHasDumbbells(next);
+                      if (next) setBodyweightOnly(false);
+                    }}
+                    className={`shrink-0 w-12 h-7 rounded-full p-0.5 transition-colors flex items-center ${
+                      hasDumbbells && !bodyweightOnly ? 'bg-[#0D5BFF]' : 'bg-[#DDE3EC]'
+                    }`}
+                  >
+                    <span
+                      className={`w-6 h-6 rounded-full bg-white shadow-sm transition-transform ${
+                        hasDumbbells && !bodyweightOnly ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Pull-Up Bar Toggle Card */}
+                <div className="rounded-2xl bg-white border border-[#E8EDF5] p-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-11 h-11 rounded-2xl bg-[#FFFBEB] text-[#D97706] flex items-center justify-center shrink-0">
+                      <Sparkles size={20} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#111827]">{t('v8.pullupBarTitle')}</p>
+                      <p className="text-xs text-[#6B7280] mt-0.5">{t('v8.pullupBarDesc')}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={hasPullupBar}
+                    onClick={() => {
+                      triggerSetHaptic();
+                      setHasPullupBar((v) => !v);
+                    }}
+                    className={`shrink-0 w-12 h-7 rounded-full p-0.5 transition-colors flex items-center ${
+                      hasPullupBar ? 'bg-[#0D5BFF]' : 'bg-[#DDE3EC]'
+                    }`}
+                  >
+                    <span
+                      className={`w-6 h-6 rounded-full bg-white shadow-sm transition-transform ${
+                        hasPullupBar ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Bodyweight Only Mode Card */}
+                <div className="rounded-2xl bg-white border border-[#E8EDF5] p-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-11 h-11 rounded-2xl bg-[#ECFDF5] text-[#059669] flex items-center justify-center shrink-0">
+                      <Flame size={20} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#111827]">{t('v7.bwModePreset')}</p>
+                      <p className="text-xs text-[#6B7280] mt-0.5">{t('v7.bwModeDesc')}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={bodyweightOnly}
+                    onClick={() => {
+                      triggerSetHaptic();
+                      const next = !bodyweightOnly;
+                      setBodyweightOnly(next);
+                      if (next) setHasDumbbells(false);
+                    }}
+                    className={`shrink-0 w-12 h-7 rounded-full p-0.5 transition-colors flex items-center ${
+                      bodyweightOnly ? 'bg-[#0D5BFF]' : 'bg-[#DDE3EC]'
+                    }`}
+                  >
+                    <span
+                      className={`w-6 h-6 rounded-full bg-white shadow-sm transition-transform ${
+                        bodyweightOnly ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Bottom Sticky Full-Width Royal Blue Pill CTA */}
+        <div className="shrink-0 bg-white border-t border-[#E8EDF5] px-5 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]">
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => {
+              triggerSetHaptic();
+              if (step < totalSteps - 1) setStep((s) => s + 1);
+              else handleFinish();
+            }}
+            className="w-full h-14 rounded-full bg-gradient-to-r from-[#00B4FF] to-[#0D5BFF] text-white font-bold text-base flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition-transform disabled:opacity-60"
+          >
+            <span>
+              {saving
+                ? t('v7.wiz.personalizing')
+                : step === totalSteps - 1
+                  ? t('v8.wiz.startPlanBtn')
+                  : t('v8.continueBtn')}
+            </span>
+            {!saving && <ArrowRight size={18} strokeWidth={2.4} />}
+          </button>
+        </div>
       </div>
     </div>
   );

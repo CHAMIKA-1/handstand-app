@@ -21,8 +21,7 @@ const TOUR_STEPS = [
     titleKey: 'tour.step1.title',
     descKey: 'tour.step1.desc',
     icon: Trophy,
-    accentClasses: 'from-[#22C55E] to-[#39FF14] text-zinc-950',
-    badgeBorder: 'border-emerald-400/45 bg-emerald-500/12 text-emerald-300',
+    iconTone: 'bg-[#EEF4FF] text-[#0D5BFF]',
     bulletKeys: ['tour.step1.b1', 'tour.step1.b2'],
   },
   {
@@ -31,8 +30,7 @@ const TOUR_STEPS = [
     titleKey: 'tour.step2.title',
     descKey: 'tour.step2.desc',
     icon: Dumbbell,
-    accentClasses: 'from-[#F97316] to-[#F59E0B] text-zinc-950',
-    badgeBorder: 'border-amber-400/45 bg-amber-500/12 text-amber-300',
+    iconTone: 'bg-amber-50 text-amber-600',
     bulletKeys: ['tour.step2.b1', 'tour.step2.b2'],
   },
   {
@@ -41,8 +39,7 @@ const TOUR_STEPS = [
     titleKey: 'tour.step3.title',
     descKey: 'tour.step3.desc',
     icon: Sparkles,
-    accentClasses: 'from-[#06B6D4] to-[#8B5CF6] text-white',
-    badgeBorder: 'border-cyan-400/45 bg-cyan-500/12 text-cyan-300',
+    iconTone: 'bg-sky-50 text-sky-600',
     bulletKeys: ['tour.step3.b1', 'tour.step3.b2'],
   },
   {
@@ -51,8 +48,7 @@ const TOUR_STEPS = [
     titleKey: 'tour.step4.title',
     descKey: 'tour.step4.desc',
     icon: LayoutGrid,
-    accentClasses: 'from-[#EC4899] to-[#F59E0B] text-zinc-950',
-    badgeBorder: 'border-fuchsia-400/45 bg-fuchsia-500/12 text-fuchsia-200',
+    iconTone: 'bg-emerald-50 text-emerald-600',
     bulletKeys: ['tour.step4.b1', 'tour.step4.b2'],
   },
 ];
@@ -75,54 +71,56 @@ export function QuickTourModal({ open, onComplete }) {
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[9999] bg-black/84 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Welcome Quick Tour"
     >
-      <div className="relative w-full max-w-sm pro-card rounded-3xl p-5 border border-white/15 overflow-hidden celebration-modal-in space-y-4">
-        {/* Skip Button */}
+      <div className="relative w-full max-w-sm rounded-3xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-2xl p-5 overflow-hidden space-y-4">
+        {/* Top Row */}
         <div className="flex items-center justify-between gap-2">
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-bold uppercase tracking-wider ${step.badgeBorder}`}
-          >
-            <CalendarCheck2 size={11} strokeWidth={2} />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EEF4FF] text-[#0D5BFF] text-[11px] font-bold">
+            <CalendarCheck2 size={12} strokeWidth={2} />
             <span>{t(step.eyebrowKey)}</span>
           </span>
 
           <button
             type="button"
             onClick={handleFinish}
-            className="text-[11px] font-semibold text-zinc-400 hover:text-zinc-100 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/5 transition-colors"
+            className="text-xs font-semibold text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)] flex items-center gap-1 px-2 py-1 rounded-full hover:bg-[var(--app-subtle,#F1F4F9)] transition-colors"
           >
             <span>{t('tour.skip')}</span>
-            <X size={13} />
+            <X size={14} />
           </button>
         </div>
 
         {/* Center Visual Emblem */}
-        <div key={step.id} className="text-center space-y-3 py-1 celebration-modal-in">
+        <div key={step.id} className="text-center space-y-3 py-1">
           <div
-            className={`w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br flex items-center justify-center shadow-xl ${step.accentClasses}`}
+            className={`w-16 h-16 mx-auto rounded-2xl flex items-center justify-center ${step.iconTone}`}
           >
             <Icon size={30} strokeWidth={2} />
           </div>
 
           <div className="space-y-1.5">
-            <h2 className="text-xl font-black text-zinc-50 leading-tight">{t(step.titleKey)}</h2>
-            <p className="text-xs text-zinc-300 leading-relaxed">{t(step.descKey)}</p>
+            <h2 className="text-xl font-extrabold tracking-tight text-[var(--app-text,#111827)] leading-tight">
+              {t(step.titleKey)}
+            </h2>
+            <p className="text-xs text-[var(--app-text-secondary,#6B7280)] leading-relaxed">
+              {t(step.descKey)}
+            </p>
           </div>
 
-          <ul className="space-y-1.5 text-left pt-1">
+          <ul className="space-y-2 text-left pt-1">
             {step.bulletKeys.map((bKey, i) => (
               <li
                 key={i}
-                className="flex items-start gap-2 rounded-xl bg-[#070C14]/85 border border-white/[0.08] px-3 py-2 text-[11px] text-zinc-200 leading-snug"
+                className="flex items-start gap-2.5 rounded-2xl bg-[var(--app-subtle,#F1F4F9)] px-3.5 py-2.5 text-xs text-[var(--app-text,#111827)] leading-snug"
               >
                 <CheckCircle2
-                  size={14}
-                  strokeWidth={2}
-                  className="text-[var(--accent-primary,#39FF14)] shrink-0 mt-0.5"
+                  size={15}
+                  strokeWidth={2.2}
+                  className="text-[#0D5BFF] shrink-0 mt-0.5"
                 />
                 <span>{t(bKey)}</span>
               </li>
@@ -140,20 +138,20 @@ export function QuickTourModal({ open, onComplete }) {
               aria-label={`Go to step ${idx + 1}`}
               className={`h-1.5 rounded-full transition-all ${
                 idx === stepIdx
-                  ? 'w-7 bg-[var(--accent-primary,#39FF14)]'
-                  : 'w-2 bg-zinc-700 hover:bg-zinc-500'
+                  ? 'w-7 bg-[#0D5BFF]'
+                  : 'w-2 bg-[var(--app-border,#E8EDF5)] hover:bg-[#9CA3AF]'
               }`}
             />
           ))}
         </div>
 
         {/* Footer Controls */}
-        <div className="flex items-center gap-2 pt-1">
+        <div className="flex items-center gap-2.5 pt-1">
           {!isFirst && (
             <button
               type="button"
               onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
-              className="min-h-[44px] px-3.5 rounded-xl bg-zinc-900 border border-white/10 text-zinc-200 font-bold text-xs flex items-center gap-1 hover:bg-zinc-800 transition-colors"
+              className="h-12 px-4 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text,#111827)] font-bold text-xs flex items-center gap-1 hover:opacity-90 transition-opacity"
             >
               <ArrowLeft size={14} />
               <span>{t('tour.back')}</span>
@@ -166,7 +164,7 @@ export function QuickTourModal({ open, onComplete }) {
               if (isLast) handleFinish();
               else setStepIdx((i) => i + 1);
             }}
-            className="flex-1 min-h-[44px] rounded-xl bg-gradient-to-r from-[var(--accent-solid,#22C55E)] to-[var(--accent-secondary,#06B6D4)] text-zinc-950 font-black text-sm flex items-center justify-center gap-1.5 shadow-[0_0_20px_var(--accent-glow,rgba(57,255,20,0.28))] hover:brightness-105 active:scale-[0.98] transition-all"
+            className="flex-1 h-12 rounded-full bg-gradient-to-r from-[#00B4FF] to-[#0D5BFF] text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-sm hover:opacity-95 active:scale-[0.98] transition-all"
           >
             {isLast ? (
               <>
@@ -190,6 +188,5 @@ export function QuickTourModal({ open, onComplete }) {
   }
   return modalContent;
 }
-
 
 export default QuickTourModal;

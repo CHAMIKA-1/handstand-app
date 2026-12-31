@@ -1,11 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Activity,
   CalendarCheck2,
+  ChevronRight,
   HeartPulse,
   Scale,
-  Sparkles,
   Wind,
 } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
@@ -82,7 +81,6 @@ export function DailyScreen({ initialSubTab = 'routine' }) {
     }
   }, [queryTab]);
 
-  // Clear state cleanly on user switch
   useEffect(() => {
     setTodayRoutineLog(createEmptyRoutineLog(userId));
     setRoutinePrefs(defaultRoutinePreferences());
@@ -154,7 +152,6 @@ export function DailyScreen({ initialSubTab = 'routine' }) {
     };
   }, [userId, loadAll]);
 
-  // Reset checklist cleanly on midnight calendar date change
   useEffect(() => {
     if (!userId || typeof window === 'undefined') return undefined;
     const id = window.setInterval(() => {
@@ -211,24 +208,23 @@ export function DailyScreen({ initialSubTab = 'routine' }) {
       {/* Clean Header */}
       <div className="flex items-center justify-between gap-2 px-0.5">
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-widest text-cyan-400">
-            <Activity size={11} />
-            <span>{t('daily.eyebrow')}</span>
-          </div>
-          <h1 className="text-lg font-black tracking-tight text-zinc-50 leading-tight truncate">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#0D5BFF]">
+            {t('daily.eyebrow')}
+          </p>
+          <h1 className="text-xl font-extrabold tracking-tight text-[var(--app-text,#111827)] leading-tight truncate">
             {t('daily.title')}
           </h1>
         </div>
-        <span className="px-2.5 py-1 rounded-full bg-cyan-500/12 border border-cyan-400/35 text-cyan-200 text-[10px] font-mono font-bold shrink-0">
+        <span className="px-3 py-1 rounded-full bg-[#EEF4FF] text-[#0D5BFF] text-xs font-bold tabular-nums shrink-0">
           {todayRoutineLog?.completion_percent || 0}% Today
         </span>
       </div>
 
-      {/* 3-Tab Segmented Sub-Navigation: Routine | Body & Bulk | Recovery */}
+      {/* Play Store 3-Tab Segmented Switcher: Routine | Body & Bulk | Recovery */}
       <div
         role="tablist"
         aria-label="Daily hub sections"
-        className="p-1 rounded-2xl bg-[#070B14]/95 border border-white/12 grid grid-cols-3 gap-1 shadow-[0_10px_28px_rgba(0,0,0,0.5)]"
+        className="p-1 rounded-full bg-[var(--app-subtle,#EEF2F7)] grid grid-cols-3 gap-1"
       >
         {SUB_TABS.map((tab) => {
           const Icon = tab.icon;
@@ -240,16 +236,13 @@ export function DailyScreen({ initialSubTab = 'routine' }) {
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveTab(tab.id)}
-              className={`btn-spring min-h-[42px] rounded-xl px-2 py-1.5 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all duration-200 ${
+              className={`min-h-[40px] rounded-full px-2.5 py-1.5 text-xs font-bold flex items-center justify-center gap-1.5 transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30 ${
                 isActive
-                  ? 'bg-gradient-to-r from-[#06B6D4]/25 via-[#22C55E]/20 to-[#39FF14]/20 border border-cyan-400/60 text-zinc-50 shadow-[0_0_16px_rgba(6,182,212,0.22)]'
-                  : 'border border-transparent text-zinc-400 hover:text-zinc-100'
+                  ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] shadow-sm'
+                  : 'text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)]'
               }`}
             >
-              <Icon
-                size={13}
-                className={isActive ? 'text-cyan-300' : 'text-zinc-500'}
-              />
+              <Icon size={14} strokeWidth={2.1} />
               <span className="truncate">{t(tab.labelKey)}</span>
             </button>
           );
@@ -299,31 +292,31 @@ export function DailyScreen({ initialSubTab = 'routine' }) {
             strengthLogs={strengthLogs}
           />
 
-          {/* Direct Launch Card for Guided Breathing & Cooldown Visualizer */}
+          {/* Clean White Launch Card for Guided Breathing & Cooldown Visualizer */}
           <button
             type="button"
             onClick={() => setBreatheOpen(true)}
-            className="w-full text-left pro-card rounded-2xl p-4 border border-cyan-400/40 bg-gradient-to-r from-cyan-500/14 via-[#0B1220] to-violet-500/14 flex items-center justify-between gap-3 hover:border-cyan-300 transition-all active:scale-[0.99]"
+            className="w-full text-left rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 flex items-center justify-between gap-3 hover:border-[#0D5BFF]/40 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-cyan-400 to-violet-500 text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(6,182,212,0.38)]">
-                <Wind size={20} strokeWidth={2.3} />
+              <div className="w-11 h-11 rounded-2xl bg-[#EEF4FF] text-[#0D5BFF] flex items-center justify-center shrink-0">
+                <Wind size={20} strokeWidth={2.1} />
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-1">
-                  <Sparkles size={10} />
-                  <span>CNS &amp; Heart-Rate Cooldown</span>
+                <p className="text-[11px] font-semibold text-[#0D5BFF]">
+                  CNS &amp; Heart-Rate Cooldown
                 </p>
-                <h3 className="text-sm font-black text-zinc-50 truncate">
+                <h3 className="text-sm font-extrabold tracking-tight text-[var(--app-text,#111827)] truncate">
                   {t('v4.breatheTitle')}
                 </h3>
-                <p className="text-[11px] text-zinc-400 truncate">
+                <p className="text-xs text-[var(--app-text-secondary,#6B7280)] truncate">
                   Box 4-4-4-4 &amp; Post-Workout Relax 4-7-8
                 </p>
               </div>
             </div>
-            <span className="px-2.5 py-1 rounded-xl bg-cyan-500/18 border border-cyan-400/45 text-cyan-200 text-[11px] font-bold shrink-0">
-              Launch
+            <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#0D5BFF] text-white text-xs font-bold shrink-0">
+              <span>Start</span>
+              <ChevronRight size={14} />
             </span>
           </button>
 

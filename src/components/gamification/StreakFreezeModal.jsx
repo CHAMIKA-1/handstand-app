@@ -14,10 +14,10 @@ export function StreakFreezePill({ freezeState, onClick, compact = false }) {
   const remaining = Number(freezeState.remaining) || 0;
 
   const toneClass = isFrozenToday
-    ? 'bg-cyan-500/20 border-cyan-400/55 text-cyan-200 shadow-[0_0_12px_rgba(6,182,212,0.28)]'
+    ? 'bg-sky-50 border-sky-200 text-sky-700'
     : remaining > 0
-      ? 'bg-sky-500/12 border-sky-400/40 text-sky-200 hover:bg-sky-500/22'
-      : 'bg-zinc-900/90 border-white/10 text-zinc-500';
+      ? 'bg-[#EEF4FF] border-[#0D5BFF]/20 text-[#0D5BFF] hover:bg-[#E0ECFF]'
+      : 'bg-[var(--app-subtle,#F1F4F9)] border-[var(--app-border,#E8EDF5)] text-[var(--app-text-muted,#9CA3AF)]';
 
   const label = isFrozenToday
     ? t('greeting.freezeProtected')
@@ -29,15 +29,15 @@ export function StreakFreezePill({ freezeState, onClick, compact = false }) {
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center gap-1 rounded-xl border font-mono font-bold transition-all active:scale-95 ${
-        compact ? 'px-2 py-1 text-[10px]' : 'px-2.5 py-1.5 text-[11px]'
+      className={`inline-flex items-center gap-1 rounded-full border font-semibold transition-colors active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30 ${
+        compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1 text-xs'
       } ${toneClass}`}
       title="Weekly Streak Freeze — refreshes every Monday"
     >
       {isFrozenToday ? (
-        <ShieldCheck size={compact ? 11 : 13} strokeWidth={2.2} className="text-cyan-300 shrink-0" />
+        <ShieldCheck size={compact ? 12 : 13} strokeWidth={2.2} className="shrink-0" />
       ) : (
-        <Snowflake size={compact ? 11 : 13} strokeWidth={2.2} className="text-sky-300 shrink-0" />
+        <Snowflake size={compact ? 12 : 13} strokeWidth={2.2} className="shrink-0" />
       )}
       <span className="whitespace-nowrap">{label}</span>
     </button>
@@ -75,23 +75,23 @@ export function StreakFreezeModal({
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[9999] bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label={t('freeze.title')}
     >
-      <div className="w-full max-w-sm rounded-2xl bg-[#0A101C] border border-sky-400/40 shadow-[0_24px_64px_rgba(0,0,0,0.85)] overflow-hidden celebration-modal-in">
+      <div className="w-full max-w-sm rounded-3xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-white/10 bg-slate-950/95">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-sky-500/18 border border-sky-400/45 text-sky-300 flex items-center justify-center">
-              <Snowflake size={18} strokeWidth={2.2} />
+        <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-[var(--app-border,#E8EDF5)]">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[#EEF4FF] text-[#0D5BFF] flex items-center justify-center">
+              <Snowflake size={19} strokeWidth={2.1} />
             </div>
             <div>
-              <p className="text-[10px] font-mono uppercase tracking-wider text-sky-300 font-bold">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#0D5BFF]">
                 {t('freeze.title')}
               </p>
-              <h3 className="text-sm font-black text-zinc-50 leading-tight">
+              <h3 className="text-base font-extrabold tracking-tight text-[var(--app-text,#111827)] leading-tight">
                 {t('freeze.modalTitle')}
               </h3>
             </div>
@@ -102,21 +102,23 @@ export function StreakFreezeModal({
             onClick={onClose}
             disabled={activating}
             aria-label="Close streak freeze modal"
-            className="w-8 h-8 rounded-xl bg-zinc-900 border border-white/10 text-zinc-400 hover:text-white flex items-center justify-center"
+            className="w-8 h-8 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)] flex items-center justify-center"
           >
-            <X size={15} />
+            <X size={16} />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-4 space-y-3">
-          <p className="text-xs text-zinc-300 leading-relaxed">
+        <div className="p-5 space-y-3.5">
+          <p className="text-xs text-[var(--app-text-secondary,#6B7280)] leading-relaxed">
             {t('freeze.modalDesc', { streak })}
           </p>
 
-          <div className="rounded-xl bg-[#070C15] border border-white/10 p-3 flex items-center justify-between text-xs font-mono tabular-nums">
-            <span className="text-zinc-400">Weekly Balance</span>
-            <span className={remaining > 0 ? 'text-sky-300 font-black' : 'text-zinc-400 font-bold'}>
+          <div className="rounded-2xl bg-[var(--app-subtle,#F1F4F9)] px-3.5 py-3 flex items-center justify-between text-xs tabular-nums">
+            <span className="font-semibold text-[var(--app-text-secondary,#6B7280)]">
+              Weekly Balance
+            </span>
+            <span className={remaining > 0 ? 'text-[#0D5BFF] font-bold' : 'text-[var(--app-text-secondary,#6B7280)] font-semibold'}>
               {isFrozenToday
                 ? t('freeze.alreadyActive')
                 : remaining > 0
@@ -126,20 +128,20 @@ export function StreakFreezeModal({
           </div>
 
           {trainedToday && !isFrozenToday && (
-            <div className="rounded-xl bg-emerald-950/40 border border-emerald-500/35 px-3 py-2 text-[11px] text-emerald-200 flex items-center gap-2">
-              <ShieldCheck size={14} className="text-emerald-400 shrink-0" />
+            <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-800 flex items-center gap-2">
+              <ShieldCheck size={15} className="text-emerald-600 shrink-0" />
               <span>You already logged training today—save your freeze for a rest day!</span>
             </div>
           )}
         </div>
 
         {/* Footer */}
-        <div className="border-t border-white/10 p-3.5 bg-slate-950/95 flex items-center gap-2.5">
+        <div className="border-t border-[var(--app-border,#E8EDF5)] p-4 flex items-center gap-2.5">
           <button
             type="button"
             onClick={onClose}
             disabled={activating}
-            className="flex-1 min-h-[42px] rounded-xl bg-zinc-900 border border-white/12 text-zinc-300 font-bold text-xs hover:bg-zinc-800 transition-colors"
+            className="flex-1 h-11 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text,#111827)] font-bold text-sm hover:opacity-90 transition-opacity"
           >
             {t('freeze.cancel')}
           </button>
@@ -149,7 +151,7 @@ export function StreakFreezeModal({
               type="button"
               onClick={onConfirmActivate}
               disabled={activating}
-              className="flex-1 min-h-[42px] rounded-xl bg-gradient-to-r from-sky-400 to-cyan-400 text-zinc-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-[0_0_18px_rgba(56,189,248,0.35)] hover:brightness-105 active:scale-[0.98] transition-all disabled:opacity-60"
+              className="flex-1 h-11 rounded-full bg-[#0D5BFF] hover:bg-[#0B4EE0] text-white font-bold text-sm flex items-center justify-center gap-1.5 transition-colors disabled:opacity-60"
             >
               {activating ? (
                 <>
@@ -174,6 +176,5 @@ export function StreakFreezeModal({
   }
   return modalContent;
 }
-
 
 export default StreakFreezeModal;

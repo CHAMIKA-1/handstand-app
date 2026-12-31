@@ -51,7 +51,26 @@ export default defineConfig({
         ],
       },
       workbox: {
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json,webp,jpeg,jpg}'],
+        globIgnores: [
+          '**/images/focus-*.jpeg',
+          '**/images/splash-screen.jpeg',
+          '**/images/workout-complete.jpeg',
+        ],
+        runtimeCaching: [
+          {
+            urlPattern: /\/images\/.*\.(?:png|jpg|jpeg|webp)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'studio-images-cache',
+              expiration: {
+                maxEntries: 40,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+            },
+          },
+        ],
         navigateFallback: 'index.html',
         skipWaiting: true,
         clientsClaim: true,
