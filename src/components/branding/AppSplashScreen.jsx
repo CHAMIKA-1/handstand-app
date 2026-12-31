@@ -6,12 +6,18 @@ const FILL_DURATION_MS = 3400;
 const FADE_OUT_MS = 400;
 const SKIP_HINT_DELAY_MS = 1200;
 
+function notifySplashEnded() {
+  if (typeof window === 'undefined') return;
+  window.__v8SplashEnded = true;
+  window.dispatchEvent(new CustomEvent('v8-splash-ended'));
+}
+
 /**
  * V8.1 3.8-Second Cinematic Native Launch Splash Screen.
- * - Plays cleanly on every fresh app mount/launch (never re-triggers on internal tab switches)
+ * - Seamlessly removes the 0ms pre-JS #initial-boot-screen once mounted (zero white flash)
  * - 3400ms smooth eased 0% -> 100% progress + 400ms fade-out = 3800ms total
  * - Instant tap-anywhere-to-skip with subtle "Tap to skip" hint appearing after 1.2s
- * - GPU-only transform & opacity choreography respecting prefers-reduced-motion
+ * - Hands off theme-color & root background smoothly to Light (#F5F7FA) / Dark (#0F172A) on finish
  */
 export function AppSplashScreen() {
   const { t } = useLanguage();
@@ -20,6 +26,18 @@ export function AppSplashScreen() {
   const [fading, setFading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [showSkipHint, setShowSkipHint] = useState(false);
+
+  // Seamlessly remove the 0ms pre-JS Royal Navy boot screen right after first React paint
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const raf = window.requestAnimationFrame(() => {
+      const bootEl = document.getElementById('initial-boot-screen');
+      if (bootEl && bootEl.parentNode) {
+        bootEl.parentNode.removeChild(bootEl);
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
 
   useEffect(() => {
     if (!visible) return undefined;
@@ -35,7 +53,6 @@ export function AppSplashScreen() {
     const tick = (now) => {
       const elapsed = now - startTs;
       const linear = Math.min(1, Math.max(0, elapsed / fillMs));
-      // Smooth cubic ease-out for flagship native feel
       const eased = 1 - Math.pow(1 - linear, 2.4);
       setProgress(Math.round(eased * 100));
       if (linear < 1) {
@@ -52,6 +69,7 @@ export function AppSplashScreen() {
     const fadeTimer = window.setTimeout(() => {
       setProgress(100);
       setFading(true);
+      notifySplashEnded();
     }, fillMs);
 
     const hideTimer = window.setTimeout(() => {
@@ -71,6 +89,7 @@ export function AppSplashScreen() {
   const handleSkipNow = () => {
     if (fading) return;
     setFading(true);
+    notifySplashEnded();
     window.setTimeout(() => setVisible(false), 200);
   };
 
@@ -86,7 +105,7 @@ export function AppSplashScreen() {
       role="status"
       aria-label="Loading Handstand Pro"
       onClick={handleSkipNow}
-      className={`fixed inset-0 z-[10000] bg-[#070B14] flex flex-col justify-between overflow-hidden select-none cursor-pointer transition-opacity duration-[400ms] ease-out ${
+      className={`fixed inset-0 z-[10000] bg-[#070D1D] flex flex-col justify-between overflow-hidden select-none cursor-pointer transition-opacity duration-[400ms] ease-out ${
         fading ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
@@ -98,12 +117,12 @@ export function AppSplashScreen() {
         className="absolute inset-0 w-full h-full object-cover object-center v8-splash-kenburns"
       />
 
-      {/* Smooth dark navy/obsidian editorial vignette */}
+      {/* Smooth dark royal-navy editorial vignette */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            'linear-gradient(180deg, rgba(7,11,20,0.42) 0%, rgba(11,18,36,0.58) 46%, rgba(7,11,20,0.94) 100%)',
+            'linear-gradient(180deg, rgba(7,13,29,0.42) 0%, rgba(11,18,36,0.58) 46%, rgba(7,13,29,0.95) 100%)',
         }}
       />
 
@@ -130,9 +149,9 @@ export function AppSplashScreen() {
                 'radial-gradient(circle, rgba(245,158,11,0.38) 0%, rgba(13,91,255,0.16) 55%, transparent 75%)',
             }}
           />
-          <div className="relative w-24 h-24 rounded-[24px] overflow-hidden border border-white/15 shadow-[0_16px_40px_rgba(0,0,0,0.65)] bg-[#0B1220]">
+          <div className="relative w-24 h-24 rounded-[24px] overflow-hidden border border-white/15 shadow-[0_16px_40px_rgba(0,0,0,0.65)] bg-[#070D1D]">
             <img
-              src="/images/app-logo.png"
+              src="/images/app-logo.png?v=8"
               alt="Handstand Pro logo"
               className="w-full h-full object-cover block"
             />

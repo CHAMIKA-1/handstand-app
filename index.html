@@ -2,12 +2,12 @@
 <html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" sizes="64x64" href="/images/app-logo.png" />
-    <link rel="icon" type="image/png" href="/images/app-logo.png" />
-    <link rel="shortcut icon" type="image/png" href="/images/app-logo.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/images/app-logo.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png?v=8" />
+    <link rel="shortcut icon" type="image/png" href="/favicon.png?v=8" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=8" />
+    <link rel="apple-touch-startup-image" href="/images/splash-screen.jpeg?v=8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="theme-color" content="#070D1D" id="app-theme-color" />
     <meta name="description" content="6-Month Handstand & Strength — Structured daily calisthenics, strength cycle & recovery tracker" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Handstand Pro" />
@@ -24,69 +24,83 @@
       body {
         margin: 0;
         padding: 0;
-        background-color: #000000;
+        background-color: #070D1D;
       }
-      @keyframes bootPulse {
+      @keyframes initialBootPulse {
         0%, 100% {
-          opacity: 0.78;
-          transform: scale(0.97);
+          opacity: 0.72;
+          transform: scale(0.96);
         }
         50% {
           opacity: 1;
-          transform: scale(1.02);
+          transform: scale(1.04);
         }
       }
-      .boot-splash {
-        min-height: 100dvh;
-        width: 100%;
-        background-color: #000000;
+      #initial-boot-screen {
+        position: fixed;
+        inset: 0;
+        z-index: 9998;
+        background: radial-gradient(circle at 50% 38%, #0E224D 0%, #070D1D 72%);
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 14px;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        gap: 16px;
+        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       }
-      .boot-emblem {
-        width: 84px;
-        height: 84px;
-        border-radius: 22px;
-        background: #000000;
-        border: 1px solid rgba(251, 191, 36, 0.35);
-        box-shadow: 0 0 24px rgba(251, 191, 36, 0.2), 0 0 18px rgba(6, 182, 212, 0.16);
+      .initial-boot-logo-wrap {
+        position: relative;
+        width: 92px;
+        height: 92px;
+      }
+      .initial-boot-glow {
+        position: absolute;
+        inset: -14px;
+        border-radius: 30px;
+        background: radial-gradient(circle, rgba(245, 158, 11, 0.36) 0%, rgba(13, 91, 255, 0.14) 55%, transparent 74%);
+        animation: initialBootPulse 2.2s ease-in-out infinite;
+        pointer-events: none;
+      }
+      .initial-boot-logo {
+        position: relative;
+        width: 92px;
+        height: 92px;
+        border-radius: 24px;
         overflow: hidden;
-        animation: bootPulse 1.8s ease-in-out infinite;
+        background: #070D1D;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
       }
-      .boot-emblem img {
+      .initial-boot-logo img {
         width: 100%;
         height: 100%;
         object-fit: cover;
         display: block;
       }
-      .boot-title {
+      .initial-boot-title {
         margin: 0;
-        font-size: 17px;
-        font-weight: 900;
+        font-size: 20px;
+        font-weight: 800;
         letter-spacing: -0.02em;
-        color: #f8fafc;
+        text-transform: uppercase;
+        color: #FFFFFF;
       }
-      .boot-title span {
-        background: linear-gradient(90deg, #fbbf24, #06b6d4);
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
+      .initial-boot-title span {
+        color: #F59E0B;
       }
     </style>
   </head>
   <body class="bg-[#F5F7FA] text-[#111827] min-h-screen antialiased select-none">
-    <div id="root">
-      <div class="boot-splash" aria-label="Loading Handstand Pro">
-        <div class="boot-emblem">
-          <img src="/images/app-logo.png" alt="Handstand Pro" width="84" height="84" />
+    <div id="initial-boot-screen" aria-label="Loading Handstand Pro">
+      <div class="initial-boot-logo-wrap">
+        <div class="initial-boot-glow" aria-hidden="true"></div>
+        <div class="initial-boot-logo">
+          <img src="/images/app-logo.png?v=8" alt="Handstand Pro" width="92" height="92" />
         </div>
-        <p class="boot-title">Handstand <span>Pro</span></p>
       </div>
+      <p class="initial-boot-title">HANDSTAND <span>PRO</span></p>
     </div>
+    <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

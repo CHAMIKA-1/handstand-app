@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 const THEME_STORAGE_KEY = 'v8_theme';
+const SPLASH_NAVY = '#070D1D';
 
 function readInitialTheme() {
   if (typeof window === 'undefined') return 'light';
@@ -13,18 +14,29 @@ function readInitialTheme() {
   return 'light';
 }
 
-function applyDocumentTheme(theme) {
+export function applyDocumentTheme(theme, { splashActive = false } = {}) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  root.setAttribute('data-theme', theme);
-  if (theme === 'dark') {
+  const isDark = theme === 'dark';
+
+  root.setAttribute('data-theme', isDark ? 'dark' : 'light');
+  if (isDark) {
     root.classList.add('dark');
   } else {
     root.classList.remove('dark');
   }
-  const meta = document.querySelector('meta[name="theme-color"]');
+
+  const chromeColor = splashActive ? SPLASH_NAVY : isDark ? '#0F172A' : '#F5F7FA';
+  root.style.backgroundColor = chromeColor;
+  if (document.body) {
+    document.body.style.backgroundColor = chromeColor;
+  }
+
+  const meta =
+    document.getElementById('app-theme-color') ||
+    document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute('content', theme === 'dark' ? '#0F172A' : '#FFFFFF');
+    meta.setAttribute('content', chromeColor);
   }
 }
 
@@ -37,15 +49,30 @@ const ThemeContext = createContext({
 
 export function ThemeProvider({ children }) {
   const [theme, setThemeState] = useState(readInitialTheme);
+  const [splashActive, setSplashActive] = useState(() =>
+    typeof window !== 'undefined' ? window.__v8SplashEnded !== true : false
+  );
 
   useEffect(() => {
-    applyDocumentTheme(theme);
+    if (typeof window === 'undefined') return undefined;
+    const handleSplashEnded = () => {
+      window.__v8SplashEnded = true;
+      setSplashActive(false);
+    };
+    window.addEventListener('v8-splash-ended', handleSplashEnded);
+    return () => {
+      window.removeEventListener('v8-splash-ended', handleSplashEnded);
+    };
+  }, []);
+
+  useEffect(() => {
+    applyDocumentTheme(theme, { splashActive });
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, theme);
     } catch {
       // Ignore storage quota errors
     }
-  }, [theme]);
+  }, [theme, splashActive]);
 
   const setTheme = useCallback((next) => {
     setThemeState(next === 'dark' ? 'dark' : 'light');
