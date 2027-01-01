@@ -34,19 +34,19 @@ export default defineConfig({
         scope: '/',
         icons: [
           {
-            src: '/pwa-192x192.png?v=8',
+            src: '/pwa-192x192.png?v=82',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/pwa-512x512.png?v=8',
+            src: '/pwa-512x512.png?v=82',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/icon-maskable-512.png?v=8',
+            src: '/icon-maskable-512.png?v=82',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',

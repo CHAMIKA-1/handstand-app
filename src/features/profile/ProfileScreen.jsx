@@ -80,24 +80,43 @@ import {
 const HelpSafetyModal = lazy(() => import('../../components/onboarding/HelpSafetyModal'));
 const StreakFreezeModal = lazy(() => import('../../components/gamification/StreakFreezeModal'));
 
+const BMI_THRESHOLDS = [15, 16, 18.5, 25, 30, 35, 40];
+
 const BMI_SEGMENTS = [
-  { label: 'Severely Underweight', color: '#4F46E5', widthPct: 4 },
-  { label: 'Underweight', color: '#3B82F6', widthPct: 10 },
-  { label: 'Healthy weight', color: '#2DD4BF', widthPct: 26 },
-  { label: 'Overweight', color: '#FACC15', widthPct: 20 },
-  { label: 'Obese I', color: '#FB923C', widthPct: 20 },
-  { label: 'Obese II', color: '#F43F5E', widthPct: 20 },
+  { label: 'Severely Underweight', color: '#4F46E5' },
+  { label: 'Underweight', color: '#3B82F6' },
+  { label: 'Healthy weight', color: '#2DD4BF' },
+  { label: 'Overweight', color: '#FACC15' },
+  { label: 'Obese I', color: '#FB923C' },
+  { label: 'Obese II', color: '#F43F5E' },
 ];
 
-const BMI_TICKS = [
-  { val: '15', pct: 0 },
-  { val: '16', pct: 4 },
-  { val: '18.5', pct: 14 },
-  { val: '25', pct: 40 },
-  { val: '30', pct: 60 },
-  { val: '35', pct: 80 },
-  { val: '40', pct: 100 },
-];
+const BMI_TICKS = BMI_THRESHOLDS.map((num, idx) => ({
+  val: String(num),
+  pct: (idx / (BMI_THRESHOLDS.length - 1)) * 100,
+}));
+
+/**
+ * Piece-wise linear interpolation mapping any BMI value cleanly onto
+ * the 6 equal-width colored segments [15, 16, 18.5, 25, 30, 35, 40]
+ * so tick labels never overlap while the pointer remains mathematically exact.
+ */
+function computeBmiPointerPct(bmi) {
+  if (!Number.isFinite(bmi) || bmi <= 0) return 42;
+  if (bmi <= BMI_THRESHOLDS[0]) return 1.5;
+  const lastIdx = BMI_THRESHOLDS.length - 1;
+  if (bmi >= BMI_THRESHOLDS[lastIdx]) return 98.5;
+  const segSpan = 100 / lastIdx;
+  for (let i = 0; i < lastIdx; i += 1) {
+    const low = BMI_THRESHOLDS[i];
+    const high = BMI_THRESHOLDS[i + 1];
+    if (bmi >= low && bmi <= high) {
+      const ratio = (bmi - low) / (high - low);
+      return Math.max(1.5, Math.min(98.5, (i + ratio) * segSpan));
+    }
+  }
+  return 50;
+}
 
 function getBmiCategory(bmi) {
   if (!Number.isFinite(bmi) || bmi <= 0) {
@@ -825,7 +844,7 @@ export function ProfileScreen() {
   }, [heightCm, activeWeightKg]);
 
   const bmiCategory = getBmiCategory(bmiValue);
-  const bmiPointerPct = bmiValue > 0 ? Math.max(2, Math.min(98, ((bmiValue - 15) / 25) * 100)) : 38;
+  const bmiPointerPct = computeBmiPointerPct(bmiValue);
 
   const handleSaveWeightLog = async (kg, note) => {
     if (!user?.id) return;
@@ -1616,8 +1635,8 @@ export function ProfileScreen() {
               {BMI_SEGMENTS.map((seg) => (
                 <div
                   key={seg.label}
-                  style={{ width: `${seg.widthPct}%`, backgroundColor: seg.color }}
-                  className="h-full first:rounded-l-full last:rounded-r-full"
+                  style={{ backgroundColor: seg.color }}
+                  className="flex-1 h-full first:rounded-l-full last:rounded-r-full"
                 />
               ))}
             </div>

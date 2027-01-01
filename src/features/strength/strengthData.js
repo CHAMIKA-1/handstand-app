@@ -939,7 +939,7 @@ export const WEEKDAY_ROUTINE_ITEMS = [
     title: 'Short Exercise / Handstand Drills',
     subtitle: 'Skill work, line drills & wrist prep',
     category: 'handstand',
-    actionLink: { to: '/', label: 'Open Handstand →' },
+    actionLink: { to: '/', label: 'Open Handstand' },
   },
   {
     id: 'breakfast-oats-egg-1',
@@ -1050,7 +1050,7 @@ export const WEEKEND_ROUTINE_ITEMS = [
     title: 'Short Exercise / Handstand Drills',
     subtitle: 'Skill work, line drills & wrist prep',
     category: 'handstand',
-    actionLink: { to: '/', label: 'Open Handstand →' },
+    actionLink: { to: '/', label: 'Open Handstand' },
   },
   {
     id: 'breakfast-oats-egg-1',

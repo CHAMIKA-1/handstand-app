@@ -57,7 +57,7 @@ export const MuscleFocusCard = memo(function MuscleFocusCard({
   const isOpen = collapsible ? expanded : true;
 
   return (
-    <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_4px_20px_rgba(13,91,255,0.05)] p-4">
+    <div className="rounded-2xl overflow-hidden bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_4px_20px_rgba(13,91,255,0.05)] p-4">
       <div
         role={collapsible ? 'button' : undefined}
         tabIndex={collapsible ? 0 : undefined}
@@ -106,9 +106,9 @@ export const MuscleFocusCard = memo(function MuscleFocusCard({
       </div>
 
       {isOpen && (
-        <div className="mt-3.5 pt-3 border-t border-[var(--app-border,#E8EDF5)] flex items-center justify-between gap-3">
-          {/* Minimalist Front & Back Silhouettes */}
-          <div className="flex items-center justify-center gap-4 flex-1 rounded-2xl bg-[#F8FAFC] border border-[#E8EDF5] py-3 px-4">
+        <div className="mt-3.5 pt-3 border-t border-[var(--app-border,#E8EDF5)]">
+          {/* Top: Centered Front & Back Silhouettes */}
+          <div className="w-full flex items-center justify-center gap-8 rounded-2xl bg-[#F8FAFC] border border-[#E8EDF5] py-3 px-4">
             {/* FRONT */}
             <div className="flex flex-col items-center">
               <svg
@@ -196,15 +196,15 @@ export const MuscleFocusCard = memo(function MuscleFocusCard({
             </div>
           </div>
 
-          {/* Crisp Focus Chips */}
-          <div className="w-[104px] shrink-0 flex flex-col gap-1.5">
+          {/* Below: Clean Wrapping Horizontal Muscle Pills (Zero Overflow on 360px+) */}
+          <div className="flex flex-wrap gap-2 mt-3">
             {cfg.tags.map((tag, idx) => (
               <span
                 key={tag}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold text-center truncate ${
+                className={`px-3 py-1 rounded-full text-xs leading-none ${
                   idx < 2
-                    ? 'bg-[#EEF4FF] text-[#0D5BFF]'
-                    : 'bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)]'
+                    ? 'bg-[#EAF2FF] text-[#0D5BFF] font-bold'
+                    : 'bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#475569)] font-semibold'
                 }`}
               >
                 {tag}

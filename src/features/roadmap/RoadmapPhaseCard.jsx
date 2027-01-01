@@ -154,9 +154,10 @@ export function RoadmapPhaseCard({
               {selectedDay && (
                 <div className="bg-[var(--app-subtle,#F8FAFC)] border border-[var(--app-border,#E8EDF5)] rounded-xl p-3 space-y-1.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[var(--app-text,#111827)] flex items-center gap-1.5">
-                      <Calendar size={13} className="text-[#0D5BFF]" />
-                      {`Day ${selectedDay.day}: ${selectedDay.title}`}
+                    <span className="font-bold text-[var(--app-text,#111827)] flex items-center gap-1.5 min-w-0">
+                      <Calendar size={13} className="text-[#0D5BFF] shrink-0" />
+                      <span className="whitespace-nowrap shrink-0">{`Day ${selectedDay.day}:`}</span>
+                      <span className="truncate">{selectedDay.title}</span>
                     </span>
                     <Link
                       to={`/day/${selectedDay.day}`}

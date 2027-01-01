@@ -1061,7 +1061,7 @@ export function StrengthWorkoutTab({
                           }
                           className="min-w-0 flex-1 text-left"
                         >
-                          <p className="text-[15px] font-bold text-[#111827] leading-snug truncate">
+                          <p className="text-[15px] font-bold text-[var(--app-text,#111827)] leading-snug line-clamp-2">
                             {exercise.name}
                           </p>
                           <p className="text-xs font-medium text-[#6B7280] mt-0.5 tabular-nums truncate">

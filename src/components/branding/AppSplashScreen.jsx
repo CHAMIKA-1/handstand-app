@@ -27,16 +27,14 @@ export function AppSplashScreen() {
   const [progress, setProgress] = useState(0);
   const [showSkipHint, setShowSkipHint] = useState(false);
 
-  // Seamlessly remove the 0ms pre-JS Royal Navy boot screen right after first React paint
+  // Immediately remove the 0ms pre-JS Royal Navy boot screen when React splash mounts
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
-    const raf = window.requestAnimationFrame(() => {
-      const bootEl = document.getElementById('initial-boot-screen');
-      if (bootEl && bootEl.parentNode) {
-        bootEl.parentNode.removeChild(bootEl);
-      }
-    });
-    return () => window.cancelAnimationFrame(raf);
+    const bootEl = document.getElementById('initial-boot-screen');
+    if (bootEl && bootEl.parentNode) {
+      bootEl.parentNode.removeChild(bootEl);
+    }
+    return undefined;
   }, []);
 
   useEffect(() => {
@@ -151,7 +149,7 @@ export function AppSplashScreen() {
           />
           <div className="relative w-24 h-24 rounded-[24px] overflow-hidden border border-white/15 shadow-[0_16px_40px_rgba(0,0,0,0.65)] bg-[#070D1D]">
             <img
-              src="/images/app-logo.png?v=8"
+              src="/images/app-logo.png?v=82"
               alt="Handstand Pro logo"
               className="w-full h-full object-cover block"
             />

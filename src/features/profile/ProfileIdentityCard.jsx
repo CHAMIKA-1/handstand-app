@@ -175,34 +175,34 @@ export function ProfileIdentityCard({
 
   return (
     <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 space-y-3.5">
-      {/* Top Row: Avatar + Identity + Compact Cloud Sync Dot */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="relative shrink-0">
-            <UserAvatar
-              avatarUrl={appProfile?.avatar_url}
-              avatarPreset={appProfile?.avatar_preset}
-              displayName={appProfile?.display_name}
-              size={60}
-            />
-            <button
-              type="button"
-              onClick={() => setShowAvatarPicker((p) => !p)}
-              disabled={uploading}
-              aria-label="Change profile photo or avatar"
-              className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#0D5BFF] text-white border-2 border-[var(--app-surface,#FFFFFF)] flex items-center justify-center shadow-sm transition-transform active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30"
-            >
-              {uploading ? (
-                <Loader2 size={13} className="animate-spin" />
-              ) : (
-                <Camera size={13} strokeWidth={2.2} />
-              )}
-            </button>
-          </div>
+      {/* Top Row: Avatar + Full-Width Identity (No Mid-Word Name Cutoff) */}
+      <div className="flex items-start gap-3.5">
+        <div className="relative shrink-0">
+          <UserAvatar
+            avatarUrl={appProfile?.avatar_url}
+            avatarPreset={appProfile?.avatar_preset}
+            displayName={appProfile?.display_name}
+            size={60}
+          />
+          <button
+            type="button"
+            onClick={() => setShowAvatarPicker((p) => !p)}
+            disabled={uploading}
+            aria-label="Change profile photo or avatar"
+            className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#0D5BFF] text-white border-2 border-[var(--app-surface,#FFFFFF)] flex items-center justify-center shadow-sm transition-transform active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30"
+          >
+            {uploading ? (
+              <Loader2 size={13} className="animate-spin" />
+            ) : (
+              <Camera size={13} strokeWidth={2.2} />
+            )}
+          </button>
+        </div>
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h2 className="text-base font-extrabold tracking-tight text-[var(--app-text,#111827)] truncate">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <h2 className="text-base font-extrabold tracking-tight text-[var(--app-text,#111827)] leading-snug break-words">
                 {appProfile?.display_name || 'Athlete'}
               </h2>
               <button
@@ -214,33 +214,34 @@ export function ProfileIdentityCard({
                 {editing ? <X size={12} /> : <Pencil size={11} />}
               </button>
             </div>
-            <p className="text-xs text-[var(--app-text-secondary,#6B7280)] truncate">
-              {userEmail}
-            </p>
-            {appProfile?.fitness_goal && (
-              <p className="text-xs text-[#0D5BFF] font-medium flex items-start gap-1 mt-0.5 leading-snug">
-                <Target size={12} strokeWidth={2} className="shrink-0 mt-0.5" />
-                <span className="line-clamp-2">{appProfile.fitness_goal}</span>
-              </p>
-            )}
-          </div>
-        </div>
 
-        {/* Compact Cloud Synced Emerald Dot Pill */}
-        <span
-          className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
-            cloudSynced
-              ? 'bg-emerald-50 border-emerald-200/80 text-emerald-700'
-              : 'bg-amber-50 border-amber-200/80 text-amber-700'
-          }`}
-        >
-          <span
-            className={`w-1.5 h-1.5 rounded-full ${
-              cloudSynced ? 'bg-emerald-500' : 'bg-amber-500'
-            }`}
-          />
-          <span>{cloudSynced ? 'Cloud Synced' : 'Offline'}</span>
-        </span>
+            {/* Compact Micro-Pill: Synced */}
+            <span
+              className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                cloudSynced
+                  ? 'bg-emerald-50 border-emerald-200/80 text-emerald-700'
+                  : 'bg-amber-50 border-amber-200/80 text-amber-700'
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  cloudSynced ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
+              />
+              <span>{cloudSynced ? 'Synced' : 'Offline'}</span>
+            </span>
+          </div>
+
+          <p className="text-xs text-[var(--app-text-secondary,#6B7280)] truncate mt-0.5">
+            {userEmail}
+          </p>
+          {appProfile?.fitness_goal && (
+            <p className="text-xs text-[#0D5BFF] font-medium flex items-start gap-1 mt-1 leading-snug">
+              <Target size={12} strokeWidth={2} className="shrink-0 mt-0.5" />
+              <span className="line-clamp-2">{appProfile.fitness_goal}</span>
+            </p>
+          )}
+        </div>
       </div>
 
       {/* Subtle Meta Line */}

@@ -16,14 +16,16 @@ import {
 } from 'lucide-react';
 import { ProAthleteAnimation } from '../../features/workout/ProAthleteAnimation';
 import { StrengthFormAnimation } from '../strength/StrengthFormAnimation';
-import { useWakeLock } from '../../features/workout/useWakeLock';
+import { useWakeLock } from '../../hooks/useWakeLock';
 import {
   getSoundEnabled,
-  playCompletionTone,
-  playCountdownBeep,
-  playGoChime,
   unlockAudio,
 } from '../../features/workout/audioCues';
+import {
+  playCompleteChime,
+  playCountdownBeep,
+  triggerHaptic,
+} from '../../lib/workoutAudio';
 import {
   getVoiceCoachEnabled,
   setVoiceCoachEnabled,
@@ -33,10 +35,9 @@ import {
   speakRestStartCue,
   speakStartCue,
 } from '../../lib/voiceCoach';
-import { triggerCelebrateHaptic, triggerSetHaptic } from '../../lib/haptics';
+import { useLanguage } from '../../features/i18n/LanguageContext';
 
 const PREP_SECONDS = 3;
-import { useLanguage } from '../../features/i18n/LanguageContext';
 
 const EXPRESS_STEPS = [
   {
@@ -153,7 +154,6 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
 
   useWakeLock(open && running);
 
-  // Sync voice coach state across app
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const syncVoice = () => setVoiceOn(getVoiceCoachEnabled());
@@ -167,7 +167,6 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
     return () => window.clearTimeout(id);
   }, [goBanner]);
 
-  // Reset cleanly whenever opened
   useEffect(() => {
     if (!open) return undefined;
     setStepIdx(0);
@@ -191,7 +190,6 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
 
   const currentStep = EXPRESS_STEPS[stepIdx] || EXPRESS_STEPS[0];
 
-  // Wall-clock tick loop (50ms resolution, zero drift for 3s Prep + Main interval)
   useEffect(() => {
     if (!open || !running) return undefined;
     const id = window.setInterval(() => {
@@ -205,9 +203,9 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
           lastCueRef.current = -1;
           halfwayRef.current = false;
           setTimeLeft(currentStep.durationSec);
-          if (getSoundEnabled()) playGoChime();
+          if (getSoundEnabled()) playCountdownBeep(true);
           speakStartCue(currentStep.kind === 'timer');
-          triggerSetHaptic();
+          triggerHaptic([20, 30, 20]);
           return;
         }
         remainingMsRef.current = remMs;
@@ -222,8 +220,8 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
         setTimeLeft(0);
         setRunning(false);
         setCompletedSteps((map) => ({ ...map, [currentStep.id]: true }));
-        if (getSoundEnabled()) playCompletionTone();
-        triggerCelebrateHaptic();
+        if (getSoundEnabled()) playCompleteChime();
+        triggerHaptic([24, 40, 24]);
         speakRestStartCue();
         return;
       }
@@ -234,18 +232,16 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
     return () => window.clearInterval(id);
   }, [open, running, prepLeft, currentStep.id, currentStep.durationSec, currentStep.kind]);
 
-  // Tick-locked prep spoken digits (3, 2, 1)
   useEffect(() => {
     if (!open || !running || prepLeft < 1 || prepLeft > PREP_SECONDS) return;
     if (lastPrepRef.current !== prepLeft) {
       lastPrepRef.current = prepLeft;
-      if (getSoundEnabled()) playCountdownBeep(prepLeft);
+      if (getSoundEnabled()) playCountdownBeep(false);
       speakCountdownNumber(prepLeft);
-      triggerSetHaptic();
+      triggerHaptic(14);
     }
   }, [open, running, prepLeft]);
 
-  // Tick-locked halfway & final 5-4-3-2-1 countdown cues
   useEffect(() => {
     if (!open || !running || prepLeft > 0) return;
     const total = currentStep.durationSec;
@@ -260,7 +256,7 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
     }
     if (timeLeft >= 1 && timeLeft <= 5 && lastCueRef.current !== timeLeft) {
       lastCueRef.current = timeLeft;
-      if (timeLeft <= 3 && getSoundEnabled()) playCountdownBeep(timeLeft);
+      if (timeLeft <= 3 && getSoundEnabled()) playCountdownBeep(false);
       speakCountdownNumber(timeLeft);
     }
   }, [open, running, prepLeft, timeLeft, currentStep.durationSec]);
@@ -316,7 +312,7 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
   };
 
   const handleToggleRepSet = (setIndex) => {
-    triggerSetHaptic();
+    triggerHaptic(16);
     const key = `${currentStep.id}_${setIndex}`;
     const nextMap = { ...repChecks, [key]: !repChecks[key] };
     setRepChecks(nextMap);
@@ -332,7 +328,7 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
   };
 
   const handleNextOrFinish = async () => {
-    triggerSetHaptic();
+    triggerHaptic(16);
     setCompletedSteps((map) => ({ ...map, [currentStep.id]: true }));
     if (!isLastStep) {
       goToStep(stepIdx + 1);
@@ -342,8 +338,8 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
     setSaving(true);
     try {
       unlockAudio();
-      if (getSoundEnabled()) playCompletionTone();
-      triggerCelebrateHaptic();
+      if (getSoundEnabled()) playCompleteChime();
+      triggerHaptic([24, 40, 24]);
       await onCompleteExpress?.();
       onClose?.();
     } finally {
@@ -359,23 +355,28 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[9999] bg-black/88 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={t('express.title')}
     >
-      <div className="w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden rounded-2xl bg-[#090F1B] border border-cyan-400/40 shadow-[0_24px_64px_rgba(0,0,0,0.9)] celebration-modal-in">
+      <div className="w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-xl text-[var(--app-text,#111827)]">
+        {/* Mobile Drag Handle */}
+        <div className="flex justify-center pt-2.5 sm:hidden">
+          <div className="w-10 h-1 rounded-full bg-[#CBD5E1]" />
+        </div>
+
         {/* Pinned Header */}
-        <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-b border-white/10 bg-slate-950/95">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-emerald-400 text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(6,182,212,0.45)]">
-              <Zap size={18} strokeWidth={2.4} />
+        <div className="shrink-0 flex items-center justify-between gap-2 px-5 py-3.5 border-b border-[var(--app-border,#E8EDF5)]">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-[#EEF4FF] text-[#0D5BFF] flex items-center justify-center shrink-0">
+              <Zap size={19} strokeWidth={2.2} />
             </div>
             <div className="min-w-0">
-              <h2 className="text-sm font-black text-zinc-50 leading-tight truncate">
+              <h2 className="text-base font-extrabold tracking-tight text-[var(--app-text,#111827)] leading-tight truncate">
                 {t('express.title')}
               </h2>
-              <p className="text-[10px] font-mono text-cyan-300 truncate">
+              <p className="text-xs text-[var(--app-text-secondary,#6B7280)] truncate tabular-nums">
                 Step {stepIdx + 1}/{EXPRESS_STEPS.length} • {t('express.subtitle')}
               </p>
             </div>
@@ -386,13 +387,13 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
               type="button"
               onClick={handleToggleVoice}
               aria-label={voiceOn ? 'Mute Voice Coach' : 'Enable Voice Coach'}
-              className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-colors ${
+              className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
                 voiceOn
-                  ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-300'
-                  : 'bg-zinc-900 border-white/10 text-zinc-500'
+                  ? 'bg-[#EEF4FF] text-[#0D5BFF]'
+                  : 'bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-muted,#9CA3AF)]'
               }`}
             >
-              {voiceOn ? <Mic size={14} /> : <MicOff size={14} />}
+              {voiceOn ? <Mic size={15} /> : <MicOff size={15} />}
             </button>
 
             <button
@@ -400,52 +401,52 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
               onClick={onClose}
               disabled={saving}
               aria-label="Close express workout"
-              className="w-8 h-8 rounded-xl bg-zinc-900 border border-white/10 text-zinc-400 hover:text-white flex items-center justify-center"
+              className="w-8 h-8 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)] flex items-center justify-center"
             >
-              <X size={15} />
+              <X size={16} />
             </button>
           </div>
         </div>
 
         {/* Step Progress Strip */}
-        <div className="shrink-0 px-4 pt-2.5 pb-2 bg-[#070C15] border-b border-white/[0.06] space-y-1.5">
-          <div className="h-1.5 rounded-full bg-zinc-900 overflow-hidden">
+        <div className="shrink-0 px-5 pt-3 pb-2.5 border-b border-[var(--app-border,#E8EDF5)] space-y-1.5">
+          <div className="h-1.5 rounded-full bg-[var(--app-subtle,#F1F4F9)] overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#06B6D4] via-[#22C55E] to-[#39FF14] transition-all duration-300"
+              className="h-full rounded-full bg-gradient-to-r from-[#00B4FF] to-[#0D5BFF] transition-all duration-300"
               style={{ width: `${Math.max(pct, 8)}%` }}
             />
           </div>
-          <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400 tabular-nums">
+          <div className="flex items-center justify-between text-xs font-semibold text-[var(--app-text-secondary,#6B7280)] tabular-nums">
             <span>{currentStep.badge}</span>
-            <span>{completedCount}/{EXPRESS_STEPS.length} done</span>
+            <span className="text-[#0D5BFF]">{completedCount}/{EXPRESS_STEPS.length} done</span>
           </div>
         </div>
 
         {/* Scrollable Exercise Stage */}
-        <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3.5">
           <div>
-            <h3 className="text-base font-black text-zinc-50 leading-snug">
+            <h3 className="text-base font-extrabold tracking-tight text-[var(--app-text,#111827)] leading-snug">
               {currentStep.title}
             </h3>
-            <p className="text-[11px] text-cyan-200/90 mt-0.5 leading-snug">
+            <p className="text-xs text-[var(--app-text-secondary,#6B7280)] mt-0.5 leading-snug">
               {currentStep.cue}
             </p>
             {sinhalaSub && (
-              <p className="text-[11px] text-emerald-300/90 mt-1 leading-snug">
+              <p className="text-xs text-[#0D5BFF] font-medium mt-1 leading-snug">
                 {sinhalaSub}
               </p>
             )}
           </div>
 
           {/* Live 2D Articulated Exercise Animation */}
-          <div className="rounded-2xl overflow-hidden border border-white/10 bg-[#050911]">
+          <div className="rounded-2xl overflow-hidden border border-[var(--app-border,#E8EDF5)] bg-[#F8FAFC]">
             {currentStep.animationType === 'strength' ? (
               <StrengthFormAnimation
                 exerciseId={currentStep.exerciseId}
                 exerciseName={currentStep.title}
                 cues={[currentStep.cue]}
-                primaryColor="#06B6D4"
-                secondaryColor="#39FF14"
+                primaryColor="#0D5BFF"
+                secondaryColor="#38BDF8"
               />
             ) : (
               <ProAthleteAnimation
@@ -459,12 +460,10 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
 
           {/* Interactive Timer OR Reps Checklist */}
           {currentStep.kind === 'reps' ? (
-            <div className="rounded-2xl bg-[#070C15] border border-white/12 p-3.5 space-y-2.5">
+            <div className="rounded-2xl bg-[var(--app-subtle,#F8FAFC)] border border-[var(--app-border,#E8EDF5)] p-3.5 space-y-2.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-mono font-bold uppercase text-cyan-300 text-[10px]">
-                  Tap each set when completed
-                </span>
-                <span className="font-mono font-bold text-zinc-200 text-xs">
+                <span className="font-bold text-[#0D5BFF]">Tap each set when completed</span>
+                <span className="font-bold text-[var(--app-text,#111827)] tabular-nums">
                   {currentStep.sets} × {currentStep.repsLabel}
                 </span>
               </div>
@@ -477,18 +476,18 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
                       key={idx}
                       type="button"
                       onClick={() => handleToggleRepSet(idx)}
-                      className={`min-h-[44px] px-3 rounded-xl border font-mono text-xs font-bold flex items-center justify-between transition-all active:scale-95 ${
+                      className={`min-h-[44px] px-3 rounded-2xl border text-xs font-bold flex items-center justify-between transition-colors active:scale-95 ${
                         checked
-                          ? 'bg-emerald-500/20 border-[#39FF14] text-[#39FF14] shadow-[0_0_12px_rgba(57,255,20,0.2)]'
-                          : 'bg-zinc-900/90 border-white/12 text-zinc-200 hover:border-white/30'
+                          ? 'bg-[#EEF4FF] border-[#0D5BFF] text-[#0D5BFF]'
+                          : 'bg-[var(--app-surface,#FFFFFF)] border-[var(--app-border,#E8EDF5)] text-[var(--app-text,#111827)]'
                       }`}
                     >
                       <span>Set {idx + 1} • {currentStep.repsLabel}</span>
                       <span
-                        className={`w-5 h-5 rounded-md flex items-center justify-center ${
+                        className={`w-5 h-5 rounded-full flex items-center justify-center ${
                           checked
-                            ? 'bg-[#39FF14] text-zinc-950'
-                            : 'bg-zinc-950 border border-white/15 text-transparent'
+                            ? 'bg-[#0D5BFF] text-white'
+                            : 'border border-[#CBD5E1] text-transparent'
                         }`}
                       >
                         <Check size={12} strokeWidth={3} />
@@ -499,9 +498,9 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl bg-[#070C15] border border-white/12 p-3.5 flex items-center justify-between gap-3">
+            <div className="rounded-2xl bg-[var(--app-subtle,#F8FAFC)] border border-[var(--app-border,#E8EDF5)] p-3.5 flex items-center justify-between gap-3">
               <div>
-                <p className="text-[10px] font-mono uppercase tracking-wider text-cyan-300 font-bold">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-[#0D5BFF]">
                   {prepLeft > 0
                     ? `Get Ready • ${prepLeft}`
                     : goBanner
@@ -513,15 +512,19 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
                           : 'Timer Ready'}
                 </p>
                 <p
-                  className={`text-3xl font-mono font-black tabular-nums mt-0.5 ${
-                    prepLeft > 0 ? 'text-amber-300' : goBanner ? 'text-[#39FF14]' : 'text-zinc-50'
+                  className={`text-3xl font-extrabold tabular-nums mt-0.5 ${
+                    prepLeft > 0
+                      ? 'text-[#D97706]'
+                      : goBanner
+                        ? 'text-emerald-600'
+                        : 'text-[var(--app-text,#111827)]'
                   }`}
                 >
                   {prepLeft > 0 ? `00:0${prepLeft}` : goBanner ? 'GO!' : formatClock(timeLeft)}
                 </p>
                 {timeLeft === 0 && (
-                  <p className="text-[10px] font-mono text-emerald-400 flex items-center gap-1 mt-0.5">
-                    <CheckCircle2 size={11} /> Great work!
+                  <p className="text-xs font-semibold text-emerald-600 flex items-center gap-1 mt-0.5">
+                    <CheckCircle2 size={12} /> Great work!
                   </p>
                 )}
               </div>
@@ -530,7 +533,7 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
                 <button
                   type="button"
                   onClick={handleToggleTimer}
-                  className="min-h-[42px] px-4 rounded-xl bg-gradient-to-r from-[#06B6D4] to-[#39FF14] text-zinc-950 font-black text-xs flex items-center gap-1.5 shadow-[0_0_16px_rgba(6,182,212,0.3)]"
+                  className="h-10 px-4 rounded-full bg-[#0D5BFF] hover:bg-[#0B4EE0] text-white font-bold text-xs flex items-center gap-1.5 transition-colors"
                 >
                   {running ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
                   <span>{running ? 'Pause' : timeLeft === 0 ? 'Replay' : 'Start'}</span>
@@ -548,7 +551,7 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
                     halfwayRef.current = false;
                   }}
                   aria-label="Reset interval timer"
-                  className="w-10 h-10 rounded-xl bg-zinc-900 border border-white/10 text-zinc-300 flex items-center justify-center"
+                  className="w-10 h-10 rounded-full bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] text-[var(--app-text-secondary,#6B7280)] flex items-center justify-center"
                 >
                   <RotateCcw size={14} />
                 </button>
@@ -556,19 +559,19 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
             </div>
           )}
 
-          <p className="text-[10px] text-zinc-400 text-center leading-relaxed">
+          <p className="text-xs text-[var(--app-text-muted,#9CA3AF)] text-center leading-relaxed">
             {t('express.note')}
           </p>
         </div>
 
         {/* Pinned Sticky Footer */}
-        <div className="shrink-0 border-t border-white/10 p-3.5 bg-slate-950/95 flex items-center gap-2">
+        <div className="shrink-0 border-t border-[var(--app-border,#E8EDF5)] p-4 flex items-center gap-2.5">
           {stepIdx > 0 && (
             <button
               type="button"
               onClick={() => goToStep(stepIdx - 1)}
               disabled={saving}
-              className="min-h-[44px] px-3 rounded-xl bg-zinc-900 border border-white/12 text-zinc-300 font-bold text-xs hover:bg-zinc-800 transition-colors"
+              className="h-12 px-4 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text,#111827)] font-bold text-xs hover:opacity-90 transition-opacity"
             >
               Prev
             </button>
@@ -578,22 +581,22 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
             type="button"
             onClick={handleNextOrFinish}
             disabled={saving}
-            className="flex-1 min-h-[44px] rounded-xl bg-gradient-to-r from-[#22C55E] via-[#39FF14] to-[#06B6D4] text-zinc-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-[0_0_20px_rgba(57,255,20,0.3)] hover:brightness-105 active:scale-[0.98] transition-all disabled:opacity-60"
+            className="flex-1 h-12 rounded-full bg-gradient-to-r from-[#00B4FF] to-[#0D5BFF] text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-transform disabled:opacity-60"
           >
             {saving ? (
               <>
-                <Loader2 size={14} className="animate-spin" />
+                <Loader2 size={15} className="animate-spin" />
                 <span>Saving...</span>
               </>
             ) : isLastStep ? (
               <>
-                <Sparkles size={14} />
+                <Sparkles size={15} />
                 <span>{t('express.finish')}</span>
               </>
             ) : (
               <>
-                <span>Next Exercise ({stepIdx + 2}/{EXPRESS_STEPS.length})</span>
-                <SkipForward size={14} />
+                <span>Next ({stepIdx + 2}/{EXPRESS_STEPS.length})</span>
+                <SkipForward size={15} />
               </>
             )}
           </button>
@@ -607,6 +610,5 @@ export function ExpressWorkoutModal({ open, onClose, onCompleteExpress }) {
   }
   return modalContent;
 }
-
 
 export default ExpressWorkoutModal;

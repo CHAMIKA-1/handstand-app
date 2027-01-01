@@ -157,22 +157,22 @@ export function AppShell() {
       >
         {!isMinimalLayout && (
           <header className="sticky top-0 z-40 h-14 bg-[var(--app-surface,#FFFFFF)]/95 backdrop-blur-md border-b border-[var(--app-border,#E8EDF5)] px-4 flex items-center justify-between gap-2 transition-colors duration-200">
-            {/* Left: Winged Emblem + Crisp HANDSTAND PRO Wordmark */}
+            {/* Left: Winged Emblem + Full Un-truncated HANDSTAND PRO Wordmark */}
             <Link
               to="/"
-              className="flex items-center gap-2.5 min-w-0 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30 rounded-lg"
+              className="flex items-center gap-2.5 shrink-0 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30 rounded-lg"
             >
               <img
-                src="/images/app-logo.png"
+                src="/images/app-logo.png?v=82"
                 alt="Handstand Pro"
-                className="w-8 h-8 rounded-lg object-cover shrink-0 border border-[var(--app-border,#E8EDF5)] bg-[#0B1220]"
+                className="w-8 h-8 rounded-lg object-cover shrink-0 border border-[var(--app-border,#E8EDF5)] bg-[#070D1D]"
               />
-              <span className="text-[15px] font-extrabold tracking-tight uppercase text-[var(--app-text,#111827)] truncate">
+              <span className="whitespace-nowrap text-[15px] font-extrabold tracking-tight uppercase text-[var(--app-text,#111827)]">
                 HANDSTAND <span className="text-[#0D5BFF]">PRO</span>
               </span>
             </Link>
 
-            {/* Right: Clean Native Action Cluster */}
+            {/* Right: Clean Uncluttered Action Cluster (Mobile: Streak + EN/සිං only; Desktop: +Theme/Help/Admin) */}
             <div className="flex items-center gap-1.5 shrink-0">
               {!isOnline && (
                 <span
@@ -186,7 +186,7 @@ export function AppShell() {
               {/* Compact Coral Streak Pill */}
               <div
                 title={`${streakCount}-day streak`}
-                className="h-8 px-2 rounded-full bg-[var(--app-subtle,#F1F4F9)] flex items-center gap-1 text-xs font-bold text-[var(--app-text,#111827)] tabular-nums"
+                className="h-8 px-2.5 rounded-full bg-[var(--app-subtle,#F1F4F9)] flex items-center gap-1 text-xs font-bold text-[var(--app-text,#111827)] tabular-nums shrink-0"
               >
                 <Flame size={13} strokeWidth={2.2} className="text-[#EF4444] fill-[#EF4444]" />
                 <span>{streakCount}</span>
@@ -196,7 +196,7 @@ export function AppShell() {
               <div
                 role="group"
                 aria-label="Language switcher"
-                className="flex items-center p-0.5 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[11px] font-bold leading-none"
+                className="flex items-center p-0.5 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[11px] font-bold leading-none shrink-0"
               >
                 <button
                   type="button"
@@ -224,33 +224,31 @@ export function AppShell() {
                 </button>
               </div>
 
-              {/* Clean Theme Toggle Icon */}
+              {/* Desktop-only convenience icons (on mobile these live cleanly in Profile Settings) */}
               <button
                 type="button"
                 onClick={toggleTheme}
                 aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                className="w-8 h-8 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)] flex items-center justify-center transition-colors"
+                className="hidden md:flex w-8 h-8 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)] items-center justify-center transition-colors"
               >
                 {isDark ? <Sun size={15} strokeWidth={2} /> : <Moon size={15} strokeWidth={2} />}
               </button>
 
-              {/* Clean Help / Tour Icon */}
               <button
                 type="button"
                 onClick={() => setHelpOpen(true)}
                 aria-label="Open Help & Safety Center"
-                className="w-8 h-8 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)] flex items-center justify-center transition-colors"
+                className="hidden md:flex w-8 h-8 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)] items-center justify-center transition-colors"
               >
                 <HelpCircle size={15} strokeWidth={2} />
               </button>
 
-              {/* Subtle Compact Admin Shield Icon (ONLY for authorized admin) */}
               {showAdminEntry && (
                 <Link
                   to="/admin"
                   aria-label="Open Admin Panel"
                   title="Admin Panel"
-                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
+                  className={`hidden md:flex w-8 h-8 rounded-full items-center justify-center transition-colors ${
                     isAdminRoute
                       ? 'bg-[#0D5BFF] text-white'
                       : 'bg-[var(--app-subtle,#F1F4F9)] text-[#0D5BFF] hover:bg-[#E8EDF5]'

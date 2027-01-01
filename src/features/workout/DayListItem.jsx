@@ -46,9 +46,9 @@ export const DayListItem = memo(function DayListItem({ dayInfo, status = 'locked
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
             <span
-              className={`text-xs font-extrabold tabular-nums ${
+              className={`text-xs font-extrabold tabular-nums whitespace-nowrap shrink-0 ${
                 isLocked
                   ? 'text-[var(--app-text-muted,#9CA3AF)]'
                   : isCurrent
@@ -58,7 +58,7 @@ export const DayListItem = memo(function DayListItem({ dayInfo, status = 'locked
             >
               Day {dayInfo.day}
             </span>
-            <span className="text-xs font-semibold text-[var(--app-text,#111827)] truncate">
+            <span className="text-xs font-semibold text-[var(--app-text,#111827)] truncate min-w-0 flex-1">
               • {dayInfo.title}
             </span>
           </div>
