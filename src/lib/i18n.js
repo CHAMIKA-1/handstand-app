@@ -563,6 +563,7 @@ export const TRANSLATIONS = {
     'v81.bestStreak': 'Best Streak',
     'v81.totalSessions': 'Total Sessions',
     'v81.weeklyMinutes': 'Weekly Minutes',
+    'v83.defaultCue': 'Controlled tempo, full range of motion & steady breathing',
   },
   si: {
     // Bottom Navigation Tabs (V5 Clean 5-Tab Shell + legacy aliases)
@@ -1094,6 +1095,7 @@ export const TRANSLATIONS = {
     'v81.bestStreak': 'හොඳම Streak',
     'v81.totalSessions': 'මුළු සැසි',
     'v81.weeklyMinutes': 'සතිපතා මිනිත්තු',
+    'v83.defaultCue': 'පාලනයෙන් සහ නිවැරදි හුස්ම ගැනීමෙන් සම්පූර්ණ ව්‍යායාමය කරන්න',
   },
 };
 

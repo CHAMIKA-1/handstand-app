@@ -8,9 +8,9 @@ import {
   buildInnerMuscleLine,
   buildLimbRimStroke,
   buildNeckTrapsPath,
-  buildSculptedSegmentPath,
   buildSideTorsoGeometry,
   buildSneakerGeometry,
+  buildTaperedLimbPath,
   clamp,
   evaluateHumanTempo,
   fmt,
@@ -18,17 +18,27 @@ import {
 import { PRO_RIG_POSES, resolveProRigId } from './proRigPoses';
 
 /**
- * Clean Matte Charcoal Flat-Vector Hex Dumbbell Prop — pinned strictly to IK wrist coordinates.
- * Scaled naturally for `heavy` (13kg), `pair` (6.5kg), and `light` (5kg).
+ * Clean Matte Charcoal Flat-Vector Hex Dumbbell Prop — pinned strictly to IK hand center.
+ * Scaled naturally for `heavy` (13kg), `pair` (6.5kg), and `light` (5kg), with an optional
+ * clean gripping knuckle wrap so the dumbbell reads as physically held inside the hand.
  */
-function StudioDumbbellProp({ x, y, tier = 'pair', orientation = 'horizontal', angle = 0 }) {
+function StudioDumbbellProp({
+  x,
+  y,
+  tier = 'pair',
+  orientation = 'horizontal',
+  angle = 0,
+  layer = 'front',
+  showGripCap = true,
+}) {
   const plateW = tier === 'heavy' ? 5.6 : tier === 'light' ? 3.6 : 4.4;
   const plateH = tier === 'heavy' ? 16.4 : tier === 'light' ? 10.6 : 13.0;
   const span = tier === 'heavy' ? 10.4 : tier === 'light' ? 7.6 : 8.8;
   const rot = (orientation === 'vertical' ? 90 : 0) + (Number(angle) || 0);
+  const isBack = layer === 'back';
 
   return (
-    <g transform={`translate(${fmt(x)}, ${fmt(y)}) rotate(${fmt(rot)})`}>
+    <g transform={`translate(${fmt(x)}, ${fmt(y)}) rotate(${fmt(rot)})`} opacity={isBack ? '0.88' : '1'}>
       {/* Clean brushed steel handle */}
       <rect
         x={-span}
@@ -49,7 +59,7 @@ function StudioDumbbellProp({ x, y, tier = 'pair', orientation = 'horizontal', a
         width={plateW}
         height={plateH}
         rx="1.8"
-        fill="#334155"
+        fill={isBack ? '#1E293B' : '#334155'}
       />
       <rect
         x={-span - plateW + 2.1}
@@ -67,7 +77,7 @@ function StudioDumbbellProp({ x, y, tier = 'pair', orientation = 'horizontal', a
         width={plateW}
         height={plateH}
         rx="1.8"
-        fill="#334155"
+        fill={isBack ? '#1E293B' : '#334155'}
       />
       <rect
         x={span - 0.6}
@@ -77,6 +87,20 @@ function StudioDumbbellProp({ x, y, tier = 'pair', orientation = 'horizontal', a
         rx="0.6"
         fill="#475569"
       />
+
+      {/* Subtle gripping finger wrap locking handle cleanly inside hand center */}
+      {showGripCap && !isBack && (
+        <rect
+          x="-3.1"
+          y="-2.65"
+          width="6.2"
+          height="5.3"
+          rx="2.3"
+          fill="#F0AD8C"
+          stroke="#D68D6D"
+          strokeWidth="0.45"
+        />
+      )}
     </g>
   );
 }
@@ -406,11 +430,25 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
   const [localPlaying, setLocalPlaying] = useState(externalPlaying);
   const [speed, setSpeed] = useState(defaultSpeed === 0.5 ? 0.5 : 1);
   const [isVisible, setIsVisible] = useState(true);
-  const [progress, setProgress] = useState(0);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false
+  );
+  const [progress, setProgress] = useState(() => (prefersReducedMotion ? 0.42 : 0));
 
   const containerRef = useRef(null);
   const videoRef = useRef(null);
   const lastTickRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e) => setPrefersReducedMotion(Boolean(e.matches));
+    setPrefersReducedMotion(mq.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
 
   useEffect(() => {
     setLocalPlaying(externalPlaying);
@@ -421,9 +459,9 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
   }, [defaultSpeed, exerciseId]);
 
   useEffect(() => {
-    setProgress(0);
+    setProgress(prefersReducedMotion ? 0.42 : 0);
     lastTickRef.current = null;
-  }, [exerciseId]);
+  }, [exerciseId, prefersReducedMotion]);
 
   // Auto-pause offscreen animations cleanly via IntersectionObserver
   useEffect(() => {
@@ -439,7 +477,7 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
     return () => observer.disconnect();
   }, []);
 
-  const effectivePlaying = localPlaying && isVisible;
+  const effectivePlaying = localPlaying && isVisible && !prefersReducedMotion;
 
   useEffect(() => {
     const v = videoRef.current;
@@ -503,6 +541,132 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
     const backProps = (pose.props || []).filter((p) => p.layer === 'back');
     const frontProps = (pose.props || []).filter((p) => p.layer !== 'back');
 
+    /* --------- Precompute Exact View Geometry (shared with Zero-Overflow <clipPath>) --------- */
+    let geom = null;
+    if (viewMode === 'supine-front') {
+      geom = {
+        lUpper: buildTaperedLimbPath(pose.leftArm.root, pose.leftArm.mid, 'upperArm', 0.96, 1),
+        lFore: buildTaperedLimbPath(pose.leftArm.mid, pose.leftArm.end, 'forearm', 0.96, 1),
+        rUpper: buildTaperedLimbPath(pose.rightArm.root, pose.rightArm.mid, 'upperArm', 0.96, -1),
+        rFore: buildTaperedLimbPath(pose.rightArm.mid, pose.rightArm.end, 'forearm', 0.96, -1),
+        lHand: buildHandGeometry(pose.leftArm.end, 0, 'fist', -1, 0.96),
+        rHand: buildHandGeometry(pose.rightArm.end, 0, 'fist', 1, 0.96),
+        lThigh: buildTaperedLimbPath(pose.leftHip, pose.leftKnee, 'thigh', 0.96, -1),
+        lShin: buildTaperedLimbPath(pose.leftKnee, pose.leftAnkle, 'calf', 0.98, 1),
+        rThigh: buildTaperedLimbPath(pose.rightHip, pose.rightKnee, 'thigh', 0.96, 1),
+        rShin: buildTaperedLimbPath(pose.rightKnee, pose.rightAnkle, 'calf', 0.98, -1),
+        headGeom: buildHeadContours(pose.head, [160, 134], 1, true, 0.92),
+      };
+    } else if (viewMode === 'front') {
+      geom = {
+        torso: buildFrontTorsoGeometry(
+          pose.leftShoulder,
+          pose.rightShoulder,
+          pose.leftHip,
+          pose.rightHip,
+          pose.breath
+        ),
+        headGeom: buildHeadContours(pose.head, pose.neckBase, 1, true),
+        neckTraps: buildNeckTrapsPath(pose.neckBase, pose.head, 1.04),
+        lThigh: buildTaperedLimbPath(pose.leftLeg.root, pose.leftLeg.mid, 'thigh', 0.95, -1),
+        lCalf: buildTaperedLimbPath(pose.leftLeg.mid, pose.leftLeg.end, 'calf', 0.98, 1),
+        rThigh: buildTaperedLimbPath(pose.rightLeg.root, pose.rightLeg.mid, 'thigh', 0.95, 1),
+        rCalf: buildTaperedLimbPath(pose.rightLeg.mid, pose.rightLeg.end, 'calf', 0.98, -1),
+        lUpper: buildTaperedLimbPath(pose.leftArm.root, pose.leftArm.mid, 'upperArm', 0.96, 1),
+        lFore: buildTaperedLimbPath(pose.leftArm.mid, pose.leftArm.end, 'forearm', 0.96, 1),
+        rUpper: buildTaperedLimbPath(pose.rightArm.root, pose.rightArm.mid, 'upperArm', 0.98, -1),
+        rFore: buildTaperedLimbPath(pose.rightArm.mid, pose.rightArm.end, 'forearm', 0.98, -1),
+        lHand: buildHandGeometry(pose.leftArm.end, pose.leftHandAngle ?? 0, pose.leftHandStyle ?? 'open', -1),
+        rHand: buildHandGeometry(pose.rightArm.end, pose.rightHandAngle ?? 0, pose.rightHandStyle ?? 'fist', 1),
+        isHangingFeet: pose.frontViewSneakers === 'hanging',
+        isSeatedFeet: pose.frontViewSneakers === 'seated',
+      };
+    } else {
+      geom = {
+        torso: buildSideTorsoGeometry(
+          pose.shoulder,
+          pose.hip,
+          pose.chestDir ?? 1,
+          pose.breath,
+          limScale
+        ),
+        headGeom: buildHeadContours(
+          pose.head,
+          pose.neckBase,
+          pose.headFacing ?? 1,
+          false,
+          limScale
+        ),
+        neckTraps: buildNeckTrapsPath(pose.neckBase, pose.head, limScale),
+        // Far-side / Background Limbs
+        bThigh: buildTaperedLimbPath(pose.backLeg.root, pose.backLeg.mid, 'thigh', 0.93 * limScale, 1),
+        bCalf: buildTaperedLimbPath(pose.backLeg.mid, pose.backLeg.end, 'calf', 0.93 * limScale, 1),
+        bUpper: buildTaperedLimbPath(pose.backArm.root, pose.backArm.mid, 'upperArm', 0.92 * limScale, 1),
+        bFore: buildTaperedLimbPath(pose.backArm.mid, pose.backArm.end, 'forearm', 0.92 * limScale, 1),
+        bSneaker: buildSneakerGeometry(
+          pose.backLeg.end,
+          pose.backSneaker?.angle ?? 0,
+          pose.backSneaker?.facing ?? 1,
+          pose.backSneaker?.scale ?? 0.9
+        ),
+        bHand: buildHandGeometry(
+          pose.backArm.end,
+          pose.backHandAngle ?? 0,
+          pose.backHandStyle ?? 'fist',
+          pose.backHandFacing ?? pose.headFacing ?? 1,
+          limScale
+        ),
+        // Near-side / Foreground Limbs
+        fThigh: buildTaperedLimbPath(pose.frontLeg.root, pose.frontLeg.mid, 'thigh', limScale, 1),
+        fCalf: buildTaperedLimbPath(pose.frontLeg.mid, pose.frontLeg.end, 'calf', limScale, 1),
+        fUpper: buildTaperedLimbPath(pose.frontArm.root, pose.frontArm.mid, 'upperArm', limScale, 1),
+        fFore: buildTaperedLimbPath(pose.frontArm.mid, pose.frontArm.end, 'forearm', limScale, 1),
+        fSneaker: buildSneakerGeometry(
+          pose.frontLeg.end,
+          pose.frontSneaker?.angle ?? 0,
+          pose.frontSneaker?.facing ?? 1,
+          pose.frontSneaker?.scale ?? 0.96
+        ),
+        fHand: buildHandGeometry(
+          pose.frontArm.end,
+          pose.frontHandAngle ?? 0,
+          pose.frontHandStyle ?? 'fist',
+          pose.frontHandFacing ?? pose.headFacing ?? 1,
+          limScale
+        ),
+      };
+    }
+
+    /* --------- Dynamic Ground Contact Shadow Physics --------- */
+    const contactYs = [];
+    if (viewMode === 'front') {
+      if (pose.leftLeg?.end) contactYs.push(pose.leftLeg.end[1] + 4.8);
+      if (pose.rightLeg?.end) contactYs.push(pose.rightLeg.end[1] + 4.8);
+    } else if (viewMode === 'supine-front') {
+      if (pose.leftAnkle) contactYs.push(pose.leftAnkle[1] + 4.5);
+      if (pose.rightAnkle) contactYs.push(pose.rightAnkle[1] + 4.5);
+    } else {
+      if (pose.frontLeg?.end) contactYs.push(pose.frontLeg.end[1] + 4.5);
+      if (pose.backLeg?.end) contactYs.push(pose.backLeg.end[1] + 4.5);
+      if (pose.frontArm?.end) contactYs.push(pose.frontArm.end[1] + 3.0);
+      if (pose.backArm?.end) contactYs.push(pose.backArm.end[1] + 3.0);
+      if (pose.hip) contactYs.push(pose.hip[1] + 8.0);
+    }
+    const lowestContactY = contactYs.length ? Math.max(...contactYs) : floorY;
+    const airborneElevation = Math.max(0, floorY - lowestContactY);
+    const elevationRxFactor = airborneElevation > 6 ? clamp(1 - airborneElevation / 135, 0.54, 0.96) : 1;
+    const elevationOpacityFactor = airborneElevation > 6 ? clamp(1 - airborneElevation / 80, 0.24, 0.92) : 1;
+
+    const computedShadow = pose.shadow
+      ? {
+          cx: pose.shadow.cx,
+          cy: pose.shadow.cy ?? floorY + 1.2,
+          rx: pose.shadow.rx * elevationRxFactor,
+          ry: pose.shadow.ry * (airborneElevation > 6 ? 0.84 : 1),
+          opacity: clamp((pose.shadow.opacity ?? 0.55) * 1.12 * elevationOpacityFactor, 0.16, 0.72),
+        }
+      : null;
+
     return (
       <svg
         viewBox="0 0 320 200"
@@ -512,30 +676,30 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
         aria-label={`${exerciseName || exerciseId} exercise form animation`}
       >
         <defs>
-          {/* Warm Flat-Vector Athletic Skin — Foreground (#EFA989) */}
+          {/* Warm Flat-Vector Athletic Skin — Foreground (#F2B191 / #F0AD8C) */}
           <linearGradient id={`stSkinF_${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#F3B395" />
-            <stop offset="55%" stopColor="#EFA989" />
+            <stop offset="0%" stopColor="#F2B191" />
+            <stop offset="56%" stopColor="#F0AD8C" />
             <stop offset="100%" stopColor="#E49A7A" />
           </linearGradient>
 
-          {/* Warm Flat-Vector Athletic Skin — Background Depth (#DC9272) */}
+          {/* Warm Flat-Vector Athletic Skin — Far-Side Depth (#D68D6D) */}
           <linearGradient id={`stSkinB_${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#DC9272" />
-            <stop offset="100%" stopColor="#CE8364" />
+            <stop offset="0%" stopColor="#D68D6D" />
+            <stop offset="100%" stopColor="#C77E5E" />
           </linearGradient>
 
-          {/* Clean Sky-Royal Athletic Tank Top (#3B9EE8 -> #257DC5) */}
+          {/* Clean Royal-Sky Athletic Tank Top (#2E8BE8 -> #1D6FD1) */}
           <linearGradient id={`stTank_${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#3B9EE8" />
-            <stop offset="72%" stopColor="#2F8ED9" />
-            <stop offset="100%" stopColor="#257DC5" />
+            <stop offset="0%" stopColor="#2E8BE8" />
+            <stop offset="68%" stopColor="#247DDD" />
+            <stop offset="100%" stopColor="#1D6FD1" />
           </linearGradient>
 
-          {/* Matte Dark Charcoal Training Shorts (#1F2937) */}
+          {/* Matte Charcoal Training Shorts — Foreground (#1E293B) */}
           <linearGradient id={`stShorts_${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#283548" />
-            <stop offset="100%" stopColor="#1F2937" />
+            <stop offset="0%" stopColor="#273449" />
+            <stop offset="100%" stopColor="#1E293B" />
           </linearGradient>
 
           {/* Crisp Sky/Cyan Motion Arrowhead (#38BDF8) */}
@@ -550,6 +714,68 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
           >
             <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#38BDF8" />
           </marker>
+
+          {/* ZERO-OVERFLOW BODY SILHOUETTE CLIP PATH FOR TARGET MUSCLE HIGHLIGHTS */}
+          <clipPath id={`bodyClip_${uid}`}>
+            {viewMode === 'supine-front' ? (
+              <>
+                <path d={pose.torsoBasePath} />
+                <path d={pose.tankPath} />
+                <path d={pose.shortsPath} />
+                <path d={geom.lThigh} />
+                <path d={geom.rThigh} />
+                <path d={geom.lShin} />
+                <path d={geom.rShin} />
+                <circle cx={fmt(pose.leftShoulder[0])} cy={fmt(pose.leftShoulder[1])} r="6.2" />
+                <circle cx={fmt(pose.rightShoulder[0])} cy={fmt(pose.rightShoulder[1])} r="6.2" />
+                <path d={geom.lUpper} />
+                <circle cx={fmt(pose.leftArm.mid[0])} cy={fmt(pose.leftArm.mid[1])} r="4.0" />
+                <path d={geom.lFore} />
+                <path d={geom.rUpper} />
+                <circle cx={fmt(pose.rightArm.mid[0])} cy={fmt(pose.rightArm.mid[1])} r="4.0" />
+                <path d={geom.rFore} />
+              </>
+            ) : viewMode === 'front' ? (
+              <>
+                <path d={geom.neckTraps} />
+                <path d={geom.torso.torsoPath} />
+                <path d={geom.torso.tankPath} />
+                <path d={geom.torso.shortsPath} />
+                <path d={geom.lThigh} />
+                <circle cx={fmt(pose.leftLeg.mid[0])} cy={fmt(pose.leftLeg.mid[1])} r="5.0" />
+                <path d={geom.lCalf} />
+                <path d={geom.rThigh} />
+                <circle cx={fmt(pose.rightLeg.mid[0])} cy={fmt(pose.rightLeg.mid[1])} r="5.0" />
+                <path d={geom.rCalf} />
+                <circle cx={fmt(pose.leftShoulder[0])} cy={fmt(pose.leftShoulder[1])} r="6.5" />
+                <circle cx={fmt(pose.rightShoulder[0])} cy={fmt(pose.rightShoulder[1])} r="6.5" />
+                <path d={geom.lUpper} />
+                <circle cx={fmt(pose.leftArm.mid[0])} cy={fmt(pose.leftArm.mid[1])} r="4.1" />
+                <path d={geom.lFore} />
+                <path d={geom.rUpper} />
+                <circle cx={fmt(pose.rightArm.mid[0])} cy={fmt(pose.rightArm.mid[1])} r="4.1" />
+                <path d={geom.rFore} />
+              </>
+            ) : (
+              <>
+                <path d={geom.neckTraps} />
+                <path d={geom.torso.torsoPath} />
+                <path d={geom.torso.tankPath} />
+                <path d={geom.torso.shortsPath} />
+                <path d={geom.bThigh} />
+                <path d={geom.bCalf} />
+                <path d={geom.bUpper} />
+                <path d={geom.bFore} />
+                <path d={geom.fThigh} />
+                <circle cx={fmt(pose.frontLeg.mid[0])} cy={fmt(pose.frontLeg.mid[1])} r={fmt(5.0 * limScale)} />
+                <path d={geom.fCalf} />
+                <circle cx={fmt(pose.shoulder[0])} cy={fmt(pose.shoulder[1])} r={fmt(6.0 * limScale)} />
+                <path d={geom.fUpper} />
+                <circle cx={fmt(pose.frontArm.mid[0])} cy={fmt(pose.frontArm.mid[1])} r={fmt(4.0 * limScale)} />
+                <path d={geom.fFore} />
+              </>
+            )}
+          </clipPath>
         </defs>
 
         {/* 1. CLEAN BRIGHT STUDIO BACKDROP & FLOOR PLANE */}
@@ -563,15 +789,15 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
         <StudioBenchProp bench={rigSpec.stage?.bench} />
         <StudioMatProp mat={rigSpec.stage?.mat} />
 
-        {/* 2. SOFT GROUND CONTACT SHADOW (#CBD5E1) */}
-        {pose.shadow && (
+        {/* 2. DYNAMIC GROUND CONTACT SHADOW (#CBD5E1 — auto-softens when airborne) */}
+        {computedShadow && (
           <ellipse
-            cx={fmt(pose.shadow.cx)}
-            cy={fmt(pose.shadow.cy ?? floorY + 1.2)}
-            rx={fmt(pose.shadow.rx)}
-            ry={fmt(pose.shadow.ry)}
+            cx={fmt(computedShadow.cx)}
+            cy={fmt(computedShadow.cy)}
+            rx={fmt(computedShadow.rx)}
+            ry={fmt(computedShadow.ry)}
             fill="#CBD5E1"
-            opacity={fmt(clamp((pose.shadow.opacity ?? 0.55) * 1.15, 0.35, 0.78))}
+            opacity={fmt(computedShadow.opacity)}
           />
         )}
 
@@ -627,465 +853,296 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
           return null;
         })}
 
-        {/* 4. BACK EQUIPMENT PROPS */}
-        {backProps.map((prop, idx) =>
-          prop.type === 'dumbbell' ? (
-            <StudioDumbbellProp key={`bp-${idx}`} {...prop} />
-          ) : prop.type === 'plate' ? (
-            <StudioPlateProp key={`bp-${idx}`} {...prop} />
-          ) : null
-        )}
-
-        {/* 5. FLAT-VECTOR ILLUSTRATED ANATOMICAL ATHLETE */}
+        {/* 4 & 5. STRICT 2.5D DEPTH-LAYERED ANATOMICAL VECTOR V2 ATHLETE */}
         {viewMode === 'supine-front' ? (
           /* ========= ELEVATED SUPINE FRONT VIEW (e.g., Dumbbell Floor Chest Flyes) ========= */
-          (() => {
-            const lUpper = buildSculptedSegmentPath(pose.leftArm.root, pose.leftArm.mid, 5.4, 4.1, {
-              bulgePos: 0.42,
-              bulgeA: 1.4,
-              bulgeB: 1.2,
-            });
-            const lFore = buildSculptedSegmentPath(pose.leftArm.mid, pose.leftArm.end, 3.9, 2.6, {
-              bulgePos: 0.32,
-              bulgeA: 1.0,
-              bulgeB: 0.8,
-            });
-            const rUpper = buildSculptedSegmentPath(pose.rightArm.root, pose.rightArm.mid, 5.4, 4.1, {
-              bulgePos: 0.42,
-              bulgeA: 1.2,
-              bulgeB: 1.4,
-            });
-            const rFore = buildSculptedSegmentPath(pose.rightArm.mid, pose.rightArm.end, 3.9, 2.6, {
-              bulgePos: 0.32,
-              bulgeA: 0.8,
-              bulgeB: 1.0,
-            });
-            const lHand = buildHandGeometry(pose.leftArm.end, 0, 'fist', -1, 0.96);
-            const rHand = buildHandGeometry(pose.rightArm.end, 0, 'fist', 1, 0.96);
+          <g>
+            {/* Back Props (if any) */}
+            {backProps.map((prop, idx) =>
+              prop.type === 'dumbbell' ? (
+                <StudioDumbbellProp key={`bp-${idx}`} {...prop} />
+              ) : prop.type === 'plate' ? (
+                <StudioPlateProp key={`bp-${idx}`} {...prop} />
+              ) : null
+            )}
 
-            const lThigh = buildSculptedSegmentPath(pose.leftHip, pose.leftKnee, 7.6, 5.8, {
-              bulgeA: 1.5,
-              bulgeB: 1.5,
-            });
-            const lShin = buildSculptedSegmentPath(pose.leftKnee, pose.leftAnkle, 5.0, 3.2, {
-              bulgeA: 1.1,
-              bulgeB: 1.1,
-            });
-            const rThigh = buildSculptedSegmentPath(pose.rightHip, pose.rightKnee, 7.6, 5.8, {
-              bulgeA: 1.5,
-              bulgeB: 1.5,
-            });
-            const rShin = buildSculptedSegmentPath(pose.rightKnee, pose.rightAnkle, 5.0, 3.2, {
-              bulgeA: 1.1,
-              bulgeB: 1.1,
-            });
-            const headGeom = buildHeadContours(pose.head, [160, 134], 1, true, 0.92);
+            {/* Head */}
+            <g transform={geom.headGeom.transform}>
+              <path d={geom.headGeom.skullPath} fill={`url(#stSkinF_${uid})`} />
+              <path d={geom.headGeom.hairPath} fill="#1F2937" />
+            </g>
 
-            return (
-              <g>
-                {/* Head */}
-                <g transform={headGeom.transform}>
-                  <path d={headGeom.skullPath} fill={`url(#stSkinF_${uid})`} />
-                  <path d={headGeom.hairPath} fill="#374151" />
-                </g>
+            {/* Seamless Upper Chest, Shoulders & Torso Base */}
+            <path d={pose.torsoBasePath} fill={`url(#stSkinF_${uid})`} />
+            {/* Royal-Sky Athletic Tank */}
+            <path d={pose.tankPath} fill={`url(#stTank_${uid})`} />
 
-                {/* Seamless Upper Chest, Shoulders & Torso Base */}
-                <path d={pose.torsoBasePath} fill={`url(#stSkinF_${uid})`} />
-                {/* Sky-Royal Athletic Tank */}
-                <path d={pose.tankPath} fill={`url(#stTank_${uid})`} />
-                {/* Charcoal Training Shorts */}
-                <path d={pose.shortsPath} fill={`url(#stShorts_${uid})`} />
+            {/* Bent Knees & Shins */}
+            <g fill={`url(#stSkinB_${uid})`}>
+              <path d={geom.lThigh} />
+              <path d={geom.rThigh} />
+            </g>
+            {/* Charcoal Training Shorts layered cleanly over hip/thigh seam */}
+            <path d={pose.shortsPath} fill={`url(#stShorts_${uid})`} />
 
-                {/* Bent Knees & Shins */}
-                <g fill={`url(#stSkinB_${uid})`}>
-                  <path d={lThigh} />
-                  <path d={rThigh} />
-                </g>
-                <g fill={`url(#stSkinF_${uid})`}>
-                  <path d={lShin} />
-                  <path d={rShin} />
-                  <circle cx={fmt(pose.leftKnee[0])} cy={fmt(pose.leftKnee[1])} r="5.5" />
-                  <circle cx={fmt(pose.rightKnee[0])} cy={fmt(pose.rightKnee[1])} r="5.5" />
-                </g>
+            <g fill={`url(#stSkinF_${uid})`}>
+              <path d={geom.lShin} />
+              <path d={geom.rShin} />
+              <circle cx={fmt(pose.leftKnee[0])} cy={fmt(pose.leftKnee[1])} r="5.5" />
+              <circle cx={fmt(pose.rightKnee[0])} cy={fmt(pose.rightKnee[1])} r="5.5" />
+            </g>
 
-                {/* Clean Athletic Sneakers (#4B5563 upper + #E5E7EB sole) */}
-                <g transform={`translate(${fmt(pose.leftAnkle[0])}, ${fmt(pose.leftAnkle[1])})`}>
-                  <ellipse cx="-1" cy="2" rx="6.8" ry="3.8" fill="#4B5563" />
-                  <rect x="-7.5" y="4" width="13" height="2.1" rx="1" fill="#E5E7EB" />
-                </g>
-                <g transform={`translate(${fmt(pose.rightAnkle[0])}, ${fmt(pose.rightAnkle[1])})`}>
-                  <ellipse cx="1" cy="2" rx="6.8" ry="3.8" fill="#4B5563" />
-                  <rect x="-5.5" y="4" width="13" height="2.1" rx="1" fill="#E5E7EB" />
-                </g>
+            {/* Modern Athletic Sneakers (#374151 upper + #F8FAFC midsole + #2563EB stripe) */}
+            <g transform={`translate(${fmt(pose.leftAnkle[0])}, ${fmt(pose.leftAnkle[1])})`}>
+              <ellipse cx="-1" cy="2" rx="6.8" ry="3.8" fill="#374151" />
+              <rect x="-7.5" y="4" width="13" height="2.1" rx="1" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="0.4" />
+              <line x1="-4.5" y1="2.4" x2="2.5" y2="2.4" stroke="#2563EB" strokeWidth="0.9" strokeLinecap="round" />
+            </g>
+            <g transform={`translate(${fmt(pose.rightAnkle[0])}, ${fmt(pose.rightAnkle[1])})`}>
+              <ellipse cx="1" cy="2" rx="6.8" ry="3.8" fill="#374151" />
+              <rect x="-5.5" y="4" width="13" height="2.1" rx="1" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="0.4" />
+              <line x1="-2.5" y1="2.4" x2="4.5" y2="2.4" stroke="#2563EB" strokeWidth="0.9" strokeLinecap="round" />
+            </g>
 
-                {/* Smooth Rounded Sweeping Arms */}
-                <g fill={`url(#stSkinF_${uid})`}>
-                  <ellipse
-                    cx={fmt(pose.leftShoulder[0] + 1)}
-                    cy={fmt(pose.leftShoulder[1] + 0.5)}
-                    rx="6.2"
-                    ry="5.2"
-                    transform={`rotate(-18 ${fmt(pose.leftShoulder[0])} ${fmt(pose.leftShoulder[1])})`}
-                  />
-                  <path d={lUpper} />
-                  <circle cx={fmt(pose.leftArm.mid[0])} cy={fmt(pose.leftArm.mid[1])} r="3.9" />
-                  <path d={lFore} />
-                  <g transform={lHand.transform}>
-                    <path d={lHand.path} />
-                  </g>
-
-                  <ellipse
-                    cx={fmt(pose.rightShoulder[0] - 1)}
-                    cy={fmt(pose.rightShoulder[1] + 0.5)}
-                    rx="6.2"
-                    ry="5.2"
-                    transform={`rotate(18 ${fmt(pose.rightShoulder[0])} ${fmt(pose.rightShoulder[1])})`}
-                  />
-                  <path d={rUpper} />
-                  <circle cx={fmt(pose.rightArm.mid[0])} cy={fmt(pose.rightArm.mid[1])} r="3.9" />
-                  <path d={rFore} />
-                  <g transform={rHand.transform}>
-                    <path d={rHand.path} />
-                  </g>
-                </g>
-
-                {/* Subtle Inner Arm Contour Linework */}
-                <g fill="none" stroke="#C87E5E" strokeOpacity="0.28" strokeWidth="0.8" strokeLinecap="round">
-                  <path d={buildInnerMuscleLine(pose.leftArm.root, pose.leftArm.mid, 5.2, 4.0, -1, 0.7, 0.3)} />
-                  <path d={buildInnerMuscleLine(pose.rightArm.root, pose.rightArm.mid, 5.2, 4.0, 1, 0.7, 0.3)} />
-                </g>
+            {/* Smooth Tapered Sweeping Arms */}
+            <g fill={`url(#stSkinF_${uid})`}>
+              <ellipse
+                cx={fmt(pose.leftShoulder[0] + 1)}
+                cy={fmt(pose.leftShoulder[1] + 0.5)}
+                rx="6.2"
+                ry="5.2"
+                transform={`rotate(-18 ${fmt(pose.leftShoulder[0])} ${fmt(pose.leftShoulder[1])})`}
+              />
+              <path d={geom.lUpper} />
+              <circle cx={fmt(pose.leftArm.mid[0])} cy={fmt(pose.leftArm.mid[1])} r="4.0" />
+              <path d={geom.lFore} />
+              <g transform={geom.lHand.transform}>
+                <path d={geom.lHand.path} />
               </g>
-            );
-          })()
+
+              <ellipse
+                cx={fmt(pose.rightShoulder[0] - 1)}
+                cy={fmt(pose.rightShoulder[1] + 0.5)}
+                rx="6.2"
+                ry="5.2"
+                transform={`rotate(18 ${fmt(pose.rightShoulder[0])} ${fmt(pose.rightShoulder[1])})`}
+              />
+              <path d={geom.rUpper} />
+              <circle cx={fmt(pose.rightArm.mid[0])} cy={fmt(pose.rightArm.mid[1])} r="4.0" />
+              <path d={geom.rFore} />
+              <g transform={geom.rHand.transform}>
+                <path d={geom.rHand.path} />
+              </g>
+            </g>
+
+            {/* Subtle Inner Arm Contour Linework */}
+            <g fill="none" stroke="#C87E5E" strokeOpacity="0.26" strokeWidth="0.8" strokeLinecap="round">
+              <path d={buildInnerMuscleLine(pose.leftArm.root, pose.leftArm.mid, 5.2, 4.0, -1, 0.7, 0.3)} />
+              <path d={buildInnerMuscleLine(pose.rightArm.root, pose.rightArm.mid, 5.2, 4.0, 1, 0.7, 0.3)} />
+            </g>
+          </g>
         ) : viewMode === 'front' ? (
-          /* ================= STANDING FRONT ATHLETIC VIEW ================= */
-          (() => {
-            const torso = buildFrontTorsoGeometry(
-              pose.leftShoulder,
-              pose.rightShoulder,
-              pose.leftHip,
-              pose.rightHip,
-              pose.breath
-            );
-            const headGeom = buildHeadContours(pose.head, pose.neckBase, 1, true);
-            const neckTraps = buildNeckTrapsPath(pose.neckBase, pose.head, 1.04);
+          /* ================= STANDING / HANGING FRONT ATHLETIC VIEW ================= */
+          <g>
+            {/* Back Props (if any) */}
+            {backProps.map((prop, idx) =>
+              prop.type === 'dumbbell' ? (
+                <StudioDumbbellProp key={`bp-${idx}`} {...prop} />
+              ) : prop.type === 'plate' ? (
+                <StudioPlateProp key={`bp-${idx}`} {...prop} />
+              ) : null
+            )}
 
-            const lThigh = buildSculptedSegmentPath(pose.leftLeg.root, pose.leftLeg.mid, 7.6, 5.1, {
-              bulgePos: 0.38,
-              bulgeA: 1.8,
-              bulgeB: 1.6,
-            });
-            const lCalf = buildSculptedSegmentPath(pose.leftLeg.mid, pose.leftLeg.end, 5.0, 2.9, {
-              bulgePos: 0.34,
-              bulgeA: 1.5,
-              bulgeB: 1.3,
-            });
-            const rThigh = buildSculptedSegmentPath(pose.rightLeg.root, pose.rightLeg.mid, 7.6, 5.1, {
-              bulgePos: 0.38,
-              bulgeA: 1.6,
-              bulgeB: 1.8,
-            });
-            const rCalf = buildSculptedSegmentPath(pose.rightLeg.mid, pose.rightLeg.end, 5.0, 2.9, {
-              bulgePos: 0.34,
-              bulgeA: 1.3,
-              bulgeB: 1.5,
-            });
+            {/* Grounded / Hanging Tapered Legs */}
+            <g fill={`url(#stSkinB_${uid})`}>
+              <path d={geom.lThigh} />
+              <circle cx={fmt(pose.leftLeg.mid[0])} cy={fmt(pose.leftLeg.mid[1])} r="4.9" />
+              <path d={geom.lCalf} />
+            </g>
+            <g fill={`url(#stSkinF_${uid})`}>
+              <path d={geom.rThigh} />
+              <circle cx={fmt(pose.rightLeg.mid[0])} cy={fmt(pose.rightLeg.mid[1])} r="4.9" />
+              <path d={geom.rCalf} />
+            </g>
 
-            const lUpper = buildSculptedSegmentPath(pose.leftArm.root, pose.leftArm.mid, 5.4, 4.0, {
-              bulgePos: 0.4,
-              bulgeA: 1.3,
-              bulgeB: 1.1,
-            });
-            const lFore = buildSculptedSegmentPath(pose.leftArm.mid, pose.leftArm.end, 3.8, 2.5, {
-              bulgePos: 0.3,
-              bulgeA: 1.0,
-              bulgeB: 0.8,
-            });
-            const rUpper = buildSculptedSegmentPath(pose.rightArm.root, pose.rightArm.mid, 5.6, 4.1, {
-              bulgePos: 0.4,
-              bulgeA: 1.4,
-              bulgeB: 1.2,
-            });
-            const rFore = buildSculptedSegmentPath(pose.rightArm.mid, pose.rightArm.end, 3.9, 2.6, {
-              bulgePos: 0.3,
-              bulgeA: 1.1,
-              bulgeB: 0.9,
-            });
+            {/* Subtle Inner Quad Shading */}
+            <g fill="none" stroke="#C87E5E" strokeOpacity="0.24" strokeWidth="0.8" strokeLinecap="round">
+              <path d={buildInnerMuscleLine(pose.leftLeg.root, pose.leftLeg.mid, 7.4, 5.0, -1, 0.9, 0.25)} />
+              <path d={buildInnerMuscleLine(pose.rightLeg.root, pose.rightLeg.mid, 7.4, 5.0, 1, 0.9, 0.25)} />
+            </g>
 
-            const lHand = buildHandGeometry(
-              pose.leftArm.end,
-              pose.leftHandAngle ?? 0,
-              pose.leftHandStyle ?? 'open',
-              -1
-            );
-            const rHand = buildHandGeometry(
-              pose.rightArm.end,
-              pose.rightHandAngle ?? 0,
-              pose.rightHandStyle ?? 'fist',
-              1
-            );
-            const isHangingFeet = pose.frontViewSneakers === 'hanging';
-            const isSeatedFeet = pose.frontViewSneakers === 'seated';
-
-            return (
+            {/* Modern Athletic Sneakers (#374151 upper + #F8FAFC midsole + #2563EB stripe) */}
+            {geom.isSeatedFeet ? (
               <g>
-                {/* Grounded Legs (slight left/right flat-vector tone separation) */}
-                <g fill={`url(#stSkinB_${uid})`}>
-                  <path d={lThigh} />
-                  <circle cx={fmt(pose.leftLeg.mid[0])} cy={fmt(pose.leftLeg.mid[1])} r="4.9" />
-                  <path d={lCalf} />
+                <ellipse cx={fmt(pose.leftLeg.end[0])} cy={fmt(pose.leftLeg.end[1])} rx="6.2" ry="3.2" fill="#374151" />
+                <ellipse cx={fmt(pose.rightLeg.end[0])} cy={fmt(pose.rightLeg.end[1])} rx="6.2" ry="3.2" fill="#374151" />
+              </g>
+            ) : (
+              <g>
+                <g
+                  transform={`translate(${fmt(pose.leftLeg.end[0])}, ${fmt(pose.leftLeg.end[1])}) ${
+                    geom.isHangingFeet ? 'rotate(-10)' : ''
+                  }`}
+                >
+                  <path d="M -7.4 1.5 C -7.4 -2.2, -3 -3.1, 1.5 -2.1 C 4.4 -1.4, 5.5 1.2, 5.1 3.7 L -7.1 3.7 Z" fill="#334155" />
+                  <rect x="-7.3" y="3.0" width="12.6" height="2.1" rx="1" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="0.35" />
+                  <line x1="-5.2" y1="2.0" x2="2.6" y2="2.0" stroke="#2563EB" strokeWidth="0.9" strokeLinecap="round" />
                 </g>
-                <g fill={`url(#stSkinF_${uid})`}>
-                  <path d={rThigh} />
-                  <circle cx={fmt(pose.rightLeg.mid[0])} cy={fmt(pose.rightLeg.mid[1])} r="4.9" />
-                  <path d={rCalf} />
-                </g>
-
-                {/* Subtle Inner Quad Shading */}
-                <g fill="none" stroke="#C87E5E" strokeOpacity="0.24" strokeWidth="0.8" strokeLinecap="round">
-                  <path d={buildInnerMuscleLine(pose.leftLeg.root, pose.leftLeg.mid, 7.4, 5.0, -1, 0.9, 0.25)} />
-                  <path d={buildInnerMuscleLine(pose.rightLeg.root, pose.rightLeg.mid, 7.4, 5.0, 1, 0.9, 0.25)} />
-                </g>
-
-                {/* Clean Athletic Sneakers */}
-                {isSeatedFeet ? (
-                  <g>
-                    <ellipse cx={fmt(pose.leftLeg.end[0])} cy={fmt(pose.leftLeg.end[1])} rx="6.2" ry="3.2" fill="#4B5563" />
-                    <ellipse cx={fmt(pose.rightLeg.end[0])} cy={fmt(pose.rightLeg.end[1])} rx="6.2" ry="3.2" fill="#4B5563" />
-                  </g>
-                ) : (
-                  <g>
-                    <g
-                      transform={`translate(${fmt(pose.leftLeg.end[0])}, ${fmt(pose.leftLeg.end[1])}) ${
-                        isHangingFeet ? 'rotate(-16)' : ''
-                      }`}
-                    >
-                      <path d="M -7.4 1.5 C -7.4 -2.2, -3 -3.1, 1.5 -2.1 C 4.4 -1.4, 5.5 1.2, 5.1 3.7 L -7.1 3.7 Z" fill="#4B5563" />
-                      <rect x="-7.3" y="3.1" width="12.6" height="2.1" rx="1" fill="#E5E7EB" />
-                    </g>
-                    <g
-                      transform={`translate(${fmt(pose.rightLeg.end[0])}, ${fmt(pose.rightLeg.end[1])}) ${
-                        isHangingFeet ? 'rotate(16)' : ''
-                      }`}
-                    >
-                      <path d="M -5.1 3.7 C -5.5 1.2, -4.4 -1.4, -1.5 -2.1 C 3 -3.1, 7.4 -2.2, 7.4 1.5 L 7.1 3.7 Z" fill="#4B5563" />
-                      <rect x="-5.3" y="3.1" width="12.6" height="2.1" rx="1" fill="#E5E7EB" />
-                    </g>
-                  </g>
-                )}
-
-                {/* Seamless Neck, Traps, Torso & Arms */}
-                <g fill={`url(#stSkinF_${uid})`}>
-                  <path d={neckTraps} />
-                  <path d={torso.torsoPath} />
-                  <circle cx={fmt(pose.leftShoulder[0])} cy={fmt(pose.leftShoulder[1])} r="6.4" />
-                  <circle cx={fmt(pose.rightShoulder[0])} cy={fmt(pose.rightShoulder[1])} r="6.6" />
-                  <path d={lUpper} />
-                  <circle cx={fmt(pose.leftArm.mid[0])} cy={fmt(pose.leftArm.mid[1])} r="4.0" />
-                  <path d={lFore} />
-                  <g transform={lHand.transform}>
-                    <path d={lHand.path} />
-                  </g>
-                  <path d={rUpper} />
-                  <circle cx={fmt(pose.rightArm.mid[0])} cy={fmt(pose.rightArm.mid[1])} r="4.0" />
-                  <path d={rFore} />
-                  <g transform={rHand.transform}>
-                    <path d={rHand.path} />
-                  </g>
-                </g>
-
-                {/* Sky-Royal Tank Top & Charcoal Training Shorts */}
-                <path d={torso.tankPath} fill={`url(#stTank_${uid})`} />
-                <path d={torso.shortsPath} fill={`url(#stShorts_${uid})`} />
-
-                {/* Subtle Clavicle & Arm Contours */}
-                <g fill="none" stroke="#C87E5E" strokeOpacity="0.26" strokeWidth="0.8" strokeLinecap="round">
-                  <path d={torso.claviclePath} />
-                  <path d={buildInnerMuscleLine(pose.rightArm.root, pose.rightArm.mid, 5.4, 4.0, 1, 0.7, 0.28)} />
-                </g>
-
-                {/* Clean Head & Neat Hair Cap (#374151) */}
-                <g transform={headGeom.transform}>
-                  <path d={headGeom.skullPath} fill={`url(#stSkinF_${uid})`} />
-                  <path d={headGeom.jawShadePath} fill="none" stroke="#C87E5E" strokeOpacity="0.24" strokeWidth="0.7" strokeLinecap="round" />
-                  <path d={headGeom.hairPath} fill="#374151" />
+                <g
+                  transform={`translate(${fmt(pose.rightLeg.end[0])}, ${fmt(pose.rightLeg.end[1])}) ${
+                    geom.isHangingFeet ? 'rotate(10)' : ''
+                  }`}
+                >
+                  <path d="M -5.1 3.7 C -5.5 1.2, -4.4 -1.4, -1.5 -2.1 C 3 -3.1, 7.4 -2.2, 7.4 1.5 L 7.1 3.7 Z" fill="#374151" />
+                  <rect x="-5.3" y="3.0" width="12.6" height="2.1" rx="1" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="0.35" />
+                  <line x1="-2.6" y1="2.0" x2="5.2" y2="2.0" stroke="#2563EB" strokeWidth="0.9" strokeLinecap="round" />
                 </g>
               </g>
-            );
-          })()
+            )}
+
+            {/* Seamless Neck, Traps, Torso & Tapered Arms */}
+            <g fill={`url(#stSkinF_${uid})`}>
+              <path d={geom.neckTraps} />
+              <path d={geom.torso.torsoPath} />
+              <circle cx={fmt(pose.leftShoulder[0])} cy={fmt(pose.leftShoulder[1])} r="6.4" />
+              <circle cx={fmt(pose.rightShoulder[0])} cy={fmt(pose.rightShoulder[1])} r="6.6" />
+              <path d={geom.lUpper} />
+              <circle cx={fmt(pose.leftArm.mid[0])} cy={fmt(pose.leftArm.mid[1])} r="4.0" />
+              <path d={geom.lFore} />
+              <g transform={geom.lHand.transform}>
+                <path d={geom.lHand.path} />
+              </g>
+              <path d={geom.rUpper} />
+              <circle cx={fmt(pose.rightArm.mid[0])} cy={fmt(pose.rightArm.mid[1])} r="4.0" />
+              <path d={geom.rFore} />
+              <g transform={geom.rHand.transform}>
+                <path d={geom.rHand.path} />
+              </g>
+            </g>
+
+            {/* Royal-Sky Tank Top with Side-Contour Shading + Fitted Charcoal Shorts */}
+            <path d={geom.torso.tankPath} fill={`url(#stTank_${uid})`} />
+            {geom.torso.tankSideShadeLeft && (
+              <path d={geom.torso.tankSideShadeLeft} fill="#1E73CE" opacity="0.32" />
+            )}
+            {geom.torso.tankSideShadeRight && (
+              <path d={geom.torso.tankSideShadeRight} fill="#1E73CE" opacity="0.32" />
+            )}
+            <path d={geom.torso.shortsPath} fill={`url(#stShorts_${uid})`} />
+
+            {/* Subtle Clavicle & Arm Contours */}
+            <g fill="none" stroke="#C87E5E" strokeOpacity="0.24" strokeWidth="0.8" strokeLinecap="round">
+              <path d={geom.torso.claviclePath} />
+              <path d={buildInnerMuscleLine(pose.rightArm.root, pose.rightArm.mid, 5.4, 4.0, 1, 0.7, 0.28)} />
+            </g>
+
+            {/* Clean Head & Neat Hair Cap (#1F2937) */}
+            <g transform={geom.headGeom.transform}>
+              <path d={geom.headGeom.skullPath} fill={`url(#stSkinF_${uid})`} />
+              <path d={geom.headGeom.jawShadePath} fill="none" stroke="#C87E5E" strokeOpacity="0.24" strokeWidth="0.7" strokeLinecap="round" />
+              <path d={geom.headGeom.hairPath} fill="#1F2937" />
+            </g>
+          </g>
         ) : (
-          /* ================= SIDE / 3-4 PROFILE FLAT-VECTOR ATHLETE ================= */
-          (() => {
-            const torso = buildSideTorsoGeometry(
-              pose.shoulder,
-              pose.hip,
-              pose.chestDir ?? 1,
-              pose.breath,
-              limScale
-            );
-            const headGeom = buildHeadContours(
-              pose.head,
-              pose.neckBase,
-              pose.headFacing ?? 1,
-              false,
-              limScale
-            );
-            const neckTraps = buildNeckTrapsPath(pose.neckBase, pose.head, limScale);
-
-            // Far-side / Background Limbs (#DC9272 clean depth separation, zero dark outlines)
-            const bThigh = buildSculptedSegmentPath(pose.backLeg.root, pose.backLeg.mid, 7.5 * limScale, 4.8 * limScale, {
-              bulgePos: 0.38,
-              bulgeA: 1.9,
-              bulgeB: 1.2,
-            });
-            const bCalf = buildSculptedSegmentPath(pose.backLeg.mid, pose.backLeg.end, 4.6 * limScale, 2.7 * limScale, {
-              bulgePos: 0.32,
-              bulgeA: 0.9,
-              bulgeB: 1.8,
-            });
-            const bUpper = buildSculptedSegmentPath(pose.backArm.root, pose.backArm.mid, 5.0 * limScale, 3.8 * limScale, {
-              bulgePos: 0.4,
-              bulgeA: 1.2,
-              bulgeB: 1.0,
-            });
-            const bFore = buildSculptedSegmentPath(pose.backArm.mid, pose.backArm.end, 3.6 * limScale, 2.4 * limScale, {
-              bulgePos: 0.32,
-              bulgeA: 1.0,
-              bulgeB: 0.7,
-            });
-            const bSneaker = buildSneakerGeometry(
-              pose.backLeg.end,
-              pose.backSneaker?.angle ?? 0,
-              pose.backSneaker?.facing ?? 1,
-              pose.backSneaker?.scale ?? 0.9
-            );
-            const bHand = buildHandGeometry(
-              pose.backArm.end,
-              pose.backHandAngle ?? 0,
-              pose.backHandStyle ?? 'fist',
-              pose.backHandFacing ?? pose.headFacing ?? 1,
-              limScale
-            );
-
-            // Near-side / Foreground Limbs (#EFA989 natural warm flat skin)
-            const fThigh = buildSculptedSegmentPath(pose.frontLeg.root, pose.frontLeg.mid, 8.1 * limScale, 5.1 * limScale, {
-              bulgePos: 0.38,
-              bulgeA: 2.2,
-              bulgeB: 1.4,
-            });
-            const fCalf = buildSculptedSegmentPath(pose.frontLeg.mid, pose.frontLeg.end, 4.9 * limScale, 2.8 * limScale, {
-              bulgePos: 0.32,
-              bulgeA: 1.0,
-              bulgeB: 2.1,
-            });
-            const fUpper = buildSculptedSegmentPath(pose.frontArm.root, pose.frontArm.mid, 5.4 * limScale, 4.0 * limScale, {
-              bulgePos: 0.4,
-              bulgeA: 1.5,
-              bulgeB: 1.2,
-            });
-            const fFore = buildSculptedSegmentPath(pose.frontArm.mid, pose.frontArm.end, 3.9 * limScale, 2.5 * limScale, {
-              bulgePos: 0.32,
-              bulgeA: 1.1,
-              bulgeB: 0.8,
-            });
-            const fSneaker = buildSneakerGeometry(
-              pose.frontLeg.end,
-              pose.frontSneaker?.angle ?? 0,
-              pose.frontSneaker?.facing ?? 1,
-              pose.frontSneaker?.scale ?? 0.96
-            );
-            const fHand = buildHandGeometry(
-              pose.frontArm.end,
-              pose.frontHandAngle ?? 0,
-              pose.frontHandStyle ?? 'fist',
-              pose.frontHandFacing ?? pose.headFacing ?? 1,
-              limScale
-            );
-
-            return (
-              <g>
-                {/* LAYER A: Far-Side / Background Limbs (#DC9272) */}
-                <g>
-                  <g fill={`url(#stSkinB_${uid})`}>
-                    <path d={bThigh} />
-                    <circle cx={fmt(pose.backLeg.mid[0])} cy={fmt(pose.backLeg.mid[1])} r={fmt(4.6 * limScale)} />
-                    <path d={bCalf} />
-                    <path d={bUpper} />
-                    <circle cx={fmt(pose.backArm.mid[0])} cy={fmt(pose.backArm.mid[1])} r={fmt(3.7 * limScale)} />
-                    <path d={bFore} />
-                    <g transform={bHand.transform}>
-                      <path d={bHand.path} />
-                    </g>
-                  </g>
-                  <g transform={bSneaker.transform}>
-                    <path d={bSneaker.upperPath} fill="#374151" />
-                    <path d={bSneaker.solePath} fill="#CBD5E1" />
-                  </g>
-                </g>
-
-                {/* LAYER B: Seamless Neck + Torso + Sky-Royal Tank + Head */}
-                <g fill={`url(#stSkinF_${uid})`}>
-                  <path d={neckTraps} />
-                  <path d={torso.torsoPath} />
-                </g>
-                <path d={torso.tankPath} fill={`url(#stTank_${uid})`} />
-                <path d={torso.tankSeamPath} fill="none" stroke="#257DC5" strokeOpacity="0.45" strokeWidth="0.9" strokeLinecap="round" />
-                <path d={torso.shortsPath} fill={`url(#stShorts_${uid})`} />
-
-                <g transform={headGeom.transform}>
-                  <path d={headGeom.skullPath} fill={`url(#stSkinF_${uid})`} />
-                  <path d={headGeom.jawShadePath} fill="none" stroke="#C87E5E" strokeOpacity="0.24" strokeWidth="0.7" strokeLinecap="round" />
-                  <path d={headGeom.hairPath} fill="#374151" />
-                </g>
-
-                {/* LAYER C: Foreground Leg + Shorts Cuff + Clean Athletic Sneaker */}
-                <g fill={`url(#stSkinF_${uid})`}>
-                  <path d={fThigh} />
-                  <circle cx={fmt(pose.frontLeg.mid[0])} cy={fmt(pose.frontLeg.mid[1])} r={fmt(4.9 * limScale)} />
-                  <path d={fCalf} />
-                </g>
-                <path d={torso.shortsPath} fill={`url(#stShorts_${uid})`} />
-
-                <g transform={fSneaker.transform}>
-                  <path d={fSneaker.upperPath} fill="#4B5563" />
-                  <path d={fSneaker.solePath} fill="#E5E7EB" />
-                  <line x1="-2.5" y1="2.2" x2="7.0" y2="2.2" stroke="#3B9EE8" strokeWidth="0.9" strokeLinecap="round" />
-                </g>
-
-                {/* LAYER D: Foreground Shoulder + Arm + Hand */}
-                <g fill={`url(#stSkinF_${uid})`}>
-                  <circle cx={fmt(pose.shoulder[0])} cy={fmt(pose.shoulder[1])} r={fmt(5.9 * limScale)} />
-                  <path d={fUpper} />
-                  <circle cx={fmt(pose.frontArm.mid[0])} cy={fmt(pose.frontArm.mid[1])} r={fmt(3.9 * limScale)} />
-                  <path d={fFore} />
-                  <g transform={fHand.transform}>
-                    <path d={fHand.path} />
-                  </g>
-                </g>
-
-                {/* Subtle Warm Flat-Vector Inner Contours */}
-                <g fill="none" stroke="#C87E5E" strokeOpacity="0.25" strokeWidth="0.8" strokeLinecap="round">
-                  <path d={buildInnerMuscleLine(pose.frontLeg.root, pose.frontLeg.mid, 7.8 * limScale, 4.9 * limScale, 1, 0.9, 0.25)} />
-                  <path d={buildInnerMuscleLine(pose.frontLeg.mid, pose.frontLeg.end, 4.8 * limScale, 2.8 * limScale, -1, 0.9, 0.24)} />
-                  <path d={buildInnerMuscleLine(pose.frontArm.root, pose.frontArm.mid, 5.2 * limScale, 3.9 * limScale, -1, 0.6, 0.24)} />
-                </g>
-
-                {/* Crisp Soft Light Highlight along sunlit top contour */}
-                <g fill="none" stroke="#FCE1D2" strokeOpacity="0.45" strokeWidth="0.85" strokeLinecap="round">
-                  <path d={buildLimbRimStroke(pose.frontLeg.root, pose.frontLeg.mid, 7.8 * limScale, 4.9 * limScale, 1, 1.9, 0.38)} />
-                  <path d={buildLimbRimStroke(pose.frontArm.root, pose.frontArm.mid, 5.2 * limScale, 3.9 * limScale, 1, 1.3, 0.4)} />
+          /* ================= SIDE / 3-4 PROFILE STRICT 2.5D ATHLETE ================= */
+          <g>
+            {/* LAYER 1: Far-Side / Background Limbs (#D68D6D skin, #334155 sneaker) */}
+            <g>
+              <g fill={`url(#stSkinB_${uid})`}>
+                <path d={geom.bThigh} />
+                <circle cx={fmt(pose.backLeg.mid[0])} cy={fmt(pose.backLeg.mid[1])} r={fmt(4.6 * limScale)} />
+                <path d={geom.bCalf} />
+                <path d={geom.bUpper} />
+                <circle cx={fmt(pose.backArm.mid[0])} cy={fmt(pose.backArm.mid[1])} r={fmt(3.7 * limScale)} />
+                <path d={geom.bFore} />
+                <g transform={geom.bHand.transform}>
+                  <path d={geom.bHand.path} />
                 </g>
               </g>
-            );
-          })()
+              <g transform={geom.bSneaker.transform}>
+                <path d={geom.bSneaker.upperPath} fill="#334155" />
+                <path d={geom.bSneaker.solePath} fill="#E2E8F0" />
+                {geom.bSneaker.accentPath && (
+                  <path d={geom.bSneaker.accentPath} fill="none" stroke="#2563EB" strokeOpacity="0.65" strokeWidth="0.8" strokeLinecap="round" />
+                )}
+              </g>
+            </g>
+
+            {/* LAYER 2: Back Equipment Props (between far limb and torso!) */}
+            {backProps.map((prop, idx) =>
+              prop.type === 'dumbbell' ? (
+                <StudioDumbbellProp key={`bp-${idx}`} {...prop} />
+              ) : prop.type === 'plate' ? (
+                <StudioPlateProp key={`bp-${idx}`} {...prop} />
+              ) : null
+            )}
+
+            {/* LAYER 3: Seamless Neck + Torso + Royal-Sky Tank + Head & Hair */}
+            <g fill={`url(#stSkinF_${uid})`}>
+              <path d={geom.neckTraps} />
+              <path d={geom.torso.torsoPath} />
+            </g>
+            <path d={geom.torso.tankPath} fill={`url(#stTank_${uid})`} />
+            {geom.torso.tankShadePath && (
+              <path d={geom.torso.tankShadePath} fill="#1E73CE" opacity="0.28" />
+            )}
+            <path d={geom.torso.tankSeamPath} fill="none" stroke="#1D6FD1" strokeOpacity="0.4" strokeWidth="0.85" strokeLinecap="round" />
+            <path d={geom.torso.shortsPath} fill="#111827" />
+
+            <g transform={geom.headGeom.transform}>
+              <path d={geom.headGeom.skullPath} fill={`url(#stSkinF_${uid})`} />
+              <path d={geom.headGeom.jawShadePath} fill="none" stroke="#C87E5E" strokeOpacity="0.24" strokeWidth="0.7" strokeLinecap="round" />
+              <path d={geom.headGeom.hairPath} fill="#1F2937" />
+            </g>
+
+            {/* LAYER 4: Near-Side Leg + Fitted Charcoal Shorts Cuff + Modern Sneaker */}
+            <g fill={`url(#stSkinF_${uid})`}>
+              <path d={geom.fThigh} />
+              <circle cx={fmt(pose.frontLeg.mid[0])} cy={fmt(pose.frontLeg.mid[1])} r={fmt(5.0 * limScale)} />
+              <path d={geom.fCalf} />
+            </g>
+            <path d={geom.torso.shortsPath} fill={`url(#stShorts_${uid})`} />
+
+            <g transform={geom.fSneaker.transform}>
+              <path d={geom.fSneaker.upperPath} fill="#374151" />
+              <path d={geom.fSneaker.solePath} fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="0.35" />
+              {geom.fSneaker.accentPath && (
+                <path d={geom.fSneaker.accentPath} fill="none" stroke="#2563EB" strokeWidth="0.95" strokeLinecap="round" />
+              )}
+            </g>
+
+            {/* LAYER 5: Near-Side Shoulder + Tapered Arm + Contoured Hand */}
+            <g fill={`url(#stSkinF_${uid})`}>
+              <circle cx={fmt(pose.shoulder[0])} cy={fmt(pose.shoulder[1])} r={fmt(6.0 * limScale)} />
+              <path d={geom.fUpper} />
+              <circle cx={fmt(pose.frontArm.mid[0])} cy={fmt(pose.frontArm.mid[1])} r={fmt(4.0 * limScale)} />
+              <path d={geom.fFore} />
+              <g transform={geom.fHand.transform}>
+                <path d={geom.fHand.path} />
+              </g>
+            </g>
+
+            {/* Subtle Warm Flat-Vector Inner Contours */}
+            <g fill="none" stroke="#C87E5E" strokeOpacity="0.24" strokeWidth="0.8" strokeLinecap="round">
+              <path d={buildInnerMuscleLine(pose.frontLeg.root, pose.frontLeg.mid, 7.8 * limScale, 4.9 * limScale, 1, 0.9, 0.25)} />
+              <path d={buildInnerMuscleLine(pose.frontLeg.mid, pose.frontLeg.end, 4.8 * limScale, 2.8 * limScale, -1, 0.9, 0.24)} />
+              <path d={buildInnerMuscleLine(pose.frontArm.root, pose.frontArm.mid, 5.2 * limScale, 3.9 * limScale, -1, 0.6, 0.24)} />
+            </g>
+
+            {/* Crisp Soft Light Highlight along sunlit top contour */}
+            <g fill="none" stroke="#FCE1D2" strokeOpacity="0.45" strokeWidth="0.85" strokeLinecap="round">
+              <path d={buildLimbRimStroke(pose.frontLeg.root, pose.frontLeg.mid, 7.8 * limScale, 4.9 * limScale, 1, 1.9, 0.38)} />
+              <path d={buildLimbRimStroke(pose.frontArm.root, pose.frontArm.mid, 5.2 * limScale, 3.9 * limScale, 1, 1.3, 0.4)} />
+            </g>
+          </g>
         )}
 
-        {/* 6. CLEAN CORAL-RED TARGET MUSCLE TINT (#EF4444 at crisp low opacity — NO neon halo) */}
-        <g pointerEvents="none">
+        {/* 6. ZERO-OVERFLOW CLIPPED TARGET MUSCLE HIGHLIGHTS (#EF4444 strictly inside bodyClip) */}
+        <g clipPath={`url(#bodyClip_${uid})`} pointerEvents="none">
           {(pose.muscles || []).map((m, idx) => {
             const intensity = clamp(act * (m.weight ?? 1), 0, 1);
-            const opacity = clamp(0.14 + intensity * 0.28, 0.14, 0.42);
-            const scale = 0.96 + intensity * 0.05;
+            const opacity = clamp(0.18 + intensity * 0.18, 0.18, 0.36);
+            const scale = 0.96 + intensity * 0.04;
             const shape = buildAnatomicalMuscleShape(m.id, m.rx, m.ry);
             return (
               <g
@@ -1100,7 +1157,7 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
                     d={d}
                     fill="none"
                     stroke="#DC2626"
-                    strokeOpacity="0.4"
+                    strokeOpacity="0.35"
                     strokeWidth="0.55"
                     strokeLinecap="round"
                   />

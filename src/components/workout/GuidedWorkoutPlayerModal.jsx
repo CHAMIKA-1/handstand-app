@@ -13,6 +13,7 @@ import {
   Plus,
   SkipBack,
   SkipForward,
+  Sparkles,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -555,6 +556,11 @@ export function GuidedWorkoutPlayerModal({
   };
 
   const sinhalaSub = getExerciseSubtitle(currentItem.id);
+  const coachingCueText =
+    sinhalaSub ||
+    currentItem.cue ||
+    currentItem.notes ||
+    t('v83.defaultCue');
   const compactMetaLine =
     mode === 'strength'
       ? `${t('v6.setOf', { current: activeSetIdx + 1, total: totalSets })}${
@@ -827,9 +833,29 @@ export function GuidedWorkoutPlayerModal({
             </div>
 
             {/* BOTTOM 50%: Pure White Zero-Clutter Focal Controls */}
-            <div className="flex-1 basis-1/2 min-h-0 bg-white px-6 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] flex flex-col justify-between">
-              {/* 1. Exercise Title + ? Icon + Clean Single Metadata Line */}
+            <div className="flex-1 basis-1/2 min-h-0 bg-white px-6 pt-3.5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] flex flex-col justify-between">
+              {/* 1. Live 1-Line Coaching Cue Pill + Exercise Title + Single Metadata Line */}
               <div className="text-center space-y-1">
+                {coachingCueText && (
+                  <div className="flex justify-center mb-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFormModalTarget({
+                          id: currentItem.id,
+                          name: currentItem.name,
+                          animationType: currentItem.animationType,
+                          gearBadge: currentItem.animGearBadge || currentItem.gearBadge,
+                        })
+                      }
+                      aria-label={t('v6.watchForm')}
+                      className="max-w-full inline-flex items-center gap-1.5 bg-[#F0F6FF] hover:bg-[#E0EEFF] border border-[#DBEAFE] text-[#1E40AF] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30"
+                    >
+                      <Sparkles size={14} strokeWidth={2.2} className="shrink-0 text-[#0D5BFF]" />
+                      <span className="truncate">{coachingCueText}</span>
+                    </button>
+                  </div>
+                )}
                 <div className="flex items-center justify-center gap-1.5">
                   <h2 className="text-xl font-extrabold text-[#111827] tracking-tight leading-tight">
                     {currentItem.name}

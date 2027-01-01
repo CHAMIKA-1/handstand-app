@@ -116,6 +116,7 @@ export const STRENGTH_LEGS_RECOVERY_PRO_POSES = {
             tier: 'heavy',
             orientation: 'vertical',
             angle: 0,
+            showGripCap: false,
           },
         ],
       };
@@ -417,6 +418,7 @@ export const STRENGTH_LEGS_RECOVERY_PRO_POSES = {
             tier: 'heavy',
             orientation: 'horizontal',
             angle: lerp(4, -22, rep),
+            showGripCap: false,
           },
         ],
       };
@@ -510,6 +512,7 @@ export const STRENGTH_LEGS_RECOVERY_PRO_POSES = {
             tier: 'heavy',
             orientation: 'vertical',
             angle: 0,
+            showGripCap: false,
           },
         ],
       };
@@ -740,8 +743,8 @@ export const STRENGTH_LEGS_RECOVERY_PRO_POSES = {
 
       const leftAnkle = [142, 174 - leftLift * 18];
       const rightAnkle = [178, 174 - rightLift * 18];
-      const leftLeg = solveTwoBoneIK(leftHip, leftAnkle, 35, 33, -1);
-      const rightLeg = solveTwoBoneIK(rightHip, rightAnkle, 35, 33, 1);
+      const leftLeg = solveTwoBoneIK(leftHip, leftAnkle, 34.2, 32.6, 1);
+      const rightLeg = solveTwoBoneIK(rightHip, rightAnkle, 34.2, 32.6, -1);
 
       // Free left arm counter-balances slightly off hip; right arm grips heavy 13 kg dumbbell
       const leftArm = solveTwoBoneIK(leftShoulder, [120, 105], 26.5, 25, 1);

@@ -322,8 +322,8 @@ export function buildSculptedSegmentPath(a, b, rStart, rEnd, opts = {}) {
   const bulgeA = opts.bulgeA ?? 1.4;
   const bulgeB = opts.bulgeB ?? 0.9;
   const taperT = opts.taperT ?? 0.78;
-  const capStart = opts.capStart ?? 0.72;
-  const capEnd = opts.capEnd ?? 0.72;
+  const capStart = opts.capStart ?? 0.82;
+  const capEnd = opts.capEnd ?? 0.82;
 
   const sA = [a[0] + nx * rStart, a[1] + ny * rStart];
   const sB = [a[0] - nx * rStart, a[1] - ny * rStart];
@@ -336,8 +336,8 @@ export function buildSculptedSegmentPath(a, b, rStart, rEnd, opts = {}) {
     a[1] + uy * (len * bulgePos) + ny * (midR + bulgeA),
   ];
   const c2A = [
-    a[0] + ux * (len * taperT) + nx * (lerp(rStart, rEnd, taperT) + bulgeA * 0.2),
-    a[1] + uy * (len * taperT) + ny * (lerp(rStart, rEnd, taperT) + bulgeA * 0.2),
+    a[0] + ux * (len * taperT) + nx * (lerp(rStart, rEnd, taperT) + bulgeA * 0.18),
+    a[1] + uy * (len * taperT) + ny * (lerp(rStart, rEnd, taperT) + bulgeA * 0.18),
   ];
 
   const c1B = [
@@ -345,8 +345,8 @@ export function buildSculptedSegmentPath(a, b, rStart, rEnd, opts = {}) {
     a[1] + uy * (len * bulgePos) - ny * (midR + bulgeB),
   ];
   const c2B = [
-    a[0] + ux * (len * taperT) - nx * (lerp(rStart, rEnd, taperT) + bulgeB * 0.2),
-    a[1] + uy * (len * taperT) - ny * (lerp(rStart, rEnd, taperT) + bulgeB * 0.2),
+    a[0] + ux * (len * taperT) - nx * (lerp(rStart, rEnd, taperT) + bulgeB * 0.18),
+    a[1] + uy * (len * taperT) - ny * (lerp(rStart, rEnd, taperT) + bulgeB * 0.18),
   ];
 
   const endCap = [b[0] + ux * (rEnd * capEnd), b[1] + uy * (rEnd * capEnd)];
@@ -360,6 +360,67 @@ export function buildSculptedSegmentPath(a, b, rStart, rEnd, opts = {}) {
     `Q ${fmt(startCap[0])} ${fmt(startCap[1])}, ${fmt(sA[0])} ${fmt(sA[1])}`,
     'Z',
   ].join(' ');
+}
+
+/**
+ * V8.3 Pro Anatomical Tapered Limb Helper.
+ * Generates sculpted flat-vector upperArm, forearm, thigh, and calf silhouettes
+ * with organic deltoid/bicep/quad/gastrocnemius tapering and seamless rounded joint overlaps.
+ */
+export function buildTaperedLimbPath(a, b, limbType = 'upperArm', scale = 1, side = 1) {
+  const s = scale || 1;
+  const flip = side < 0;
+
+  if (limbType === 'thigh') {
+    const bulgeA = (flip ? 1.55 : 2.35) * s;
+    const bulgeB = (flip ? 2.35 : 1.55) * s;
+    return buildSculptedSegmentPath(a, b, 8.2 * s, 5.1 * s, {
+      bulgePos: 0.36,
+      bulgeA,
+      bulgeB,
+      taperT: 0.8,
+      capStart: 0.9,
+      capEnd: 0.88,
+    });
+  }
+
+  if (limbType === 'calf') {
+    const bulgeA = (flip ? 2.15 : 0.85) * s;
+    const bulgeB = (flip ? 0.85 : 2.15) * s;
+    return buildSculptedSegmentPath(a, b, 5.0 * s, 2.75 * s, {
+      bulgePos: 0.3,
+      bulgeA,
+      bulgeB,
+      taperT: 0.72,
+      capStart: 0.86,
+      capEnd: 0.78,
+    });
+  }
+
+  if (limbType === 'forearm') {
+    const bulgeA = (flip ? 0.85 : 1.25) * s;
+    const bulgeB = (flip ? 1.25 : 0.85) * s;
+    return buildSculptedSegmentPath(a, b, 4.05 * s, 2.55 * s, {
+      bulgePos: 0.28,
+      bulgeA,
+      bulgeB,
+      taperT: 0.74,
+      capStart: 0.86,
+      capEnd: 0.76,
+    });
+  }
+
+  // Default: 'upperArm' (broader deltoid/bicep tapering cleanly to elbow)
+  const bulgeA = (flip ? 1.15 : 1.65) * s;
+  const bulgeB = (flip ? 1.65 : 1.15) * s;
+  return buildSculptedSegmentPath(a, b, 5.65 * s, 4.05 * s, {
+    bulgePos: 0.38,
+    bulgeA,
+    bulgeB,
+    taperT: 0.78,
+    capStart: 0.9,
+    capEnd: 0.86,
+  });
 }
 
 /**
@@ -518,22 +579,34 @@ export function buildSideTorsoGeometry(shoulder, hip, chestDir = 1, breath = 0, 
     'Z',
   ].join(' ');
 
-  // Subtle athletic tank rib seam line
-  const seamStart = pt(0.82, 1.4 * s);
-  const seamMid = pt(0.5, 0.2 * s);
-  const seamEnd = pt(0.16, 0.4 * s);
+  // Subtle athletic tank rib side-contour shading
+  const seamStart = pt(0.84, 0.8 * s);
+  const seamMid = pt(0.5, -0.8 * s);
+  const seamEnd = pt(0.14, -0.4 * s);
   const tankSeamPath = `M ${fmt(seamStart[0])} ${fmt(seamStart[1])} Q ${fmt(seamMid[0])} ${fmt(seamMid[1])}, ${fmt(seamEnd[0])} ${fmt(seamEnd[1])}`;
 
-  const shortTopF = pt(0.14, waistFront + 0.55 * s);
-  const shortTopB = pt(0.14, -(waistBack + 0.9 * s));
-  const shortBotF = pt(-0.18, hipFrontW * 0.78);
-  const shortBotB = pt(-0.18, -(gluteW * 0.8));
+  const tankShadePath = [
+    `M ${fmt(seamStart[0])} ${fmt(seamStart[1])}`,
+    `Q ${fmt(seamMid[0])} ${fmt(seamMid[1])}, ${fmt(seamEnd[0])} ${fmt(seamEnd[1])}`,
+    `L ${fmt(tankHemB[0])} ${fmt(tankHemB[1])}`,
+    `C ${fmt(lowBack[0])} ${fmt(lowBack[1])}, ${fmt(latPeak[0])} ${fmt(latPeak[1])}, ${fmt(tankTopB[0])} ${fmt(tankTopB[1])}`,
+    'Z',
+  ].join(' ');
+
+  // Generously fitted training shorts covering pelvis & upper hip cleanly (zero skin wedges)
+  const shortTopF = pt(0.16, waistFront + 0.9 * s);
+  const shortTopB = pt(0.16, -(waistBack + 1.15 * s));
+  const shortPelvisF = pt(-0.04, hipFrontW + 1.1 * s);
+  const shortGluteB = pt(-0.02, -(gluteW + 0.9 * s));
+  const shortBotF = pt(-0.24, hipFrontW * 0.94);
+  const shortBotB = pt(-0.24, -(gluteW * 0.94));
+  const shortBottomMid = pt(-0.21, 0);
   const shortsPath = [
     `M ${fmt(shortTopF[0])} ${fmt(shortTopF[1])}`,
-    `L ${fmt(pelvisF[0])} ${fmt(pelvisF[1])}`,
+    `L ${fmt(shortPelvisF[0])} ${fmt(shortPelvisF[1])}`,
     `L ${fmt(shortBotF[0])} ${fmt(shortBotF[1])}`,
-    `Q ${fmt(pelvisBottom[0])} ${fmt(pelvisBottom[1])}, ${fmt(shortBotB[0])} ${fmt(shortBotB[1])}`,
-    `L ${fmt(glutePeak[0])} ${fmt(glutePeak[1])}`,
+    `Q ${fmt(shortBottomMid[0])} ${fmt(shortBottomMid[1])}, ${fmt(shortBotB[0])} ${fmt(shortBotB[1])}`,
+    `L ${fmt(shortGluteB[0])} ${fmt(shortGluteB[1])}`,
     `L ${fmt(shortTopB[0])} ${fmt(shortTopB[1])}`,
     'Z',
   ].join(' ');
@@ -547,6 +620,7 @@ export function buildSideTorsoGeometry(shoulder, hip, chestDir = 1, breath = 0, 
     torsoPath,
     tankPath,
     tankSeamPath,
+    tankShadePath,
     shortsPath,
     rimPath,
   };
@@ -617,6 +691,12 @@ export function buildFrontTorsoGeometry(lShoulder, rShoulder, lHip, rHip, breath
     'Z',
   ].join(' ');
 
+  // Subtle side-contour tank shading along outer ribcage
+  const lShadeIn = pt(0.55, -(sHalf * 0.52));
+  const rShadeIn = pt(0.55, sHalf * 0.52);
+  const tankSideShadeLeft = `M ${fmt(lStrapOut[0])} ${fmt(lStrapOut[1])} Q ${fmt(lArmpit[0])} ${fmt(lArmpit[1])}, ${fmt(lWaist[0])} ${fmt(lWaist[1])} L ${fmt(lHem[0])} ${fmt(lHem[1])} L ${fmt(pt(0.12, -(hHalf * 0.62))[0])} ${fmt(pt(0.12, -(hHalf * 0.62))[1])} Q ${fmt(lShadeIn[0])} ${fmt(lShadeIn[1])}, ${fmt(lStrapOut[0])} ${fmt(lStrapOut[1])} Z`;
+  const tankSideShadeRight = `M ${fmt(rStrapOut[0])} ${fmt(rStrapOut[1])} Q ${fmt(rArmpit[0])} ${fmt(rArmpit[1])}, ${fmt(rWaist[0])} ${fmt(rWaist[1])} L ${fmt(rHem[0])} ${fmt(rHem[1])} L ${fmt(pt(0.12, hHalf * 0.62)[0])} ${fmt(pt(0.12, hHalf * 0.62)[1])} Q ${fmt(rShadeIn[0])} ${fmt(rShadeIn[1])}, ${fmt(rStrapOut[0])} ${fmt(rStrapOut[1])} Z`;
+
   // Collarbone & sternum illustrated linework
   const lClavA = pt(0.97, -(sHalf * 0.54));
   const lClavB = pt(0.93, -3);
@@ -624,26 +704,32 @@ export function buildFrontTorsoGeometry(lShoulder, rShoulder, lHip, rHip, breath
   const rClavB = pt(0.93, 3);
   const claviclePath = `M ${fmt(lClavA[0])} ${fmt(lClavA[1])} Q ${fmt((lClavA[0] + lClavB[0]) * 0.5)} ${fmt(lClavA[1] + 1.5)}, ${fmt(lClavB[0])} ${fmt(lClavB[1])} M ${fmt(rClavA[0])} ${fmt(rClavA[1])} Q ${fmt((rClavA[0] + rClavB[0]) * 0.5)} ${fmt(rClavA[1] + 1.5)}, ${fmt(rClavB[0])} ${fmt(rClavB[1])}`;
 
-  const lLegOut = pt(-0.34, -(hHalf * 1.15));
-  const rLegOut = pt(-0.34, hHalf * 1.15);
-  const lLegIn = pt(-0.34, -(hHalf * 0.14));
-  const rLegIn = pt(-0.34, hHalf * 0.14);
+  // Neatly fitted charcoal training shorts covering entire hip/pelvis & upper thighs (ZERO protruding skin wedges)
+  const lShortWaist = pt(0.15, -(hHalf * 1.08));
+  const rShortWaist = pt(0.15, hHalf * 1.08);
+  const lShortHip = pt(-0.04, -(hHalf * 1.28));
+  const rShortHip = pt(-0.04, hHalf * 1.28);
+  const lLegOut = pt(-0.36, -(hHalf * 1.26));
+  const rLegOut = pt(-0.36, hHalf * 1.26);
+  const lLegIn = pt(-0.36, -(hHalf * 0.12));
+  const rLegIn = pt(-0.36, hHalf * 0.12);
   const shortsPath = [
-    `M ${fmt(lHem[0])} ${fmt(lHem[1])}`,
-    `L ${fmt(rHem[0])} ${fmt(rHem[1])}`,
-    `L ${fmt(rPelvis[0])} ${fmt(rPelvis[1])}`,
-    `L ${fmt(rLegOut[0])} ${fmt(rLegOut[1])}`,
+    `M ${fmt(lShortWaist[0])} ${fmt(lShortWaist[1])}`,
+    `L ${fmt(rShortWaist[0])} ${fmt(rShortWaist[1])}`,
+    `Q ${fmt(rShortHip[0])} ${fmt(rShortHip[1])}, ${fmt(rLegOut[0])} ${fmt(rLegOut[1])}`,
     `L ${fmt(rLegIn[0])} ${fmt(rLegIn[1])}`,
     `L ${fmt(crotch[0])} ${fmt(crotch[1])}`,
     `L ${fmt(lLegIn[0])} ${fmt(lLegIn[1])}`,
     `L ${fmt(lLegOut[0])} ${fmt(lLegOut[1])}`,
-    `L ${fmt(lPelvis[0])} ${fmt(lPelvis[1])}`,
+    `Q ${fmt(lShortHip[0])} ${fmt(lShortHip[1])}, ${fmt(lShortWaist[0])} ${fmt(lShortWaist[1])}`,
     'Z',
   ].join(' ');
 
   return {
     torsoPath,
     tankPath,
+    tankSideShadeLeft,
+    tankSideShadeRight,
     shortsPath,
     claviclePath,
   };
@@ -683,14 +769,16 @@ export function buildHeadContours(headCenter, neckBase, facingDir = 1, isFront =
 
 /**
  * Crisp sculpted athletic trainer/sneaker silhouette anchored at ankle.
+ * Features charcoal upper, clean #F8FAFC midsole, and modern #2563EB accent stripe.
  */
 export function buildSneakerGeometry(ankle, angleDeg = 0, facingDir = 1, scale = 1) {
   const sx = (facingDir >= 0 ? 1 : -1) * scale;
   return {
     transform: `translate(${fmt(ankle[0])}, ${fmt(ankle[1])}) rotate(${fmt(angleDeg)}) scale(${fmt(sx)}, ${fmt(scale)})`,
     upperPath:
-      'M -5.2 -2.0 L 2.2 -2.4 C 5.6 -1.2, 9.2 -0.1, 11.0 1.6 C 11.8 2.4, 11.4 4.1, 9.8 4.3 L -5.0 4.3 C -6.4 4.1, -6.6 1.2, -5.2 -2.0 Z',
-    solePath: 'M -6.0 3.1 L 11.0 3.1 C 11.2 4.5, 10.2 5.1, 9.2 5.1 L -5.2 5.1 C -6.2 5.1, -6.4 4.1, -6.0 3.1 Z',
+      'M -5.2 -2.1 L 2.2 -2.4 C 5.6 -1.2, 9.2 -0.1, 11.1 1.6 C 11.8 2.4, 11.4 4.1, 9.8 4.3 L -5.0 4.3 C -6.4 4.1, -6.6 1.2, -5.2 -2.1 Z',
+    solePath: 'M -6.0 3.0 L 11.1 3.0 C 11.3 4.5, 10.3 5.2, 9.2 5.2 L -5.2 5.2 C -6.2 5.2, -6.4 4.1, -6.0 3.0 Z',
+    accentPath: 'M -2.6 1.9 Q 2.2 1.1, 7.6 2.1',
   };
 }
 

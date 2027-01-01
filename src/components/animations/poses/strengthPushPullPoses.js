@@ -423,8 +423,9 @@ export const STRENGTH_PUSH_PULL_PRO_POSES = {
       const rightShoulder = [181, 64 - breath * 0.5];
       const head = [160, 44 - breath * 0.5];
 
-      const leftLeg = solveTwoBoneIK(leftHip, leftAnkle, 34, 32, -1);
-      const rightLeg = solveTwoBoneIK(rightHip, rightAnkle, 34, 32, 1);
+      // Clean straight athletic standing stance (zero knock-kneed inward bend)
+      const leftLeg = solveTwoBoneIK(leftHip, leftAnkle, 33.2, 31.8, 1);
+      const rightLeg = solveTwoBoneIK(rightHip, rightAnkle, 33.2, 31.8, -1);
 
       const leftHandTarget = [
         lerp(116, 141, rep),
@@ -527,8 +528,8 @@ export const STRENGTH_PUSH_PULL_PRO_POSES = {
       const rightShoulder = [181, 60 - breath * 0.5];
       const head = [160, 39 - breath * 0.5];
 
-      const leftLeg = solveTwoBoneIK(leftHip, leftAnkle, 35, 33, -1);
-      const rightLeg = solveTwoBoneIK(rightHip, rightAnkle, 35, 33, 1);
+      const leftLeg = solveTwoBoneIK(leftHip, leftAnkle, 34.2, 32.6, 1);
+      const rightLeg = solveTwoBoneIK(rightHip, rightAnkle, 34.2, 32.6, -1);
 
       const leftHandTarget = [129, 108];
       const leftArm = solveTwoBoneIK(leftShoulder, leftHandTarget, 26.5, 25, 1);
@@ -610,26 +611,29 @@ export const STRENGTH_PUSH_PULL_PRO_POSES = {
       const inertia = tempo.inertia || 0;
       const breath = tempo.breath;
 
-      const frontAnkle = [168, 172];
-      const backAnkle = [154, 172];
-      const hip = [158, 108];
-      const shoulder = [160, 62 - breath * 0.5];
-      const head = [166, 43 - breath * 0.5];
+      // Upright athletic standing stance with balanced soft knees & clean far-leg offset
+      const frontAnkle = [165, 172];
+      const backAnkle = [145, 172];
+      const hip = [158, 106];
+      const backHip = [151, 106];
+      const shoulder = [160, 60 - breath * 0.4];
+      const head = [165, 41 - breath * 0.4];
 
-      const frontLeg = solveTwoBoneIK(hip, frontAnkle, 35, 33, -1);
-      const backLeg = solveTwoBoneIK([hip[0] - 5, hip[1] - 1], backAnkle, 35, 33, -1);
+      const frontLeg = solveTwoBoneIK(hip, frontAnkle, 34.2, 32.8, -1);
+      const backLeg = solveTwoBoneIK(backHip, backAnkle, 34.2, 32.8, -1);
 
       // Forearm hinges cleanly behind skull while elbows remain vertically pinned beside ears!
       const frontHandTarget = [
-        lerp(160, 141, rep),
-        lerp(18, 56, rep) + inertia * 1.1,
+        lerp(159, 141, rep),
+        lerp(21, 55, rep) + inertia * 1.0,
       ];
       const backHandTarget = [frontHandTarget[0] - 4, frontHandTarget[1] - 1];
 
-      const frontArm = solveTwoBoneIK(shoulder, frontHandTarget, 24, 22, 1);
-      const backArm = solveTwoBoneIK([shoulder[0] - 4, shoulder[1]], backHandTarget, 24, 22, 1);
+      const frontArm = solveTwoBoneIK(shoulder, frontHandTarget, 23.5, 22, 1);
+      const backArm = solveTwoBoneIK([shoulder[0] - 4, shoulder[1]], backHandTarget, 23.5, 22, 1);
 
-      const tricepPt = vecLerp(shoulder, frontArm.mid, 0.54);
+      const tricepPt = vecLerp(shoulder, frontArm.mid, 0.52);
+      const foreAngleDeg = deg(angleOf(frontArm.mid, frontArm.end));
 
       return {
         view: 'side',
@@ -648,24 +652,24 @@ export const STRENGTH_PUSH_PULL_PRO_POSES = {
         frontHandStyle: 'fist',
         backHandStyle: 'fist',
         frontSneaker: { angle: 0, facing: 1, scale: 0.98 },
-        backSneaker: { angle: 0, facing: 1, scale: 0.94 },
-        shadow: { cx: 160, rx: 36, ry: 5.2, opacity: 0.54 },
+        backSneaker: { angle: 0, facing: 1, scale: 0.93 },
+        shadow: { cx: 156, rx: 38, ry: 5.2, opacity: 0.54 },
         guides: [
-          { type: 'arc', d: 'M 148 16 Q 124 28, 128 58', bidirectional: true },
+          { type: 'arc', d: 'M 146 18 Q 124 30, 128 58', bidirectional: true },
         ],
         muscles: [
-          { id: 'triceps', x: tricepPt[0] - 2.5, y: tricepPt[1], rx: 5.2, ry: 9.5, rot: deg(angleOf(shoulder, frontArm.mid)) + 90, weight: 1.0 },
-          { id: 'front_delts', x: shoulder[0], y: shoulder[1] - 1, rx: 5.5, ry: 5, rot: 0, weight: 0.45 },
+          { id: 'triceps', x: tricepPt[0] - 1.5, y: tricepPt[1], rx: 4.8, ry: 8.6, rot: deg(angleOf(shoulder, frontArm.mid)) + 90, weight: 1.0 },
+          { id: 'front_delts', x: shoulder[0], y: shoulder[1] - 1, rx: 5.2, ry: 4.8, rot: 0, weight: 0.45 },
         ],
         props: [
           {
             type: 'dumbbell',
             layer: 'front',
-            x: frontArm.end[0] - lerp(0, 4, rep),
-            y: frontArm.end[1] + lerp(-1, 5, rep),
+            x: frontArm.end[0],
+            y: frontArm.end[1],
             tier: 'heavy',
-            orientation: 'vertical',
-            angle: lerp(0, -42, rep),
+            orientation: 'horizontal',
+            angle: foreAngleDeg + 90,
           },
         ],
       };
@@ -861,7 +865,7 @@ export const STRENGTH_PUSH_PULL_PRO_POSES = {
     view: 'front',
     category: 'strength',
     cycleMs: 3400,
-    floorY: 178,
+    floorY: 182,
     tempoProfile: {
       mode: 'concentric-first',
       labels: {
@@ -874,32 +878,33 @@ export const STRENGTH_PUSH_PULL_PRO_POSES = {
     defaultMusclesLabel: 'Lats Width • Upper Back • Biceps',
     defaultGearTag: 'Bodyweight',
     stage: {
-      pullupBar: { y: 26, floorY: 178, leftX: 60, rightX: 260 },
+      pullupBar: { y: 18, floorY: 182, leftX: 60, rightX: 260 },
     },
     evaluatePose(tempo) {
       const rep = tempo.repProgress; // 0 = full active dead hang, 1 = chin cleanly over bar
       const breath = tempo.breath;
 
-      // Hands remain 100% locked to the overhead bar knurling!
-      const leftHand = [118, 26];
-      const rightHand = [202, 26];
+      // Hands remain 100% locked directly around the overhead pull-up bar!
+      const leftHand = [118, 18];
+      const rightHand = [202, 18];
 
-      const liftY = lerp(0, 35, rep);
-      const head = [160, 56 - liftY];
-      const leftShoulder = [139, 75 - liftY];
-      const rightShoulder = [181, 75 - liftY];
-      const leftHip = [148, 118 - liftY];
-      const rightHip = [172, 118 - liftY];
+      // Elevated suspended trajectory: clear 28px–56px air gap beneath sneakers at all times!
+      const liftY = lerp(0, 27, rep);
+      const head = [160, 44 - liftY];
+      const leftShoulder = [139, 61 - liftY];
+      const rightShoulder = [181, 61 - liftY];
+      const leftHip = [148, 100 - liftY];
+      const rightHip = [172, 100 - liftY];
 
       // 2-Bone IK drives elbows cleanly down toward ribs during pull while keeping hands pinned!
-      const leftArm = solveTwoBoneIK(leftShoulder, leftHand, 27.5, 26.5, -1);
-      const rightArm = solveTwoBoneIK(rightShoulder, rightHand, 27.5, 26.5, 1);
+      const leftArm = solveTwoBoneIK(leftShoulder, leftHand, 25, 24.5, -1);
+      const rightArm = solveTwoBoneIK(rightShoulder, rightHand, 25, 24.5, 1);
 
-      // Suspended athletic legs with natural slight knee bend well above floor
-      const leftAnkle = [151, 169 - liftY];
-      const rightAnkle = [169, 169 - liftY];
-      const leftLeg = solveTwoBoneIK(leftHip, leftAnkle, 30, 28, -1);
-      const rightLeg = solveTwoBoneIK(rightHip, rightAnkle, 30, 28, 1);
+      // Symmetrical athletic straight hollow-body hanging legs well above floor shadow
+      const leftAnkle = [152, 148 - liftY];
+      const rightAnkle = [168, 148 - liftY];
+      const leftLeg = solveTwoBoneIK(leftHip, leftAnkle, 24.8, 24.0, 1);
+      const rightLeg = solveTwoBoneIK(rightHip, rightAnkle, 24.8, 24.0, -1);
 
       const lBicep = vecLerp(leftShoulder, leftArm.mid, 0.5);
       const rBicep = vecLerp(rightShoulder, rightArm.mid, 0.5);
@@ -907,9 +912,9 @@ export const STRENGTH_PUSH_PULL_PRO_POSES = {
       return {
         view: 'front',
         breath,
-        floorY: 178,
+        floorY: 182,
         head,
-        neckBase: [160, 71 - liftY],
+        neckBase: [160, 57 - liftY],
         leftShoulder,
         rightShoulder,
         leftHip,
@@ -921,16 +926,16 @@ export const STRENGTH_PUSH_PULL_PRO_POSES = {
         leftHandStyle: 'fist',
         rightHandStyle: 'fist',
         frontViewSneakers: 'hanging',
-        shadow: { cx: 160, rx: lerp(34, 24, rep), ry: 4.5, opacity: lerp(0.45, 0.25, rep) },
+        shadow: { cx: 160, rx: lerp(32, 24, rep), ry: 4.2, opacity: lerp(0.42, 0.24, rep) },
         guides: [
-          { type: 'arrow', x1: 86, y1: 76, x2: 86, y2: 38 },
-          { type: 'arrow', x1: 234, y1: 76, x2: 234, y2: 38 },
+          { type: 'arrow', x1: 86, y1: 84, x2: 86, y2: 42 },
+          { type: 'arrow', x1: 234, y1: 84, x2: 234, y2: 42 },
         ],
         muscles: [
-          { id: 'upper_back', x: leftShoulder[0] + 4, y: leftShoulder[1] + 15, rx: 6.5, ry: 12.5, rot: -10, weight: 1.0 },
-          { id: 'upper_back', x: rightShoulder[0] - 4, y: rightShoulder[1] + 15, rx: 6.5, ry: 12.5, rot: 10, weight: 1.0 },
-          { id: 'biceps', x: lBicep[0], y: lBicep[1], rx: 4.5, ry: 6.5, rot: deg(angleOf(leftShoulder, leftArm.mid)) + 90, weight: 0.85 },
-          { id: 'biceps', x: rBicep[0], y: rBicep[1], rx: 4.5, ry: 6.5, rot: deg(angleOf(rightShoulder, rightArm.mid)) + 90, weight: 0.85 },
+          { id: 'upper_back', x: leftShoulder[0] + 6, y: leftShoulder[1] + 15, rx: 5.8, ry: 11.5, rot: -8, weight: 1.0 },
+          { id: 'upper_back', x: rightShoulder[0] - 6, y: rightShoulder[1] + 15, rx: 5.8, ry: 11.5, rot: 8, weight: 1.0 },
+          { id: 'biceps', x: lBicep[0], y: lBicep[1], rx: 4.2, ry: 6.2, rot: deg(angleOf(leftShoulder, leftArm.mid)) + 90, weight: 0.85 },
+          { id: 'biceps', x: rBicep[0], y: rBicep[1], rx: 4.2, ry: 6.2, rot: deg(angleOf(rightShoulder, rightArm.mid)) + 90, weight: 0.85 },
         ],
         props: [],
       };
@@ -1168,8 +1173,8 @@ export const STRENGTH_PUSH_PULL_PRO_POSES = {
       const rightShoulder = [181, 63 - shrug];
       const head = [160, 40 - breath * 0.3];
 
-      const leftLeg = solveTwoBoneIK(leftHip, leftAnkle, 35, 33, -1);
-      const rightLeg = solveTwoBoneIK(rightHip, rightAnkle, 35, 33, 1);
+      const leftLeg = solveTwoBoneIK(leftHip, leftAnkle, 34.2, 32.6, 1);
+      const rightLeg = solveTwoBoneIK(rightHip, rightAnkle, 34.2, 32.6, -1);
 
       // Straight hanging arms travel strictly vertically with shoulders
       const leftHandTarget = [129, 113 - shrug];
@@ -1360,8 +1365,8 @@ export const STRENGTH_PUSH_PULL_PRO_POSES = {
       const rightShoulder = [181, 60 - breath * 0.4];
       const head = [160, 39 - breath * 0.4];
 
-      const leftLeg = solveTwoBoneIK(leftHip, leftAnkle, 35, 33, -1);
-      const rightLeg = solveTwoBoneIK(rightHip, rightAnkle, 35, 33, 1);
+      const leftLeg = solveTwoBoneIK(leftHip, leftAnkle, 34.2, 32.6, 1);
+      const rightLeg = solveTwoBoneIK(rightHip, rightAnkle, 34.2, 32.6, -1);
 
       // Elbows remain tucked strictly at ribs (`x: 134 / 186, y: 86`) as forearms curl up!
       const leftElbow = [133, 86];
@@ -1467,18 +1472,20 @@ export const STRENGTH_PUSH_PULL_PRO_POSES = {
       const inertia = tempo.inertia || 0;
       const breath = tempo.breath;
 
-      const frontAnkle = [168, 172];
-      const backAnkle = [154, 172];
-      const hip = [158, 108];
-      const shoulder = [160, 62 - breath * 0.4];
-      const head = [164, 42 - breath * 0.4];
+      // Upright athletic stance with balanced knees & clear far-leg separation
+      const frontAnkle = [165, 172];
+      const backAnkle = [145, 172];
+      const hip = [158, 106];
+      const backHip = [151, 106];
+      const shoulder = [160, 60 - breath * 0.4];
+      const head = [164, 41 - breath * 0.4];
 
-      const frontLeg = solveTwoBoneIK(hip, frontAnkle, 35, 33, -1);
-      const backLeg = solveTwoBoneIK([hip[0] - 5, hip[1] - 1], backAnkle, 35, 33, -1);
+      const frontLeg = solveTwoBoneIK(hip, frontAnkle, 34.2, 32.8, -1);
+      const backLeg = solveTwoBoneIK(backHip, backAnkle, 34.2, 32.8, -1);
 
       // Upper arm pinned vertically beside ribs; forearm curls smoothly through neutral hammer arc
-      const frontElbow = [158, 88];
-      const backElbow = [152, 87];
+      const frontElbow = [158, 86];
+      const backElbow = [152, 85];
       const curlDeg = lerp(82, -46, rep);
       const curlRad = (curlDeg * Math.PI) / 180;
       const foreLen = 25;
@@ -1515,10 +1522,10 @@ export const STRENGTH_PUSH_PULL_PRO_POSES = {
         frontHandStyle: 'fist',
         backHandStyle: 'fist',
         frontSneaker: { angle: 0, facing: 1, scale: 0.98 },
-        backSneaker: { angle: 0, facing: 1, scale: 0.94 },
-        shadow: { cx: 160, rx: 36, ry: 5.2, opacity: 0.54 },
+        backSneaker: { angle: 0, facing: 1, scale: 0.93 },
+        shadow: { cx: 156, rx: 38, ry: 5.2, opacity: 0.54 },
         guides: [
-          { type: 'arc', d: 'M 176 112 A 30 30 0 0 0 184 68' },
+          { type: 'arc', d: 'M 176 110 A 30 30 0 0 0 184 66' },
         ],
         muscles: [
           { id: 'forearms', x: forearmPt[0], y: forearmPt[1], rx: 8.5, ry: 4.2, rot: curlDeg, weight: 1.0 },
@@ -1531,8 +1538,8 @@ export const STRENGTH_PUSH_PULL_PRO_POSES = {
             x: backHand[0],
             y: backHand[1],
             tier: 'pair',
-            orientation: 'vertical',
-            angle: lerp(8, -28, rep),
+            orientation: 'horizontal',
+            angle: curlDeg + 90,
           },
           {
             type: 'dumbbell',
@@ -1540,8 +1547,8 @@ export const STRENGTH_PUSH_PULL_PRO_POSES = {
             x: frontHand[0],
             y: frontHand[1],
             tier: 'pair',
-            orientation: 'vertical',
-            angle: lerp(8, -28, rep),
+            orientation: 'horizontal',
+            angle: curlDeg + 90,
           },
         ],
       };
@@ -1584,8 +1591,8 @@ export const STRENGTH_PUSH_PULL_PRO_POSES = {
       const rightShoulder = [181, 60 - breath * 0.5];
       const head = [160, 39 - breath * 0.5];
 
-      const leftLeg = solveTwoBoneIK(leftHip, leftAnkle, 35, 33, -1);
-      const rightLeg = solveTwoBoneIK(rightHip, rightAnkle, 35, 33, 1);
+      const leftLeg = solveTwoBoneIK(leftHip, leftAnkle, 34.2, 32.6, 1);
+      const rightLeg = solveTwoBoneIK(rightHip, rightAnkle, 34.2, 32.6, -1);
 
       // Straight braced arms held cleanly just off hips with subtle isometric tension micro-tremor
       const tremor = Math.sin((tempo.rawProgress ?? 0) * Math.PI * 8) * 0.45;
