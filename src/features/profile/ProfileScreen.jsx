@@ -563,7 +563,7 @@ export function ProfileScreen() {
   const { user, profile, session, signOut, updateProfile, recordBodyMetric } = useAuth();
   const { showToast } = useToast();
   const { lang, setLang, t } = useLanguage();
-  const { isDark, toggleTheme } = useTheme();
+  const { isDark, themeMode, setThemeMode } = useTheme();
   const {
     appProfile,
     updateAppProfile,
@@ -1891,15 +1891,8 @@ export function ProfileScreen() {
             </div>
           </div>
 
-          {/* Appearance (Clean Light / Matte Dark) */}
-          <button
-            type="button"
-            onClick={() => {
-              triggerSetHaptic();
-              toggleTheme();
-            }}
-            className="w-full min-h-[60px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--app-subtle,#F1F4F9)]/60 transition-colors text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30"
-          >
+          {/* Appearance (3-Way Segmented Switch: Light | Dark | Auto Night) */}
+          <div className="min-h-[64px] px-4 py-3 flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
                 {isDark ? <Moon size={18} strokeWidth={2} /> : <Sun size={18} strokeWidth={2} />}
@@ -1909,14 +1902,43 @@ export function ProfileScreen() {
                   {t('v8.settings.appearance')}
                 </p>
                 <p className="text-xs text-[var(--app-text-secondary,#6B7280)] truncate">
-                  {isDark ? t('v8.settings.darkMode') : t('v8.settings.lightMode')}
+                  {themeMode === 'auto'
+                    ? t('v84.themeAutoDesc')
+                    : isDark
+                      ? t('v8.settings.darkMode')
+                      : t('v8.settings.lightMode')}
                 </p>
               </div>
             </div>
-            <span className="px-3 py-1 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-xs font-bold text-[#0D5BFF] shrink-0">
-              {isDark ? 'Dark' : 'Light'}
-            </span>
-          </button>
+            <div
+              role="group"
+              aria-label="Theme mode"
+              className="inline-flex rounded-full bg-[var(--app-subtle,#F1F4F9)] p-0.5 text-[11px] font-bold shrink-0"
+            >
+              {[
+                { id: 'light', label: t('v84.themeLight') },
+                { id: 'dark', label: t('v84.themeDark') },
+                { id: 'auto', label: t('v84.themeAuto') },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    triggerSetHaptic();
+                    setThemeMode(opt.id);
+                  }}
+                  aria-pressed={themeMode === opt.id}
+                  className={`px-2.5 py-1 rounded-full transition-colors ${
+                    themeMode === opt.id
+                      ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] shadow-sm'
+                      : 'text-[var(--app-text-secondary,#6B7280)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
         {/* Group 2: Quick Tour, Safety & Wrist Guide, Admin (if admin), Sign Out */}
@@ -2049,7 +2071,7 @@ export function ProfileScreen() {
 
       {/* Minimal About Footer */}
       <div className="rounded-2xl bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] px-4 py-3 flex items-center justify-between gap-3">
-        <BrandLogo size={36} showWordmark={true} subtitle="Version 8.0 • Handstand & Strength" />
+        <BrandLogo size={36} showWordmark={true} subtitle="Version 8.4 • Pro Edition" />
         <Scale size={16} className="text-[var(--app-text-muted,#9CA3AF)] shrink-0" />
       </div>
 

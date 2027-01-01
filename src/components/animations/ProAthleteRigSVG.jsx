@@ -1,5 +1,6 @@
 import { memo, useEffect, useId, useRef, useState } from 'react';
 import { Gauge, Pause, Play } from 'lucide-react';
+import { useTheme } from '../../context/ThemeContext';
 import {
   buildAnatomicalMuscleShape,
   buildFrontTorsoGeometry,
@@ -304,7 +305,7 @@ function StudioBenchProp({ bench }) {
 /**
  * Clean Light Architectural Studio Vertical Wall Edge (Wall Handstand Drills)
  */
-function StudioWallProp({ wall }) {
+function StudioWallProp({ wall, isDark = false }) {
   if (!wall) return null;
   const side = wall.side === 'right' ? 'right' : 'left';
   const floorY = wall.floorY ?? 174;
@@ -320,10 +321,10 @@ function StudioWallProp({ wall }) {
         y="0"
         width={fmt(panelW)}
         height={fmt(floorY)}
-        fill="#E2E8F0"
+        fill={isDark ? '#1E2B42' : '#E2E8F0'}
       />
       {/* Subtle architectural panel lines */}
-      <g stroke="#CBD5E1" strokeWidth="0.8" opacity="0.7">
+      <g stroke={isDark ? '#2B3C59' : '#CBD5E1'} strokeWidth="0.8" opacity="0.7">
         <line x1={fmt(panelX + 4)} y1="46" x2={fmt(panelX + panelW - 4)} y2="46" />
         <line x1={fmt(panelX + 4)} y1="96" x2={fmt(panelX + panelW - 4)} y2="96" />
         <line x1={fmt(panelX + 4)} y1="144" x2={fmt(panelX + panelW - 4)} y2="144" />
@@ -334,7 +335,7 @@ function StudioWallProp({ wall }) {
         y1="0"
         x2={fmt(edgeX)}
         y2={fmt(floorY)}
-        stroke="#94A3B8"
+        stroke={isDark ? '#475569' : '#94A3B8'}
         strokeWidth="2.2"
       />
       {/* Baseboard trim */}
@@ -343,7 +344,7 @@ function StudioWallProp({ wall }) {
         y={fmt(floorY - 8)}
         width="5"
         height="8"
-        fill="#CBD5E1"
+        fill={isDark ? '#334155' : '#CBD5E1'}
       />
     </g>
   );
@@ -352,7 +353,7 @@ function StudioWallProp({ wall }) {
 /**
  * Minimalist Slate Studio Floor Mat (side profile OR wide perspective mat)
  */
-function StudioMatProp({ mat }) {
+function StudioMatProp({ mat, isDark = false }) {
   if (!mat) return null;
   if (mat.perspective) {
     const { topY, bottomY, topW, bottomW, cx = 160 } = mat;
@@ -364,14 +365,19 @@ function StudioMatProp({ mat }) {
     ].join(' ');
     return (
       <g>
-        <polygon points={pts} fill="#E2E8F0" stroke="#CBD5E1" strokeWidth="1" />
+        <polygon
+          points={pts}
+          fill={isDark ? '#243450' : '#E2E8F0'}
+          stroke={isDark ? '#334769' : '#CBD5E1'}
+          strokeWidth="1"
+        />
         <line
           x1={fmt(cx - topW * 0.44)}
           y1={fmt(topY + 3)}
           x2={fmt(cx + topW * 0.44)}
           y2={fmt(topY + 3)}
           stroke="#FFFFFF"
-          strokeOpacity="0.65"
+          strokeOpacity={isDark ? '0.18' : '0.65'}
           strokeWidth="1"
           strokeLinecap="round"
         />
@@ -386,7 +392,7 @@ function StudioMatProp({ mat }) {
         width={mat.width}
         height="4.4"
         rx="2.2"
-        fill="#475569"
+        fill={isDark ? '#334155' : '#475569'}
       />
       <line
         x1={mat.x + 6}
@@ -424,6 +430,7 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
   videoSrc = null,
 }) {
   const uid = useId().replace(/:/g, '');
+  const { isDark } = useTheme();
   const resolvedId = resolveProRigId(exerciseId);
   const rigSpec = resolvedId ? PRO_RIG_POSES[resolvedId] : null;
 
@@ -778,26 +785,26 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
           </clipPath>
         </defs>
 
-        {/* 1. CLEAN BRIGHT STUDIO BACKDROP & FLOOR PLANE */}
-        <rect x="0" y="0" width="320" height="200" fill="#F8FAFC" />
-        <rect x="0" y={floorY} width="320" height={200 - floorY} fill="#EFF3F8" />
-        <line x1="0" y1={floorY} x2="320" y2={floorY} stroke="#E2E8F0" strokeWidth="1" />
+        {/* 1. CLEAN STUDIO BACKDROP & FLOOR PLANE (Light #F8FAFC / Night Midnight Slate #162033) */}
+        <rect x="0" y="0" width="320" height="200" fill={isDark ? '#162033' : '#F8FAFC'} />
+        <rect x="0" y={floorY} width="320" height={200 - floorY} fill={isDark ? '#1E2B42' : '#EFF3F8'} />
+        <line x1="0" y1={floorY} x2="320" y2={floorY} stroke={isDark ? '#283754' : '#E2E8F0'} strokeWidth="1" />
 
         {/* Stage Wall, Pull-Up Bar, Bench & Mat */}
-        <StudioWallProp wall={rigSpec.stage?.wall} />
+        <StudioWallProp wall={rigSpec.stage?.wall} isDark={isDark} />
         <StudioPullupBarProp pullupBar={rigSpec.stage?.pullupBar} />
         <StudioBenchProp bench={rigSpec.stage?.bench} />
-        <StudioMatProp mat={rigSpec.stage?.mat} />
+        <StudioMatProp mat={rigSpec.stage?.mat} isDark={isDark} />
 
-        {/* 2. DYNAMIC GROUND CONTACT SHADOW (#CBD5E1 — auto-softens when airborne) */}
+        {/* 2. DYNAMIC GROUND CONTACT SHADOW (#CBD5E1 Light / #0B1120 Night — auto-softens when airborne) */}
         {computedShadow && (
           <ellipse
             cx={fmt(computedShadow.cx)}
             cy={fmt(computedShadow.cy)}
             rx={fmt(computedShadow.rx)}
             ry={fmt(computedShadow.ry)}
-            fill="#CBD5E1"
-            opacity={fmt(computedShadow.opacity)}
+            fill={isDark ? '#0B1120' : '#CBD5E1'}
+            opacity={fmt(isDark ? clamp(computedShadow.opacity * 1.1, 0.22, 0.72) : computedShadow.opacity)}
           />
         )}
 
@@ -1195,11 +1202,13 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
   };
 
   /* ======================= MINIMAL / THUMBNAIL / FULL-STAGE MODE ======================= */
+  const stageBgClass = isDark ? 'bg-[#162033]' : 'bg-[#F8FAFC]';
+
   if (minimal) {
     return (
       <div
         ref={containerRef}
-        className="relative w-full h-full flex items-center justify-center bg-[#F8FAFC] select-none overflow-hidden"
+        className={`relative w-full h-full flex items-center justify-center ${stageBgClass} select-none overflow-hidden transition-colors duration-200`}
       >
         {videoSrc ? (
           <video
@@ -1222,7 +1231,7 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
     return (
       <div
         ref={containerRef}
-        className="relative w-full h-full flex items-center justify-center bg-[#F8FAFC] select-none overflow-hidden"
+        className={`relative w-full h-full flex items-center justify-center ${stageBgClass} select-none overflow-hidden transition-colors duration-200`}
       >
         {videoSrc ? (
           <video
@@ -1271,7 +1280,7 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
   return (
     <div ref={containerRef} className="space-y-2.5 select-none">
       <div
-        className={`relative rounded-2xl overflow-hidden border border-[#E8EDF5] bg-[#F8FAFC] ${
+        className={`relative rounded-2xl overflow-hidden border border-[var(--app-border,#E8EDF5)] ${stageBgClass} transition-colors duration-200 ${
           compact ? 'h-44' : 'h-[196px] sm:h-[214px]'
         }`}
       >

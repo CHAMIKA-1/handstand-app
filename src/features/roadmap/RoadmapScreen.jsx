@@ -170,8 +170,8 @@ export function RoadmapScreen() {
           holds={holds}
         />
       ) : (
-        /* 6 Clean White Milestone Phase Cards */
-        <div className="space-y-3">
+        /* 6 Editorial Milestone Phase Sections */
+        <div className="space-y-4">
           {phases.map((phaseDef) => {
             const phaseDays = workoutPlan
               .filter((d) => d.phase === phaseDef.phase)
@@ -184,6 +184,10 @@ export function RoadmapScreen() {
             const completedDaysInPhase = phaseDays.filter((d) => d.isCompleted).length;
             const passed = isPhasePassed(phaseDef.phase, phaseTestResults);
             const unlocked = isPhaseUnlocked(phaseDef.phase, phaseTestResults, progression);
+            const startWeek = Math.floor((phaseDef.startDay - 1) / 7) + 1;
+            const endWeek = Math.ceil(phaseDef.endDay / 7);
+            const totalWeeks = endWeek - startWeek + 1;
+            const completedWeeks = Math.floor(completedDaysInPhase / 7);
 
             let status = 'locked';
             if (
@@ -200,15 +204,50 @@ export function RoadmapScreen() {
             }
 
             return (
-              <RoadmapPhaseCard
-                key={phaseDef.phase}
-                phaseDef={phaseDef}
-                status={status}
-                phaseDays={phaseDays}
-                completedDaysCount={completedDaysInPhase}
-                passedTest={passed}
-                checkinsByDay={checkinsByDay}
-              />
+              <div key={phaseDef.phase} className="space-y-2">
+                {/* Editorial Phase Header Divider */}
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`w-1 h-7 rounded-full shrink-0 ${
+                        status === 'completed'
+                          ? 'bg-[#10B981]'
+                          : status === 'current'
+                            ? 'bg-[#0D5BFF]'
+                            : 'bg-[#CBD5E1] dark:bg-[#334155]'
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D5BFF] leading-none truncate">
+                        {t('v84.phaseLabel', { phase: phaseDef.phase })} • {phaseDef.name}
+                      </p>
+                      <p className="text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)] mt-0.5 tabular-nums leading-none">
+                        Weeks {startWeek}–{endWeek}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums shrink-0 ${
+                      status === 'completed'
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : status === 'current'
+                          ? 'bg-[#EEF4FF] text-[#0D5BFF]'
+                          : 'bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)]'
+                    }`}
+                  >
+                    {completedWeeks}/{totalWeeks} {t('v84.weeksShort')}
+                  </span>
+                </div>
+
+                <RoadmapPhaseCard
+                  phaseDef={phaseDef}
+                  status={status}
+                  phaseDays={phaseDays}
+                  completedDaysCount={completedDaysInPhase}
+                  passedTest={passed}
+                  checkinsByDay={checkinsByDay}
+                />
+              </div>
             );
           })}
         </div>

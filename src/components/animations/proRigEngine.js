@@ -704,15 +704,15 @@ export function buildFrontTorsoGeometry(lShoulder, rShoulder, lHip, rHip, breath
   const rClavB = pt(0.93, 3);
   const claviclePath = `M ${fmt(lClavA[0])} ${fmt(lClavA[1])} Q ${fmt((lClavA[0] + lClavB[0]) * 0.5)} ${fmt(lClavA[1] + 1.5)}, ${fmt(lClavB[0])} ${fmt(lClavB[1])} M ${fmt(rClavA[0])} ${fmt(rClavA[1])} Q ${fmt((rClavA[0] + rClavB[0]) * 0.5)} ${fmt(rClavA[1] + 1.5)}, ${fmt(rClavB[0])} ${fmt(rClavB[1])}`;
 
-  // Neatly fitted charcoal training shorts covering entire hip/pelvis & upper thighs (ZERO protruding skin wedges)
-  const lShortWaist = pt(0.15, -(hHalf * 1.08));
-  const rShortWaist = pt(0.15, hHalf * 1.08);
-  const lShortHip = pt(-0.04, -(hHalf * 1.28));
-  const rShortHip = pt(-0.04, hHalf * 1.28);
-  const lLegOut = pt(-0.36, -(hHalf * 1.26));
-  const rLegOut = pt(-0.36, hHalf * 1.26);
-  const lLegIn = pt(-0.36, -(hHalf * 0.12));
-  const rLegIn = pt(-0.36, hHalf * 0.12);
+  // Neatly fitted charcoal training shorts covering entire hip/pelvis & upper thighs (ZERO protruding skin wedges, including Pull-ups)
+  const lShortWaist = pt(0.16, -(hHalf * 1.18));
+  const rShortWaist = pt(0.16, hHalf * 1.18);
+  const lShortHip = pt(-0.04, -(hHalf * 1.52));
+  const rShortHip = pt(-0.04, hHalf * 1.52);
+  const lLegOut = pt(-0.38, -(hHalf * 1.48));
+  const rLegOut = pt(-0.38, hHalf * 1.48);
+  const lLegIn = pt(-0.38, -(hHalf * 0.1));
+  const rLegIn = pt(-0.38, hHalf * 0.1);
   const shortsPath = [
     `M ${fmt(lShortWaist[0])} ${fmt(lShortWaist[1])}`,
     `L ${fmt(rShortWaist[0])} ${fmt(rShortWaist[1])}`,

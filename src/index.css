@@ -25,22 +25,172 @@
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --app-bg: #0F172A;
-  --app-bg-wash: linear-gradient(180deg, #131F38 0%, #0F172A 220px, #0F172A 100%);
-  --app-surface: #1E293B;
-  --app-subtle: #263449;
-  --app-border: rgba(148, 163, 184, 0.2);
+  --app-bg: #0B1120;
+  --app-bg-wash: linear-gradient(180deg, #101B33 0%, #0B1120 220px, #0B1120 100%);
+  --app-surface: #141D2F;
+  --app-subtle: #1C2840;
+  --app-border: #22304A;
   --app-text: #F8FAFC;
   --app-text-secondary: #94A3B8;
   --app-text-muted: #64748B;
   --app-primary: #3B82F6;
-  --app-card-shadow: 0 8px 24px rgba(2, 6, 23, 0.35);
+  --app-card-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   --accent-primary: #3B82F6;
   --accent-secondary: #38BDF8;
   --accent-solid: #2563EB;
   --accent-glow: rgba(59, 130, 246, 0.25);
-  --accent-soft: rgba(59, 130, 246, 0.12);
-  --accent-border: rgba(59, 130, 246, 0.4);
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --accent-border: rgba(59, 130, 246, 0.38);
+}
+
+/* ============================================================================
+ * V8.4 FLAGSHIP "MIDNIGHT STUDIO" DARK MODE SURFACE & CONTRAST REMAPS
+ * Ensures zero leftover bright white boxes or dark-on-dark text across all
+ * screens and portaled modals while preserving Clean White Studio Light Mode.
+ * ========================================================================== */
+[data-theme='dark'] .bg-white {
+  background-color: #141D2F !important;
+}
+[data-theme='dark'] .bg-white\/95 {
+  background-color: rgba(20, 29, 47, 0.95) !important;
+}
+[data-theme='dark'] .bg-white\/90 {
+  background-color: rgba(20, 29, 47, 0.92) !important;
+}
+[data-theme='dark'] .bg-white\/85 {
+  background-color: rgba(20, 29, 47, 0.88) !important;
+}
+[data-theme='dark'] .bg-\[\#F5F7FA\],
+[data-theme='dark'] .bg-\[\#F8FAFC\] {
+  background-color: #0B1120 !important;
+}
+[data-theme='dark'] .bg-\[\#F1F4F9\],
+[data-theme='dark'] .bg-\[\#EEF2F7\] {
+  background-color: #1C2840 !important;
+}
+[data-theme='dark'] .bg-\[\#EFF6FF\],
+[data-theme='dark'] .bg-\[\#EEF4FF\],
+[data-theme='dark'] .bg-\[\#EAF2FF\],
+[data-theme='dark'] .bg-\[\#F0F6FF\],
+[data-theme='dark'] .bg-\[\#F5F9FF\] {
+  background-color: rgba(59, 130, 246, 0.16) !important;
+}
+[data-theme='dark'] .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+[data-theme='dark'] .bg-teal-50 {
+  background-color: rgba(20, 184, 166, 0.14) !important;
+}
+[data-theme='dark'] .bg-amber-50,
+[data-theme='dark'] .bg-\[\#FEF3C7\] {
+  background-color: rgba(245, 158, 11, 0.15) !important;
+}
+[data-theme='dark'] .bg-indigo-50 {
+  background-color: rgba(99, 102, 241, 0.16) !important;
+}
+[data-theme='dark'] .bg-sky-50 {
+  background-color: rgba(56, 189, 248, 0.15) !important;
+}
+[data-theme='dark'] .bg-rose-50 {
+  background-color: rgba(244, 63, 94, 0.15) !important;
+}
+
+[data-theme='dark'] .border-\[\#E8EDF5\],
+[data-theme='dark'] .border-\[\#EDF0F5\],
+[data-theme='dark'] .border-\[\#E2E8F0\],
+[data-theme='dark'] .border-\[\#DDE3EC\] {
+  border-color: #22304A !important;
+}
+[data-theme='dark'] .border-\[\#BFDBFE\],
+[data-theme='dark'] .border-\[\#DBEAFE\] {
+  border-color: rgba(59, 130, 246, 0.35) !important;
+}
+[data-theme='dark'] .border-emerald-200 {
+  border-color: rgba(16, 185, 129, 0.32) !important;
+}
+[data-theme='dark'] .border-amber-200 {
+  border-color: rgba(245, 158, 11, 0.32) !important;
+}
+[data-theme='dark'] .border-rose-200\/80 {
+  border-color: rgba(244, 63, 94, 0.35) !important;
+}
+[data-theme='dark'] .divide-\[\#EDF0F5\] > :not([hidden]) ~ :not([hidden]),
+[data-theme='dark'] .divide-\[\#E8EDF5\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #22304A !important;
+}
+
+[data-theme='dark'] .text-\[\#111827\] {
+  color: #F8FAFC !important;
+}
+[data-theme='dark'] .text-\[\#6B7280\],
+[data-theme='dark'] .text-\[\#4B5563\],
+[data-theme='dark'] .text-\[\#475569\] {
+  color: #94A3B8 !important;
+}
+[data-theme='dark'] .text-\[\#9CA3AF\] {
+  color: #64748B !important;
+}
+[data-theme='dark'] .text-\[\#1E40AF\],
+[data-theme='dark'] .text-\[\#1E3A8A\] {
+  color: #93C5FD !important;
+}
+[data-theme='dark'] .text-\[\#0D5BFF\] {
+  color: #60A5FA !important;
+}
+[data-theme='dark'] .text-emerald-700 {
+  color: #34D399 !important;
+}
+[data-theme='dark'] .text-amber-700,
+[data-theme='dark'] .text-amber-800 {
+  color: #FBBF24 !important;
+}
+[data-theme='dark'] .text-rose-700 {
+  color: #FB7185 !important;
+}
+
+[data-theme='dark'] .hover\:bg-\[\#E8EDF5\]:hover,
+[data-theme='dark'] .hover\:bg-\[\#E8EEF7\]:hover,
+[data-theme='dark'] .hover\:bg-white:hover {
+  background-color: #24334F !important;
+}
+[data-theme='dark'] .hover\:bg-\[\#E0ECFF\]:hover,
+[data-theme='dark'] .hover\:bg-\[\#E0EEFF\]:hover {
+  background-color: rgba(59, 130, 246, 0.24) !important;
+}
+
+/* Night-friendly animation studio stage container (matches ProAthleteRigSVG #162033) */
+[data-theme='dark'] .v8-studio-stage {
+  background-color: #162033 !important;
+}
+
+/* Preserve bright white surfaces inside Royal Blue Rest / Hero buttons */
+[data-theme='dark'] .bg-gradient-to-r.from-\[\#00B4FF\] .text-\[\#0D5BFF\],
+[data-theme='dark'] .bg-gradient-to-b.from-\[\#0D5BFF\] .bg-white {
+  background-color: #FFFFFF !important;
+  color: #0D5BFF !important;
+}
+
+/* V8.4 Fluid 180ms Native Tab Entrance (GPU-only) */
+@keyframes v8TabEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.v8-tab-enter {
+  animation: v8TabEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v8-tab-enter,
+  .animate-tab-enter {
+    animation: none !important;
+  }
 }
 
 body {

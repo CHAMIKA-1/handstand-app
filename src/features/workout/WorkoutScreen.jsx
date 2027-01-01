@@ -12,11 +12,12 @@ import {
   Zap,
 } from 'lucide-react';
 import workoutPlan from '../../data/workoutPlan.json';
+import phases from '../../data/phases.json';
 import { useAuth } from '../auth/useAuth';
 import { useProgression } from '../progression/useProgression';
 import { useUserAppProfile } from '../profile/UserAppProfileContext';
 import { useLanguage } from '../i18n/LanguageContext';
-import { getDayInfo, toLocalDateString } from '../progression/progression';
+import { getDayInfo, getDayStatus, toLocalDateString } from '../progression/progression';
 import {
   fetchDailyRoutineHistory,
   fetchStrengthWorkoutLogs,
@@ -719,8 +720,8 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
             </div>
           )}
 
-          {/* Clean 26-Week Progression Path */}
-          <div className="space-y-2.5 pt-1">
+          {/* Editorial 26-Week Progression Path Grouped by Phase */}
+          <div className="space-y-4 pt-1">
             <div className="flex items-center justify-between px-0.5">
               <h3 className="text-base font-extrabold tracking-tight text-[var(--app-text,#111827)]">
                 {t('workout.progressionPath')}
@@ -730,18 +731,80 @@ export function WorkoutScreen({ initialSubTab = 'today' }) {
               </span>
             </div>
 
-            <div className="space-y-2">
-              {weeksData.map(({ weekNum, days }) => (
-                <WeekAccordion
-                  key={weekNum}
-                  weekNumber={weekNum}
-                  days={days}
-                  isOpen={openWeek === weekNum}
-                  onToggle={handleToggleWeek}
-                  progression={progression}
-                  phaseTestResults={phaseTestResults}
-                />
-              ))}
+            <div className="space-y-5">
+              {phases.map((phaseDef) => {
+                const startWeek = Math.floor((phaseDef.startDay - 1) / 7) + 1;
+                const endWeek = Math.ceil(phaseDef.endDay / 7);
+                const phaseWeeks = weeksData.filter(
+                  ({ weekNum }) => weekNum >= startWeek && weekNum <= endWeek
+                );
+                const completedWeeksCount = phaseWeeks.filter(
+                  ({ days }) =>
+                    days.length > 0 &&
+                    days.every(
+                      (d) =>
+                        getDayStatus(d.day, progression, new Date(), { phaseTestResults }) ===
+                        'completed'
+                    )
+                ).length;
+                const isPhaseDone =
+                  phaseWeeks.length > 0 && completedWeeksCount === phaseWeeks.length;
+                const isPhaseCurrent =
+                  unlockedDay >= phaseDef.startDay && unlockedDay <= phaseDef.endDay;
+
+                return (
+                  <div key={phaseDef.phase} className="space-y-2">
+                    {/* Editorial Phase Header Divider */}
+                    <div className="flex items-center justify-between gap-2 px-1 py-1">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`w-1 h-8 rounded-full shrink-0 ${
+                            isPhaseDone
+                              ? 'bg-[#10B981]'
+                              : isPhaseCurrent
+                                ? 'bg-[#0D5BFF]'
+                                : 'bg-[#CBD5E1] dark:bg-[#334155]'
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D5BFF] leading-none">
+                            {t('v84.phaseLabel', { phase: phaseDef.phase })} • {phaseDef.name}
+                          </p>
+                          <p className="text-xs font-bold text-[var(--app-text-secondary,#6B7280)] mt-1 tabular-nums leading-none">
+                            Weeks {startWeek}–{endWeek}
+                          </p>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums shrink-0 ${
+                          isPhaseDone
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : isPhaseCurrent
+                              ? 'bg-[#EEF4FF] text-[#0D5BFF]'
+                              : 'bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)]'
+                        }`}
+                      >
+                        {completedWeeksCount}/{phaseWeeks.length} {t('v84.weeksShort')}
+                      </span>
+                    </div>
+
+                    <div className="space-y-2">
+                      {phaseWeeks.map(({ weekNum, days }) => (
+                        <WeekAccordion
+                          key={weekNum}
+                          weekNumber={weekNum}
+                          days={days}
+                          isOpen={openWeek === weekNum}
+                          onToggle={handleToggleWeek}
+                          progression={progression}
+                          phaseTestResults={phaseTestResults}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

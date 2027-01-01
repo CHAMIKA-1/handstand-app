@@ -797,7 +797,7 @@ export function StrengthWorkoutTab({
       <div className="rounded-[28px] overflow-hidden bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_4px_20px_rgba(13,91,255,0.05)] text-[var(--app-text,#111827)]">
         {/* Calming Ice-Blue Recovery Hero Banner on Day 4, or Athletic Photo Banner on Push/Pull/Legs */}
         {dayPlan.isRestDay ? (
-          <div className="relative bg-gradient-to-br from-[#EFF6FF] to-[#DBEAFE] px-5 pt-4 pb-10">
+          <div className="relative bg-gradient-to-br from-[#EFF6FF] to-[#DBEAFE] dark:from-[#16233C] dark:to-[#101B33] px-5 pt-4 pb-10">
             <div className="flex items-center justify-between gap-2 mb-4">
               <button
                 type="button"
@@ -1026,8 +1026,8 @@ export function StrengthWorkoutTab({
                       key={exercise.slotKey}
                       className="border-b border-[#EDF0F5] last:border-b-0"
                     >
-                      <div className="flex items-center gap-3.5 py-3">
-                        {/* Left: Clean 72x56 Light-Studio Live Animation Thumbnail */}
+                      <div className="flex items-center gap-2.5 sm:gap-3 py-3">
+                        {/* Left: Clean 72x56 Studio Live Animation Thumbnail */}
                         <button
                           type="button"
                           onClick={() =>
@@ -1038,7 +1038,7 @@ export function StrengthWorkoutTab({
                             })
                           }
                           aria-label={`View form for ${exercise.name}`}
-                          className="w-[72px] h-[56px] rounded-xl overflow-hidden bg-[#F8FAFC] border border-[#E8EDF5] shrink-0"
+                          className="w-[70px] h-[54px] rounded-xl overflow-hidden bg-[#F8FAFC] v8-studio-stage border border-[#E8EDF5] shrink-0"
                         >
                           <StrengthFormAnimation
                             exerciseId={exercise.id}
@@ -1049,7 +1049,7 @@ export function StrengthWorkoutTab({
                           />
                         </button>
 
-                        {/* Center: Bold Exercise Name + Single Muted Metadata Line */}
+                        {/* Center: Bold Exercise Name + Full Un-Truncated Weight Metadata Line */}
                         <button
                           type="button"
                           onClick={() =>
@@ -1061,10 +1061,10 @@ export function StrengthWorkoutTab({
                           }
                           className="min-w-0 flex-1 text-left"
                         >
-                          <p className="text-[15px] font-bold text-[var(--app-text,#111827)] leading-snug line-clamp-2">
+                          <p className="text-[14.5px] font-bold text-[var(--app-text,#111827)] leading-snug line-clamp-2">
                             {exercise.name}
                           </p>
-                          <p className="text-xs font-medium text-[#6B7280] mt-0.5 tabular-nums truncate">
+                          <p className="text-[13px] font-medium text-[#6B7280] mt-0.5 tabular-nums leading-snug break-words">
                             {formatExerciseMetaLine(exercise)}
                             {doneCount > 0 && (
                               <span className={allDone ? ' text-emerald-600 font-bold' : ' text-[#0D5BFF] font-bold'}>
@@ -1074,20 +1074,20 @@ export function StrengthWorkoutTab({
                           </p>
                         </button>
 
-                        {/* Right: Clean Subtle Swap Icon + Expand Steppers Chevron */}
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        {/* Right: Compact Swap Icon + Expand Steppers Chevron */}
+                        <div className="flex items-center gap-1 shrink-0">
                           {!dayPlan.isRestDay && (
                             <button
                               type="button"
                               onClick={() => setSwapSlot(exercise.originalExercise)}
                               aria-label={t('v6.swapExerciseBtn')}
-                              className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
+                              className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
                                 exercise.isSwapped
                                   ? 'bg-[#EFF6FF] text-[#0D5BFF]'
                                   : 'bg-[#F1F4F9] hover:bg-[#E8EDF5] text-[#6B7280] hover:text-[#111827]'
                               }`}
                             >
-                              <ArrowLeftRight size={15} strokeWidth={2} />
+                              <ArrowLeftRight size={14} strokeWidth={2} />
                             </button>
                           )}
 
@@ -1095,9 +1095,9 @@ export function StrengthWorkoutTab({
                             type="button"
                             onClick={() => toggleAnim(exercise.slotKey)}
                             aria-label={isRowExpanded ? 'Hide set tracker' : 'Show set tracker'}
-                            className="w-9 h-9 rounded-full bg-[#F1F4F9] hover:bg-[#E8EDF5] text-[#6B7280] hover:text-[#111827] flex items-center justify-center transition-colors"
+                            className="w-8 h-8 rounded-full bg-[#F1F4F9] hover:bg-[#E8EDF5] text-[#6B7280] hover:text-[#111827] flex items-center justify-center transition-colors"
                           >
-                            {isRowExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                            {isRowExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                           </button>
                         </div>
                       </div>

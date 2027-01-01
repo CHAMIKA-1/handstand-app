@@ -156,23 +156,23 @@ export function AppShell() {
         }`}
       >
         {!isMinimalLayout && (
-          <header className="sticky top-0 z-40 h-14 bg-[var(--app-surface,#FFFFFF)]/95 backdrop-blur-md border-b border-[var(--app-border,#E8EDF5)] px-4 flex items-center justify-between gap-2 transition-colors duration-200">
+          <header className="sticky top-0 z-40 h-14 bg-[var(--app-surface,#FFFFFF)]/95 backdrop-blur-md border-b border-[var(--app-border,#E8EDF5)] px-3.5 sm:px-4 flex items-center justify-between gap-1.5 transition-colors duration-200">
             {/* Left: Winged Emblem + Full Un-truncated HANDSTAND PRO Wordmark */}
             <Link
               to="/"
-              className="flex items-center gap-2.5 shrink-0 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30 rounded-lg"
+              className="flex items-center gap-2 shrink-0 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30 rounded-lg"
             >
               <img
                 src="/images/app-logo.png?v=82"
                 alt="Handstand Pro"
                 className="w-8 h-8 rounded-lg object-cover shrink-0 border border-[var(--app-border,#E8EDF5)] bg-[#070D1D]"
               />
-              <span className="whitespace-nowrap text-[15px] font-extrabold tracking-tight uppercase text-[var(--app-text,#111827)]">
+              <span className="whitespace-nowrap text-[14px] sm:text-[15px] font-extrabold tracking-tight uppercase text-[var(--app-text,#111827)]">
                 HANDSTAND <span className="text-[#0D5BFF]">PRO</span>
               </span>
             </Link>
 
-            {/* Right: Clean Uncluttered Action Cluster (Mobile: Streak + EN/සිං only; Desktop: +Theme/Help/Admin) */}
+            {/* Right: Clean Uncluttered Action Cluster (Streak + EN/සිං + 1-Tap Night/Day Toggle) */}
             <div className="flex items-center gap-1.5 shrink-0">
               {!isOnline && (
                 <span
@@ -186,7 +186,7 @@ export function AppShell() {
               {/* Compact Coral Streak Pill */}
               <div
                 title={`${streakCount}-day streak`}
-                className="h-8 px-2.5 rounded-full bg-[var(--app-subtle,#F1F4F9)] flex items-center gap-1 text-xs font-bold text-[var(--app-text,#111827)] tabular-nums shrink-0"
+                className="h-8 px-2 rounded-full bg-[var(--app-subtle,#F1F4F9)] flex items-center gap-1 text-xs font-bold text-[var(--app-text,#111827)] tabular-nums shrink-0"
               >
                 <Flame size={13} strokeWidth={2.2} className="text-[#EF4444] fill-[#EF4444]" />
                 <span>{streakCount}</span>
@@ -202,7 +202,7 @@ export function AppShell() {
                   type="button"
                   onClick={() => setLang('en')}
                   aria-pressed={lang === 'en'}
-                  className={`h-7 px-2 rounded-full inline-flex items-center justify-center transition-colors focus:outline-none ${
+                  className={`h-7 px-1.5 sm:px-2 rounded-full inline-flex items-center justify-center transition-colors focus:outline-none ${
                     lang === 'en'
                       ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] shadow-sm'
                       : 'text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)]'
@@ -214,7 +214,7 @@ export function AppShell() {
                   type="button"
                   onClick={() => setLang('si')}
                   aria-pressed={lang === 'si'}
-                  className={`h-7 px-2 rounded-full inline-flex items-center justify-center transition-colors focus:outline-none ${
+                  className={`h-7 px-1.5 sm:px-2 rounded-full inline-flex items-center justify-center transition-colors focus:outline-none ${
                     lang === 'si'
                       ? 'bg-[var(--app-surface,#FFFFFF)] text-[#0D5BFF] shadow-sm'
                       : 'text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)]'
@@ -224,14 +224,15 @@ export function AppShell() {
                 </button>
               </div>
 
-              {/* Desktop-only convenience icons (on mobile these live cleanly in Profile Settings) */}
+              {/* 1-Tap Midnight Studio / Clean Light Toggle */}
               <button
                 type="button"
                 onClick={toggleTheme}
                 aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                className="hidden md:flex w-8 h-8 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)] items-center justify-center transition-colors"
+                title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                className="w-8 h-8 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] hover:text-[#0D5BFF] flex items-center justify-center transition-colors shrink-0"
               >
-                {isDark ? <Sun size={15} strokeWidth={2} /> : <Moon size={15} strokeWidth={2} />}
+                {isDark ? <Sun size={15} strokeWidth={2.1} className="text-[#F59E0B]" /> : <Moon size={15} strokeWidth={2.1} />}
               </button>
 
               <button
@@ -263,7 +264,9 @@ export function AppShell() {
 
         <main className={`flex-1 flex flex-col px-4 py-4 relative z-10 ${!isMinimalLayout ? 'pb-nav-safe' : ''}`}>
           {!isMinimalLayout && !isAdminRoute && <PWAInstallBanner />}
-          <Outlet />
+          <div key={location.pathname} className="flex-1 flex flex-col v8-tab-enter">
+            <Outlet />
+          </div>
         </main>
 
         {!isMinimalLayout && <BottomTabBar wide={isAdminRoute} />}

@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react
 import {
   ChevronRight,
   Lock,
+  SlidersHorizontal,
   Sparkles,
   Timer,
   Trophy,
@@ -48,6 +49,9 @@ const BreathingVisualizerModal = lazy(() =>
 );
 const HoldStopwatchModal = lazy(() =>
   import('../../components/tools/HoldStopwatchModal')
+);
+const CustomWorkoutBuilderModal = lazy(() =>
+  import('../../components/tools/CustomWorkoutBuilderModal')
 );
 
 const TOOL_CARDS = [
@@ -106,6 +110,14 @@ const TOOL_CARDS = [
     badge: '4-4-4-4',
     icon: Wind,
     iconBg: 'bg-sky-50 text-sky-600',
+  },
+  {
+    id: 'custom-builder',
+    titleKey: 'v84.builderTitle',
+    descKey: 'v84.builderCardDesc',
+    badge: '51 Moves',
+    icon: SlidersHorizontal,
+    iconBg: 'bg-[#EEF4FF] text-[#0D5BFF]',
   },
 ];
 
@@ -344,6 +356,17 @@ export function ToolsScreen() {
             open={true}
             initialMode="box"
             onClose={() => setActiveTool(null)}
+          />
+        </Suspense>
+      )}
+
+      {activeTool === 'custom-builder' && (
+        <Suspense fallback={null}>
+          <CustomWorkoutBuilderModal
+            open={true}
+            onClose={() => setActiveTool(null)}
+            userId={user?.id}
+            gearConfig={appProfile?.strength_gear}
           />
         </Suspense>
       )}

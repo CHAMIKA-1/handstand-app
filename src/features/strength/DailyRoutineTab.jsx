@@ -448,7 +448,7 @@ export function DailyRoutineTab({
 
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-bold tabular-nums">
                 <Flame size={11} className="text-rose-500" />
-                <span>{streak}d Streak</span>
+                <span>{t('v84.habitStreak', { count: streak })}</span>
               </span>
             </div>
 

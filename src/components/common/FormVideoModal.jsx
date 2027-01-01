@@ -21,8 +21,8 @@ export function FormVideoModal({
   exerciseName,
   animationType = 'handstand',
   gearBadgeLabel = '',
-  primaryColor = '#F59E0B',
-  secondaryColor = '#06B6D4',
+  primaryColor = '#0D5BFF',
+  secondaryColor = '#38BDF8',
   slowTempo = false,
 }) {
   const { lang, t } = useLanguage();
@@ -43,23 +43,23 @@ export function FormVideoModal({
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[9999] bg-black/88 backdrop-blur-md flex items-end sm:items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-[9999] bg-black/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`${exerciseName || exerciseId} Form Breakdown`}
     >
-      <div className="w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden rounded-3xl bg-[#090F1B] border border-cyan-400/40 shadow-[0_24px_64px_rgba(0,0,0,0.92)] celebration-modal-in">
-        {/* Pinned Header */}
-        <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-3.5 border-b border-white/10 bg-slate-950/95">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-emerald-400 text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(6,182,212,0.4)]">
+      <div className="w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-2xl celebration-modal-in">
+        {/* Pinned Clean Header */}
+        <div className="shrink-0 flex items-center justify-between gap-2 px-5 py-4 border-b border-[var(--app-border,#E8EDF5)]">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-[#EFF6FF] text-[#0D5BFF] flex items-center justify-center shrink-0">
               <Play size={16} fill="currentColor" />
             </div>
             <div className="min-w-0">
-              <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-300">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#0D5BFF]">
                 {t('v6.formModalEyebrow')}
               </p>
-              <h2 className="text-sm font-black text-zinc-50 leading-tight truncate">
+              <h2 className="text-base font-extrabold tracking-tight text-[var(--app-text,#111827)] leading-tight truncate">
                 {exerciseName || exerciseId}
               </h2>
             </div>
@@ -69,19 +69,19 @@ export function FormVideoModal({
             type="button"
             onClick={onClose}
             aria-label="Close form breakdown"
-            className="w-8 h-8 rounded-xl bg-zinc-900 border border-white/10 text-zinc-400 hover:text-white flex items-center justify-center shrink-0 btn-spring"
+            className="w-9 h-9 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text-secondary,#6B7280)] hover:text-[var(--app-text,#111827)] flex items-center justify-center shrink-0 transition-colors"
           >
-            <X size={15} />
+            <X size={16} />
           </button>
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5">
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           {/* 1. Large 0.5x Slow-Mo Anatomical 2D Preview (100% Offline Ready) */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400 px-0.5">
-              <span className="uppercase tracking-wider text-cyan-300 font-bold flex items-center gap-1">
-                <Sparkles size={10} />
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)] px-0.5">
+              <span className="uppercase tracking-wider text-[#0D5BFF] font-bold flex items-center gap-1">
+                <Sparkles size={11} />
                 <span>{t('v6.offlineSlowMo')}</span>
               </span>
               <span>0.5x Slow-Mo • Interactive</span>
@@ -98,7 +98,7 @@ export function FormVideoModal({
                 secondaryColor={secondaryColor}
               />
             ) : (
-              <div className="rounded-xl overflow-hidden border border-white/12 h-52 bg-[#060A10]">
+              <div className="rounded-2xl overflow-hidden border border-[var(--app-border,#E8EDF5)] h-52 bg-[var(--app-subtle,#F8FAFC)]">
                 <ProAthleteAnimation
                   exerciseId={exerciseId}
                   exerciseName={exerciseName || exerciseId}
@@ -111,52 +111,58 @@ export function FormVideoModal({
           </div>
 
           {/* 2. Crisp 3-Step Form Breakdown (Setup / Execution / Avoid This Mistake) */}
-          <div className="space-y-2">
-            <div className="rounded-2xl bg-[#070C15] border border-cyan-400/30 p-3 flex items-start gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-cyan-500/15 border border-cyan-400/45 text-cyan-300 flex items-center justify-center shrink-0 mt-0.5">
-                <Target size={14} />
+          <div className="space-y-2.5">
+            <div className="rounded-2xl bg-[var(--app-subtle,#F8FAFC)] border border-[var(--app-border,#E8EDF5)] p-3.5 flex items-start gap-3">
+              <div className="w-8 h-8 rounded-xl bg-[#EFF6FF] text-[#0D5BFF] flex items-center justify-center shrink-0 mt-0.5">
+                <Target size={15} />
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] font-mono font-black uppercase tracking-wider text-cyan-300">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#0D5BFF]">
                   1. {t('v6.stepSetup')}
                 </p>
-                <p className="text-xs text-zinc-200 leading-relaxed mt-0.5">{demo.setup}</p>
+                <p className="text-xs text-[var(--app-text,#111827)] leading-relaxed mt-0.5">
+                  {demo.setup}
+                </p>
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#070C15] border border-emerald-400/30 p-3 flex items-start gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/45 text-emerald-300 flex items-center justify-center shrink-0 mt-0.5">
-                <CheckCircle2 size={14} />
+            <div className="rounded-2xl bg-[var(--app-subtle,#F8FAFC)] border border-[var(--app-border,#E8EDF5)] p-3.5 flex items-start gap-3">
+              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5">
+                <CheckCircle2 size={15} />
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] font-mono font-black uppercase tracking-wider text-emerald-300">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600">
                   2. {t('v6.stepExecution')}
                 </p>
-                <p className="text-xs text-zinc-200 leading-relaxed mt-0.5">{demo.execution}</p>
+                <p className="text-xs text-[var(--app-text,#111827)] leading-relaxed mt-0.5">
+                  {demo.execution}
+                </p>
               </div>
             </div>
 
-            <div className="rounded-2xl bg-rose-950/25 border border-rose-500/35 p-3 flex items-start gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-rose-500/15 border border-rose-400/45 text-rose-300 flex items-center justify-center shrink-0 mt-0.5">
-                <ShieldAlert size={14} />
+            <div className="rounded-2xl bg-rose-50 border border-rose-200/80 p-3.5 flex items-start gap-3">
+              <div className="w-8 h-8 rounded-xl bg-rose-500/15 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+                <ShieldAlert size={15} />
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] font-mono font-black uppercase tracking-wider text-rose-300">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-rose-600">
                   3. {t('v6.stepMistake')}
                 </p>
-                <p className="text-xs text-rose-100/90 leading-relaxed mt-0.5">{demo.mistake}</p>
+                <p className="text-xs text-rose-700 leading-relaxed mt-0.5">
+                  {demo.mistake}
+                </p>
               </div>
             </div>
           </div>
         </div>
 
         {/* Pinned Footer: Real-Athlete YouTube Demo + Close */}
-        <div className="shrink-0 border-t border-white/10 p-3.5 bg-slate-950/95 space-y-2">
+        <div className="shrink-0 border-t border-[var(--app-border,#E8EDF5)] px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] space-y-2.5">
           <a
             href={demo.youtubeUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full min-h-[44px] rounded-xl bg-gradient-to-r from-[#FF0033] via-[#E11D48] to-[#F97316] text-white font-black text-xs flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(225,29,72,0.35)] hover:brightness-110 btn-spring"
+            className="w-full h-12 rounded-full bg-gradient-to-r from-[#00B4FF] to-[#0D5BFF] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition-transform"
           >
             <Play size={14} fill="currentColor" />
             <span>{t('v6.watchYoutubeDemo')}</span>
@@ -166,7 +172,7 @@ export function FormVideoModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-full min-h-[40px] rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-200 font-bold text-xs transition-colors"
+            className="w-full h-11 rounded-full bg-[var(--app-subtle,#F1F4F9)] text-[var(--app-text,#111827)] font-bold text-xs transition-colors"
           >
             {t('leaderboard.close')}
           </button>

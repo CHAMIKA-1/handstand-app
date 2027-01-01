@@ -1,6 +1,7 @@
 import { memo, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useLanguage } from '../../features/i18n/LanguageContext';
+import { useTheme } from '../../context/ThemeContext';
 
 const FOCUS_MAP = {
   handstand: {
@@ -52,9 +53,11 @@ export const MuscleFocusCard = memo(function MuscleFocusCard({
   defaultExpanded = true,
 }) {
   const { t } = useLanguage();
+  const { isDark } = useTheme();
   const [expanded, setExpanded] = useState(defaultExpanded);
   const cfg = FOCUS_MAP[focusType] || FOCUS_MAP.push;
   const isOpen = collapsible ? expanded : true;
+  const bodySilhouetteFill = isDark ? '#2B3C59' : '#E2E8F0';
 
   return (
     <div className="rounded-2xl overflow-hidden bg-[var(--app-surface,#FFFFFF)] border border-[var(--app-border,#E8EDF5)] shadow-[0_4px_20px_rgba(13,91,255,0.05)] p-4">
@@ -108,7 +111,7 @@ export const MuscleFocusCard = memo(function MuscleFocusCard({
       {isOpen && (
         <div className="mt-3.5 pt-3 border-t border-[var(--app-border,#E8EDF5)]">
           {/* Top: Centered Front & Back Silhouettes */}
-          <div className="w-full flex items-center justify-center gap-8 rounded-2xl bg-[#F8FAFC] border border-[#E8EDF5] py-3 px-4">
+          <div className="w-full flex items-center justify-center gap-8 rounded-2xl bg-[var(--app-subtle,#F8FAFC)] border border-[var(--app-border,#E8EDF5)] py-3 px-4">
             {/* FRONT */}
             <div className="flex flex-col items-center">
               <svg
@@ -117,7 +120,7 @@ export const MuscleFocusCard = memo(function MuscleFocusCard({
                 role="img"
                 aria-label="Front target muscle diagram"
               >
-                <g fill="#E2E8F0">
+                <g fill={bodySilhouetteFill}>
                   <circle cx="55" cy="18" r="11" />
                   <rect x="50" y="28" width="10" height="7" rx="3" />
                   <path d="M35 39 Q55 34 75 39 L71 96 Q55 103 39 96 Z" />
@@ -158,7 +161,7 @@ export const MuscleFocusCard = memo(function MuscleFocusCard({
                 role="img"
                 aria-label="Back target muscle diagram"
               >
-                <g fill="#E2E8F0">
+                <g fill={bodySilhouetteFill}>
                   <circle cx="55" cy="18" r="11" />
                   <rect x="50" y="28" width="10" height="7" rx="3" />
                   <path d="M35 39 Q55 34 75 39 L71 96 Q55 103 39 96 Z" />

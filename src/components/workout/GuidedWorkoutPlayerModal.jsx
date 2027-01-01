@@ -607,8 +607,8 @@ export function GuidedWorkoutPlayerModal({
         {/* ==================================================================== */}
         {stage === 'ready' && (
           <div className="flex-1 flex flex-col h-full overflow-hidden">
-            {/* TOP 50%: Pure Uncluttered #F8FAFC Studio Animation */}
-            <div className="relative flex-1 basis-1/2 min-h-0 bg-[#F8FAFC] flex items-center justify-center overflow-hidden">
+            {/* TOP 50%: Pure Uncluttered Studio Animation (Light #F8FAFC / Night #162033) */}
+            <div className="relative flex-1 basis-1/2 min-h-0 bg-[#F8FAFC] v8-studio-stage flex items-center justify-center overflow-hidden transition-colors duration-200">
               <div className="w-full h-full max-w-[380px] p-4 pt-14 flex items-center justify-center">
                 {renderStudioAnimation(currentItem, true, false)}
               </div>
@@ -750,8 +750,8 @@ export function GuidedWorkoutPlayerModal({
         {/* ==================================================================== */}
         {stage === 'work' && (
           <div className="flex-1 flex flex-col h-full overflow-hidden">
-            {/* TOP 50%: Pure #F8FAFC Studio Animation Canvas */}
-            <div className="relative flex-1 basis-1/2 min-h-0 bg-[#F8FAFC] flex items-center justify-center overflow-hidden">
+            {/* TOP 50%: Pure Studio Animation Canvas (Light #F8FAFC / Night #162033) */}
+            <div className="relative flex-1 basis-1/2 min-h-0 bg-[#F8FAFC] v8-studio-stage flex items-center justify-center overflow-hidden transition-colors duration-200">
               <div className="w-full h-full max-w-[380px] p-4 pt-14 flex items-center justify-center">
                 {renderStudioAnimation(currentItem, !isPaused, false)}
               </div>
@@ -849,10 +849,10 @@ export function GuidedWorkoutPlayerModal({
                         })
                       }
                       aria-label={t('v6.watchForm')}
-                      className="max-w-full inline-flex items-center gap-1.5 bg-[#F0F6FF] hover:bg-[#E0EEFF] border border-[#DBEAFE] text-[#1E40AF] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30"
+                      className="max-w-full inline-flex items-start justify-center gap-1.5 bg-[#F0F6FF] hover:bg-[#E0EEFF] border border-[#DBEAFE] text-[#1E40AF] rounded-2xl px-3.5 py-1.5 text-xs font-semibold leading-snug text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5BFF]/30"
                     >
-                      <Sparkles size={14} strokeWidth={2.2} className="shrink-0 text-[#0D5BFF]" />
-                      <span className="truncate">{coachingCueText}</span>
+                      <Sparkles size={14} strokeWidth={2.2} className="shrink-0 mt-0.5 text-[#0D5BFF]" />
+                      <span className="line-clamp-2">{coachingCueText}</span>
                     </button>
                   </div>
                 )}
