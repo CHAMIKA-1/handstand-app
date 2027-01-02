@@ -1,6 +1,7 @@
 import { memo, useEffect, useId, useRef, useState } from 'react';
 import { Gauge, Pause, Play } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../features/i18n/LanguageContext';
 import {
   buildAnatomicalMuscleShape,
   buildFrontTorsoGeometry,
@@ -18,10 +19,243 @@ import {
 } from './proRigEngine';
 import { PRO_RIG_POSES, resolveProRigId } from './proRigPoses';
 
+/* ======================= V8.5 PRO MOTION V3 HELPERS ======================= */
+
+const PUSH_EXERCISES = new Set([
+  'db_floor_press',
+  'decline_pushups',
+  'push-ups',
+  'db_floor_flyes',
+  'db_overhead_press',
+  'heavy_overhead_tricep_ext',
+  'pike_pushups',
+  'scapular_pushups',
+  'handstand_shrugs',
+  'heavy_goblet_squat',
+  'bulgarian_split_squat',
+  'heavy_sumo_squat',
+  'heavy_weighted_glute_bridge',
+  'glute_bridge',
+  'single_leg_weighted_calf_raise',
+]);
+
+const PULL_EXERCISES = new Set([
+  'pullups_chinups',
+  'heavy_single_arm_row',
+  'heavy_db_pullover',
+  'heavy_db_shrugs',
+  'single_arm_rear_delt_fly',
+  'toe_pulls',
+  'heel_pulls',
+]);
+
+const INVERTED_STACK_IDS = new Set([
+  'freestanding_attempts',
+  'chest_to_wall_hold',
+  'wall_shoulder_taps',
+  'handstand_shrugs',
+  'toe_pulls',
+  'heel_pulls',
+  'wall_walk',
+  'back_to_wall_kickups',
+  'kickups_away_from_wall',
+  'pike_hold',
+  'pike_pushups',
+]);
+
+const STRAIGHT_LINE_IDS = new Set([
+  'plank',
+  'hollow_hold',
+  'hollow_rocks',
+  'scapular_pushups',
+  'wall_plank',
+  'decline_pushups',
+  'push-ups',
+]);
+
+const SPINE_ANGLE_IDS = new Set([
+  'heavy_goblet_squat',
+  'bulgarian_split_squat',
+  'db_rdl',
+  'heavy_weighted_glute_bridge',
+  'glute_bridge',
+  'heavy_sumo_squat',
+  'weighted_back_extension',
+]);
+
+function computeHeadPitchDeg(exerciseId, tempo, viewMode) {
+  const rep = tempo?.repProgress ?? 0;
+  const breath = tempo?.breath ?? 0.5;
+  if (exerciseId === 'pullups_chinups') return -4.5 * rep;
+  if (SPINE_ANGLE_IDS.has(exerciseId)) return viewMode === 'side' ? 4.2 * rep : 0;
+  if (INVERTED_STACK_IDS.has(exerciseId)) return (breath - 0.5) * 4.2;
+  if (STRAIGHT_LINE_IDS.has(exerciseId)) return 2.8 * rep - 1.2;
+  if (exerciseId === 'heavy_single_arm_row' || exerciseId === 'single_arm_rear_delt_fly') {
+    return 3.5 * rep;
+  }
+  return (rep - 0.5) * 4.0;
+}
+
+function getBreathCueInfo(exerciseId, tempo, tempoMode, t) {
+  const phase = tempo?.phaseName || tempo?.phase || 'hold';
+  if (tempoMode === 'isometric-hold' || phase === 'hold' || phase === 'reset') {
+    return {
+      text: t('v85.breathSteadyBrace'),
+      active: phase === 'hold' && tempo?.isPeak,
+    };
+  }
+  if (phase === 'peak') {
+    return {
+      text: t('v85.breathSqueeze'),
+      active: true,
+    };
+  }
+  if (phase === 'eccentric') {
+    return {
+      text: t('v85.breathInhaleLower'),
+      active: false,
+    };
+  }
+  if (PUSH_EXERCISES.has(exerciseId)) {
+    return { text: t('v85.breathExhalePush'), active: true };
+  }
+  if (PULL_EXERCISES.has(exerciseId)) {
+    return { text: t('v85.breathExhalePull'), active: true };
+  }
+  return { text: t('v85.breathExhaleLift'), active: true };
+}
+
+function buildProAlignmentOverlay(exerciseId, pose, floorY, t) {
+  const viewMode = pose.view || 'side';
+  const lines = [];
+  const nodes = [];
+  let label = t('v85.alignTrack');
+
+  if (INVERTED_STACK_IDS.has(exerciseId) && viewMode === 'side' && pose.frontArm && pose.frontLeg) {
+    label = t('v85.alignStack');
+    const wristX = pose.frontArm.end[0];
+    lines.push({ x1: wristX, y1: 14, x2: wristX, y2: floorY, kind: 'plumb' });
+    lines.push({
+      x1: pose.frontArm.end[0],
+      y1: pose.frontArm.end[1],
+      x2: pose.shoulder[0],
+      y2: pose.shoulder[1],
+      kind: 'chain',
+    });
+    lines.push({
+      x1: pose.shoulder[0],
+      y1: pose.shoulder[1],
+      x2: pose.hip[0],
+      y2: pose.hip[1],
+      kind: 'chain',
+    });
+    lines.push({
+      x1: pose.hip[0],
+      y1: pose.hip[1],
+      x2: pose.frontLeg.end[0],
+      y2: pose.frontLeg.end[1],
+      kind: 'chain',
+    });
+    nodes.push(pose.frontArm.end, pose.shoulder, pose.hip, pose.frontLeg.end);
+  } else if (STRAIGHT_LINE_IDS.has(exerciseId) && viewMode === 'side' && pose.shoulder && pose.hip && pose.frontLeg) {
+    label = t('v85.alignStraight');
+    lines.push({
+      x1: pose.shoulder[0],
+      y1: pose.shoulder[1],
+      x2: pose.hip[0],
+      y2: pose.hip[1],
+      kind: 'chain',
+    });
+    lines.push({
+      x1: pose.hip[0],
+      y1: pose.hip[1],
+      x2: pose.frontLeg.end[0],
+      y2: pose.frontLeg.end[1],
+      kind: 'chain',
+    });
+    nodes.push(pose.shoulder, pose.hip, pose.frontLeg.end);
+    if (pose.frontArm?.end) nodes.push(pose.frontArm.end);
+  } else if (SPINE_ANGLE_IDS.has(exerciseId)) {
+    label = t('v85.alignSpine');
+    if (viewMode === 'side' && pose.hip && pose.shoulder && pose.frontLeg) {
+      const footX = pose.frontLeg.end[0];
+      lines.push({ x1: footX, y1: 24, x2: footX, y2: floorY, kind: 'plumb' });
+      lines.push({
+        x1: pose.hip[0],
+        y1: pose.hip[1],
+        x2: pose.shoulder[0],
+        y2: pose.shoulder[1],
+        kind: 'chain',
+      });
+      nodes.push(pose.shoulder, pose.hip, pose.frontLeg.mid, pose.frontLeg.end);
+    } else if (viewMode === 'front' && pose.leftShoulder && pose.rightShoulder) {
+      lines.push({ x1: 160, y1: 22, x2: 160, y2: floorY, kind: 'plumb' });
+      lines.push({
+        x1: pose.leftShoulder[0],
+        y1: pose.leftShoulder[1],
+        x2: pose.rightShoulder[0],
+        y2: pose.rightShoulder[1],
+        kind: 'chain',
+      });
+      nodes.push(pose.leftShoulder, pose.rightShoulder, pose.leftHip, pose.rightHip);
+    }
+  } else if (viewMode === 'front' && pose.leftShoulder && pose.rightShoulder) {
+    label = t('v85.alignTrack');
+    lines.push({
+      x1: pose.leftShoulder[0] - 12,
+      y1: pose.leftShoulder[1],
+      x2: pose.rightShoulder[0] + 12,
+      y2: pose.rightShoulder[1],
+      kind: 'plumb',
+    });
+    if (pose.leftArm?.end && pose.rightArm?.end) {
+      lines.push({
+        x1: pose.rightArm.end[0],
+        y1: Math.max(16, pose.rightArm.end[1] - 32),
+        x2: pose.rightArm.end[0],
+        y2: Math.min(floorY - 6, pose.rightArm.end[1] + 24),
+        kind: 'chain',
+      });
+      nodes.push(pose.leftShoulder, pose.rightShoulder, pose.leftArm.mid, pose.rightArm.mid);
+    }
+  } else if (viewMode === 'supine-front' && pose.leftShoulder && pose.rightShoulder) {
+    label = t('v85.alignTrack');
+    lines.push({
+      x1: pose.leftShoulder[0] - 18,
+      y1: pose.leftShoulder[1],
+      x2: pose.rightShoulder[0] + 18,
+      y2: pose.rightShoulder[1],
+      kind: 'plumb',
+    });
+    nodes.push(pose.leftShoulder, pose.rightShoulder, pose.leftArm.mid, pose.rightArm.mid);
+  } else if (pose.shoulder && pose.hip) {
+    label = t('v85.alignTrack');
+    lines.push({
+      x1: pose.hip[0],
+      y1: pose.hip[1],
+      x2: pose.shoulder[0],
+      y2: pose.shoulder[1],
+      kind: 'chain',
+    });
+    if (pose.frontArm?.mid && pose.frontArm?.end) {
+      lines.push({
+        x1: pose.frontArm.end[0],
+        y1: Math.max(16, pose.frontArm.end[1] - 28),
+        x2: pose.frontArm.end[0],
+        y2: Math.min(floorY - 4, pose.frontArm.end[1] + 28),
+        kind: 'plumb',
+      });
+      nodes.push(pose.shoulder, pose.frontArm.mid, pose.frontArm.end, pose.hip);
+    }
+  }
+
+  return { lines, nodes, label };
+}
+
 /**
  * Clean Matte Charcoal Flat-Vector Hex Dumbbell Prop — pinned strictly to IK hand center.
  * Scaled naturally for `heavy` (13kg), `pair` (6.5kg), and `light` (5kg), with an optional
- * clean gripping knuckle wrap so the dumbbell reads as physically held inside the hand.
+ * precision gripping finger wrap so the steel handle sits cleanly behind the closed fingers.
  */
 function StudioDumbbellProp({
   x,
@@ -53,7 +287,7 @@ function StudioDumbbellProp({
       <rect x={-span + 1.4} y="-2.8" width="2.0" height="5.6" rx="0.8" fill="#64748B" />
       <rect x={span - 3.4} y="-2.8" width="2.0" height="5.6" rx="0.8" fill="#64748B" />
 
-      {/* Left matte charcoal hex plate */}
+      {/* Left matte charcoal hex plate + crisp bevel highlight */}
       <rect
         x={-span - plateW + 1.4}
         y={-plateH / 2}
@@ -63,15 +297,15 @@ function StudioDumbbellProp({
         fill={isBack ? '#1E293B' : '#334155'}
       />
       <rect
-        x={-span - plateW + 2.1}
-        y={-plateH / 2 + 1.5}
-        width="1.3"
-        height={plateH - 3}
+        x={-span - plateW + 2.0}
+        y={-plateH / 2 + 1.4}
+        width="1.4"
+        height={plateH - 2.8}
         rx="0.6"
         fill="#475569"
       />
 
-      {/* Right matte charcoal hex plate */}
+      {/* Right matte charcoal hex plate + crisp bevel highlight */}
       <rect
         x={span - 1.4}
         y={-plateH / 2}
@@ -82,25 +316,29 @@ function StudioDumbbellProp({
       />
       <rect
         x={span - 0.6}
-        y={-plateH / 2 + 1.5}
-        width="1.3"
-        height={plateH - 3}
+        y={-plateH / 2 + 1.4}
+        width="1.4"
+        height={plateH - 2.8}
         rx="0.6"
         fill="#475569"
       />
 
-      {/* Subtle gripping finger wrap locking handle cleanly inside hand center */}
+      {/* Precision gripping finger & knuckle wrap in front of steel handle */}
       {showGripCap && !isBack && (
-        <rect
-          x="-3.1"
-          y="-2.65"
-          width="6.2"
-          height="5.3"
-          rx="2.3"
-          fill="#F0AD8C"
-          stroke="#D68D6D"
-          strokeWidth="0.45"
-        />
+        <g>
+          <rect
+            x="-3.3"
+            y="-2.75"
+            width="6.6"
+            height="5.5"
+            rx="2.3"
+            fill="#F2B191"
+            stroke="#D58B6B"
+            strokeWidth="0.5"
+          />
+          <line x1="-1.1" y1="-2.2" x2="-1.1" y2="2.2" stroke="#D58B6B" strokeWidth="0.45" opacity="0.7" />
+          <line x1="1.1" y1="-2.2" x2="1.1" y2="2.2" stroke="#D58B6B" strokeWidth="0.45" opacity="0.7" />
+        </g>
       )}
     </g>
   );
@@ -425,12 +663,15 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
   slowTempo = false,
   showControls = true,
   minimal = false,
+  showBreathCue = false,
+  showAlignment = false,
   cues = [],
   compact = false,
   videoSrc = null,
 }) {
   const uid = useId().replace(/:/g, '');
   const { isDark } = useTheme();
+  const { t } = useLanguage();
   const resolvedId = resolveProRigId(exerciseId);
   const rigSpec = resolvedId ? PRO_RIG_POSES[resolvedId] : null;
 
@@ -543,73 +784,96 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
     const viewMode = pose.view || 'side';
     const limScale = pose.scaleLimb || 1;
     const floorY = pose.floorY || rigSpec.floorY || 174;
-    const act = clamp(tempo.muscleActivation ?? 0.6, 0, 1);
+    const act = clamp(tempo.intensity ?? tempo.muscleActivation ?? 0.6, 0, 1);
 
     const backProps = (pose.props || []).filter((p) => p.layer === 'back');
     const frontProps = (pose.props || []).filter((p) => p.layer !== 'back');
+
+    /* --------- V8.5 Living Secondary Kinematics & Peak Flex Boost --------- */
+    const activeMuscleSet = new Set((pose.muscles || []).map((m) => m.id));
+    const armFlexBoost =
+      activeMuscleSet.has('biceps') || activeMuscleSet.has('triceps') ? act * 1.55 : act * 0.35;
+    const forearmFlexBoost = activeMuscleSet.has('forearms') ? act * 1.0 : 0;
+    const thighFlexBoost =
+      activeMuscleSet.has('quads') || activeMuscleSet.has('hamstrings') ? act * 1.75 : act * 0.3;
+    const calfFlexBoost = activeMuscleSet.has('calves') ? act * 1.35 : 0;
+    const torsoFlexBoost =
+      activeMuscleSet.has('chest') || activeMuscleSet.has('upper_back') || activeMuscleSet.has('core')
+        ? act * 0.45
+        : 0;
+
+    // Thoracic breathing expansion (~1.0%–1.5%) + organic peak shimmer
+    const breathWave = 0.5 - 0.5 * Math.cos(progress * Math.PI * 2);
+    const livingBreath = (pose.breath ?? 0) + breathWave * 0.42 + torsoFlexBoost;
+    const headPitchDeg = computeHeadPitchDeg(resolvedId, tempo, viewMode);
+    const peakShimmerY = (tempo.shimmer || 0) * 0.65;
+    const hasPullupBar = Boolean(rigSpec.stage?.pullupBar);
 
     /* --------- Precompute Exact View Geometry (shared with Zero-Overflow <clipPath>) --------- */
     let geom = null;
     if (viewMode === 'supine-front') {
       geom = {
-        lUpper: buildTaperedLimbPath(pose.leftArm.root, pose.leftArm.mid, 'upperArm', 0.96, 1),
-        lFore: buildTaperedLimbPath(pose.leftArm.mid, pose.leftArm.end, 'forearm', 0.96, 1),
-        rUpper: buildTaperedLimbPath(pose.rightArm.root, pose.rightArm.mid, 'upperArm', 0.96, -1),
-        rFore: buildTaperedLimbPath(pose.rightArm.mid, pose.rightArm.end, 'forearm', 0.96, -1),
+        lUpper: buildTaperedLimbPath(pose.leftArm.root, pose.leftArm.mid, 'upperArm', 0.96, 1, armFlexBoost),
+        lFore: buildTaperedLimbPath(pose.leftArm.mid, pose.leftArm.end, 'forearm', 0.96, 1, forearmFlexBoost),
+        rUpper: buildTaperedLimbPath(pose.rightArm.root, pose.rightArm.mid, 'upperArm', 0.96, -1, armFlexBoost),
+        rFore: buildTaperedLimbPath(pose.rightArm.mid, pose.rightArm.end, 'forearm', 0.96, -1, forearmFlexBoost),
         lHand: buildHandGeometry(pose.leftArm.end, 0, 'fist', -1, 0.96),
         rHand: buildHandGeometry(pose.rightArm.end, 0, 'fist', 1, 0.96),
-        lThigh: buildTaperedLimbPath(pose.leftHip, pose.leftKnee, 'thigh', 0.96, -1),
-        lShin: buildTaperedLimbPath(pose.leftKnee, pose.leftAnkle, 'calf', 0.98, 1),
-        rThigh: buildTaperedLimbPath(pose.rightHip, pose.rightKnee, 'thigh', 0.96, 1),
-        rShin: buildTaperedLimbPath(pose.rightKnee, pose.rightAnkle, 'calf', 0.98, -1),
-        headGeom: buildHeadContours(pose.head, [160, 134], 1, true, 0.92),
+        lThigh: buildTaperedLimbPath(pose.leftHip, pose.leftKnee, 'thigh', 0.96, -1, thighFlexBoost * 0.5),
+        lShin: buildTaperedLimbPath(pose.leftKnee, pose.leftAnkle, 'calf', 0.98, 1, calfFlexBoost),
+        rThigh: buildTaperedLimbPath(pose.rightHip, pose.rightKnee, 'thigh', 0.96, 1, thighFlexBoost * 0.5),
+        rShin: buildTaperedLimbPath(pose.rightKnee, pose.rightAnkle, 'calf', 0.98, -1, calfFlexBoost),
+        headGeom: buildHeadContours(pose.head, [160, 134], 1, true, 0.92, headPitchDeg * 0.4),
       };
     } else if (viewMode === 'front') {
+      const shimmerHead = [pose.head[0], pose.head[1] + peakShimmerY];
       geom = {
         torso: buildFrontTorsoGeometry(
           pose.leftShoulder,
           pose.rightShoulder,
           pose.leftHip,
           pose.rightHip,
-          pose.breath
+          livingBreath
         ),
-        headGeom: buildHeadContours(pose.head, pose.neckBase, 1, true),
-        neckTraps: buildNeckTrapsPath(pose.neckBase, pose.head, 1.04),
-        lThigh: buildTaperedLimbPath(pose.leftLeg.root, pose.leftLeg.mid, 'thigh', 0.95, -1),
-        lCalf: buildTaperedLimbPath(pose.leftLeg.mid, pose.leftLeg.end, 'calf', 0.98, 1),
-        rThigh: buildTaperedLimbPath(pose.rightLeg.root, pose.rightLeg.mid, 'thigh', 0.95, 1),
-        rCalf: buildTaperedLimbPath(pose.rightLeg.mid, pose.rightLeg.end, 'calf', 0.98, -1),
-        lUpper: buildTaperedLimbPath(pose.leftArm.root, pose.leftArm.mid, 'upperArm', 0.96, 1),
-        lFore: buildTaperedLimbPath(pose.leftArm.mid, pose.leftArm.end, 'forearm', 0.96, 1),
-        rUpper: buildTaperedLimbPath(pose.rightArm.root, pose.rightArm.mid, 'upperArm', 0.98, -1),
-        rFore: buildTaperedLimbPath(pose.rightArm.mid, pose.rightArm.end, 'forearm', 0.98, -1),
+        headGeom: buildHeadContours(shimmerHead, pose.neckBase, 1, true, 1, headPitchDeg * 0.35),
+        neckTraps: buildNeckTrapsPath(pose.neckBase, shimmerHead, 1.04),
+        lThigh: buildTaperedLimbPath(pose.leftLeg.root, pose.leftLeg.mid, 'thigh', 0.95, -1, thighFlexBoost),
+        lCalf: buildTaperedLimbPath(pose.leftLeg.mid, pose.leftLeg.end, 'calf', 0.98, 1, calfFlexBoost),
+        rThigh: buildTaperedLimbPath(pose.rightLeg.root, pose.rightLeg.mid, 'thigh', 0.95, 1, thighFlexBoost),
+        rCalf: buildTaperedLimbPath(pose.rightLeg.mid, pose.rightLeg.end, 'calf', 0.98, -1, calfFlexBoost),
+        lUpper: buildTaperedLimbPath(pose.leftArm.root, pose.leftArm.mid, 'upperArm', 0.96, 1, armFlexBoost),
+        lFore: buildTaperedLimbPath(pose.leftArm.mid, pose.leftArm.end, 'forearm', 0.96, 1, forearmFlexBoost),
+        rUpper: buildTaperedLimbPath(pose.rightArm.root, pose.rightArm.mid, 'upperArm', 0.98, -1, armFlexBoost),
+        rFore: buildTaperedLimbPath(pose.rightArm.mid, pose.rightArm.end, 'forearm', 0.98, -1, forearmFlexBoost),
         lHand: buildHandGeometry(pose.leftArm.end, pose.leftHandAngle ?? 0, pose.leftHandStyle ?? 'open', -1),
         rHand: buildHandGeometry(pose.rightArm.end, pose.rightHandAngle ?? 0, pose.rightHandStyle ?? 'fist', 1),
         isHangingFeet: pose.frontViewSneakers === 'hanging',
         isSeatedFeet: pose.frontViewSneakers === 'seated',
       };
     } else {
+      const shimmerHead = [pose.head[0], pose.head[1] + peakShimmerY];
       geom = {
         torso: buildSideTorsoGeometry(
           pose.shoulder,
           pose.hip,
           pose.chestDir ?? 1,
-          pose.breath,
+          livingBreath,
           limScale
         ),
         headGeom: buildHeadContours(
-          pose.head,
+          shimmerHead,
           pose.neckBase,
           pose.headFacing ?? 1,
           false,
-          limScale
+          limScale,
+          headPitchDeg
         ),
-        neckTraps: buildNeckTrapsPath(pose.neckBase, pose.head, limScale),
+        neckTraps: buildNeckTrapsPath(pose.neckBase, shimmerHead, limScale),
         // Far-side / Background Limbs
-        bThigh: buildTaperedLimbPath(pose.backLeg.root, pose.backLeg.mid, 'thigh', 0.93 * limScale, 1),
-        bCalf: buildTaperedLimbPath(pose.backLeg.mid, pose.backLeg.end, 'calf', 0.93 * limScale, 1),
-        bUpper: buildTaperedLimbPath(pose.backArm.root, pose.backArm.mid, 'upperArm', 0.92 * limScale, 1),
-        bFore: buildTaperedLimbPath(pose.backArm.mid, pose.backArm.end, 'forearm', 0.92 * limScale, 1),
+        bThigh: buildTaperedLimbPath(pose.backLeg.root, pose.backLeg.mid, 'thigh', 0.93 * limScale, 1, thighFlexBoost * 0.6),
+        bCalf: buildTaperedLimbPath(pose.backLeg.mid, pose.backLeg.end, 'calf', 0.93 * limScale, 1, calfFlexBoost * 0.6),
+        bUpper: buildTaperedLimbPath(pose.backArm.root, pose.backArm.mid, 'upperArm', 0.92 * limScale, 1, armFlexBoost * 0.6),
+        bFore: buildTaperedLimbPath(pose.backArm.mid, pose.backArm.end, 'forearm', 0.92 * limScale, 1, forearmFlexBoost * 0.6),
         bSneaker: buildSneakerGeometry(
           pose.backLeg.end,
           pose.backSneaker?.angle ?? 0,
@@ -623,11 +887,11 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
           pose.backHandFacing ?? pose.headFacing ?? 1,
           limScale
         ),
-        // Near-side / Foreground Limbs
-        fThigh: buildTaperedLimbPath(pose.frontLeg.root, pose.frontLeg.mid, 'thigh', limScale, 1),
-        fCalf: buildTaperedLimbPath(pose.frontLeg.mid, pose.frontLeg.end, 'calf', limScale, 1),
-        fUpper: buildTaperedLimbPath(pose.frontArm.root, pose.frontArm.mid, 'upperArm', limScale, 1),
-        fFore: buildTaperedLimbPath(pose.frontArm.mid, pose.frontArm.end, 'forearm', limScale, 1),
+        // Near-side / Foreground Limbs (full peak-flex belly expansion!)
+        fThigh: buildTaperedLimbPath(pose.frontLeg.root, pose.frontLeg.mid, 'thigh', limScale, 1, thighFlexBoost),
+        fCalf: buildTaperedLimbPath(pose.frontLeg.mid, pose.frontLeg.end, 'calf', limScale, 1, calfFlexBoost),
+        fUpper: buildTaperedLimbPath(pose.frontArm.root, pose.frontArm.mid, 'upperArm', limScale, 1, armFlexBoost),
+        fFore: buildTaperedLimbPath(pose.frontArm.mid, pose.frontArm.end, 'forearm', limScale, 1, forearmFlexBoost),
         fSneaker: buildSneakerGeometry(
           pose.frontLeg.end,
           pose.frontSneaker?.angle ?? 0,
@@ -643,6 +907,19 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
         ),
       };
     }
+
+    /* --------- Phase-Synced Living Arrow Telemetry --------- */
+    const arrowDir = tempo.phaseName === 'eccentric' ? 1 : -1;
+    const liveDashOffset = fmt(((progress * 48) % 17) * arrowDir);
+    const liveArrowOpacity = fmt(clamp(0.45 + act * 0.55, 0.45, 1.0));
+    const liveArrowColor = isDark ? '#38BDF8' : act > 0.72 ? '#0D5BFF' : '#38BDF8';
+    const isIsoHold = (rigSpec.tempoProfile?.mode || '') === 'isometric-hold';
+
+    /* --------- Optional Pro Alignment Overlay (Full Player & Form Guide ONLY) --------- */
+    const alignmentOverlay =
+      showAlignment && !compact
+        ? buildProAlignmentOverlay(resolvedId, pose, floorY, t)
+        : null;
 
     /* --------- Dynamic Ground Contact Shadow Physics --------- */
     const contactYs = [];
@@ -709,7 +986,7 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
             <stop offset="100%" stopColor="#1E293B" />
           </linearGradient>
 
-          {/* Crisp Sky/Cyan Motion Arrowhead (#38BDF8) */}
+          {/* Crisp Phase-Synced Motion Arrowhead */}
           <marker
             id={`stArrow_${uid}`}
             viewBox="0 0 10 10"
@@ -719,7 +996,7 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
             markerHeight="5.2"
             orient="auto-start-reverse"
           >
-            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#38BDF8" />
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill={liveArrowColor} />
           </marker>
 
           {/* ZERO-OVERFLOW BODY SILHOUETTE CLIP PATH FOR TARGET MUSCLE HIGHLIGHTS */}
@@ -808,7 +1085,7 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
           />
         )}
 
-        {/* 3. CLEAN MINIMAL SKY/CYAN MOTION ARROWS (NO HUD TEXT LABELS) */}
+        {/* 3. PHASE-SYNCED LIVING DIRECTIONAL ARROWS (GLIDING FLOW + BREATH PULSE) */}
         {(pose.guides || []).map((g, idx) => {
           if (g.type === 'line') {
             return (
@@ -818,9 +1095,9 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
                 y1={fmt(g.y1)}
                 x2={fmt(g.x2)}
                 y2={fmt(g.y2)}
-                stroke="#38BDF8"
-                strokeOpacity="0.45"
-                strokeWidth="1.2"
+                stroke={liveArrowColor}
+                strokeOpacity={fmt(clamp(0.32 + breathWave * 0.25, 0.3, 0.62))}
+                strokeWidth="1.25"
                 strokeDasharray="4 4"
               />
             );
@@ -833,12 +1110,14 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
                 y1={fmt(g.y1)}
                 x2={fmt(g.x2)}
                 y2={fmt(g.y2)}
-                stroke="#38BDF8"
-                strokeWidth="1.7"
+                stroke={liveArrowColor}
+                strokeWidth="1.75"
                 strokeLinecap="round"
+                strokeDasharray="5.5 3"
+                strokeDashoffset={liveDashOffset}
                 markerStart={`url(#stArrow_${uid})`}
                 markerEnd={`url(#stArrow_${uid})`}
-                opacity="0.88"
+                opacity={liveArrowOpacity}
               />
             );
           }
@@ -848,17 +1127,36 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
                 key={idx}
                 d={g.d}
                 fill="none"
-                stroke="#38BDF8"
-                strokeWidth="1.65"
+                stroke={liveArrowColor}
+                strokeWidth="1.7"
                 strokeLinecap="round"
+                strokeDasharray="5.5 3"
+                strokeDashoffset={liveDashOffset}
                 markerStart={g.bidirectional ? `url(#stArrow_${uid})` : undefined}
                 markerEnd={g.noMarker ? undefined : `url(#stArrow_${uid})`}
-                opacity="0.86"
+                opacity={liveArrowOpacity}
               />
             );
           }
           return null;
         })}
+
+        {/* Serene opposing stabilization cue for isometric holds without directional arrows */}
+        {isIsoHold && !(pose.guides || []).some((g) => g.type === 'arrow' || g.type === 'arc') && (
+          <line
+            x1="286"
+            y1="96"
+            x2="286"
+            y2="68"
+            stroke={liveArrowColor}
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeDasharray="4 3"
+            strokeDashoffset={fmt(-((progress * 32) % 14))}
+            markerEnd={`url(#stArrow_${uid})`}
+            opacity={fmt(clamp(0.4 + breathWave * 0.45, 0.38, 0.85))}
+          />
+        )}
 
         {/* 4 & 5. STRICT 2.5D DEPTH-LAYERED ANATOMICAL VECTOR V2 ATHLETE */}
         {viewMode === 'supine-front' ? (
@@ -1027,28 +1325,72 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
               </g>
             </g>
 
-            {/* Royal-Sky Tank Top with Side-Contour Shading + Fitted Charcoal Shorts */}
+            {/* Royal-Sky Tank Top with 2-Tone Cel-Shading + Fitted Charcoal Shorts */}
             <path d={geom.torso.tankPath} fill={`url(#stTank_${uid})`} />
+            <path
+              d={geom.torso.tankPath}
+              fill="none"
+              stroke="#54A8F5"
+              strokeOpacity="0.55"
+              strokeWidth="0.9"
+            />
             {geom.torso.tankSideShadeLeft && (
-              <path d={geom.torso.tankSideShadeLeft} fill="#1E73CE" opacity="0.32" />
+              <path d={geom.torso.tankSideShadeLeft} fill="#1D6FD1" opacity="0.34" />
             )}
             {geom.torso.tankSideShadeRight && (
-              <path d={geom.torso.tankSideShadeRight} fill="#1E73CE" opacity="0.32" />
+              <path d={geom.torso.tankSideShadeRight} fill="#1D6FD1" opacity="0.34" />
             )}
             <path d={geom.torso.shortsPath} fill={`url(#stShorts_${uid})`} />
+            <path
+              d={geom.torso.shortsPath}
+              fill="none"
+              stroke="#334155"
+              strokeOpacity="0.6"
+              strokeWidth="0.7"
+            />
 
-            {/* Subtle Clavicle & Arm Contours */}
-            <g fill="none" stroke="#C87E5E" strokeOpacity="0.24" strokeWidth="0.8" strokeLinecap="round">
+            {/* Subtle 2-Tone Cel Rim & Clavicle Contours */}
+            <g fill="none" stroke="#D58B6B" strokeOpacity="0.32" strokeWidth="0.8" strokeLinecap="round">
               <path d={geom.torso.claviclePath} />
               <path d={buildInnerMuscleLine(pose.rightArm.root, pose.rightArm.mid, 5.4, 4.0, 1, 0.7, 0.28)} />
             </g>
+            <g fill="none" stroke="#F8C9B0" strokeOpacity="0.62" strokeWidth="0.9" strokeLinecap="round">
+              <path d={buildLimbRimStroke(pose.leftArm.root, pose.leftArm.mid, 5.4, 4.0, -1, 1.1, 0.38)} />
+              <path d={buildLimbRimStroke(pose.rightLeg.root, pose.rightLeg.mid, 7.4, 5.0, -1, 1.3, 0.36)} />
+            </g>
 
-            {/* Clean Head & Neat Hair Cap (#1F2937) */}
+            {/* Clean Head & Neat Hair Cap (#1F2937) + Top Studio Rim */}
             <g transform={geom.headGeom.transform}>
               <path d={geom.headGeom.skullPath} fill={`url(#stSkinF_${uid})`} />
-              <path d={geom.headGeom.jawShadePath} fill="none" stroke="#C87E5E" strokeOpacity="0.24" strokeWidth="0.7" strokeLinecap="round" />
+              <path d={geom.headGeom.jawShadePath} fill="none" stroke="#D58B6B" strokeOpacity="0.32" strokeWidth="0.75" strokeLinecap="round" />
               <path d={geom.headGeom.hairPath} fill="#1F2937" />
+              {geom.headGeom.rimPath && (
+                <path d={geom.headGeom.rimPath} fill="none" stroke="#475569" strokeOpacity="0.45" strokeWidth="0.8" strokeLinecap="round" />
+              )}
             </g>
+
+            {/* Precision Pull-Up Bar Front Thumb & Knuckle Wraps (solid grip IN FRONT of horizontal bar) */}
+            {hasPullupBar && pose.leftArm?.end && pose.rightArm?.end && (
+              <g>
+                {[pose.leftArm.end, pose.rightArm.end].map((pt, idx) => (
+                  <g key={`bar-grip-${idx}`} transform={`translate(${fmt(pt[0])}, ${fmt(pt[1])})`}>
+                    <rect
+                      x="-4.2"
+                      y="-3.3"
+                      width="8.4"
+                      height="6.4"
+                      rx="2.6"
+                      fill="#F2B191"
+                      stroke="#D58B6B"
+                      strokeWidth="0.55"
+                    />
+                    <line x1="-1.4" y1="-2.5" x2="-1.4" y2="2.4" stroke="#D58B6B" strokeWidth="0.5" opacity="0.75" />
+                    <line x1="1.4" y1="-2.5" x2="1.4" y2="2.4" stroke="#D58B6B" strokeWidth="0.5" opacity="0.75" />
+                    <line x1="-3.0" y1="-2.4" x2="2.8" y2="-2.4" stroke="#F8C9B0" strokeWidth="0.6" strokeLinecap="round" opacity="0.75" />
+                  </g>
+                ))}
+              </g>
+            )}
           </g>
         ) : (
           /* ================= SIDE / 3-4 PROFILE STRICT 2.5D ATHLETE ================= */
@@ -1084,21 +1426,27 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
               ) : null
             )}
 
-            {/* LAYER 3: Seamless Neck + Torso + Royal-Sky Tank + Head & Hair */}
+            {/* LAYER 3: Seamless Neck + Torso + 2-Tone Cel-Shaded Royal-Sky Tank + Head */}
             <g fill={`url(#stSkinF_${uid})`}>
               <path d={geom.neckTraps} />
               <path d={geom.torso.torsoPath} />
             </g>
             <path d={geom.torso.tankPath} fill={`url(#stTank_${uid})`} />
             {geom.torso.tankShadePath && (
-              <path d={geom.torso.tankShadePath} fill="#1E73CE" opacity="0.28" />
+              <path d={geom.torso.tankShadePath} fill="#1D6FD1" opacity="0.34" />
             )}
-            <path d={geom.torso.tankSeamPath} fill="none" stroke="#1D6FD1" strokeOpacity="0.4" strokeWidth="0.85" strokeLinecap="round" />
-            <path d={geom.torso.shortsPath} fill="#111827" />
+            {geom.torso.rimPath && (
+              <path d={geom.torso.rimPath} fill="none" stroke="#54A8F5" strokeOpacity="0.7" strokeWidth="1.0" strokeLinecap="round" />
+            )}
+            <path d={geom.torso.tankSeamPath} fill="none" stroke="#1D6FD1" strokeOpacity="0.45" strokeWidth="0.85" strokeLinecap="round" />
+            <path d={geom.torso.shortsPath} fill="#0F172A" />
 
             <g transform={geom.headGeom.transform}>
               <path d={geom.headGeom.skullPath} fill={`url(#stSkinF_${uid})`} />
-              <path d={geom.headGeom.jawShadePath} fill="none" stroke="#C87E5E" strokeOpacity="0.24" strokeWidth="0.7" strokeLinecap="round" />
+              <path d={geom.headGeom.jawShadePath} fill="none" stroke="#D58B6B" strokeOpacity="0.32" strokeWidth="0.75" strokeLinecap="round" />
+              {geom.headGeom.rimPath && (
+                <path d={geom.headGeom.rimPath} fill="none" stroke="#F8C9B0" strokeOpacity="0.65" strokeWidth="0.85" strokeLinecap="round" />
+              )}
               <path d={geom.headGeom.hairPath} fill="#1F2937" />
             </g>
 
@@ -1109,6 +1457,7 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
               <path d={geom.fCalf} />
             </g>
             <path d={geom.torso.shortsPath} fill={`url(#stShorts_${uid})`} />
+            <path d={geom.torso.shortsPath} fill="none" stroke="#334155" strokeOpacity="0.65" strokeWidth="0.7" />
 
             <g transform={geom.fSneaker.transform}>
               <path d={geom.fSneaker.upperPath} fill="#374151" />
@@ -1118,7 +1467,19 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
               )}
             </g>
 
-            {/* LAYER 5: Near-Side Shoulder + Tapered Arm + Contoured Hand */}
+            {/* Subtle grounded palm contact shadow for flat floor hands */}
+            {geom.fHand.isFlatPalm && (
+              <ellipse
+                cx={fmt(pose.frontArm.end[0] + 2)}
+                cy={fmt(pose.frontArm.end[1] + 3.2)}
+                rx="7.5"
+                ry="1.8"
+                fill={isDark ? '#0B1120' : '#94A3B8'}
+                opacity="0.45"
+              />
+            )}
+
+            {/* LAYER 5: Near-Side Shoulder + Tapered Arm + Precision Contoured Hand */}
             <g fill={`url(#stSkinF_${uid})`}>
               <circle cx={fmt(pose.shoulder[0])} cy={fmt(pose.shoulder[1])} r={fmt(6.0 * limScale)} />
               <path d={geom.fUpper} />
@@ -1126,30 +1487,40 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
               <path d={geom.fFore} />
               <g transform={geom.fHand.transform}>
                 <path d={geom.fHand.path} />
+                {geom.fHand.fingerDetailPath && (
+                  <path
+                    d={geom.fHand.fingerDetailPath}
+                    fill="none"
+                    stroke="#D58B6B"
+                    strokeOpacity="0.6"
+                    strokeWidth="0.55"
+                    strokeLinecap="round"
+                  />
+                )}
               </g>
             </g>
 
-            {/* Subtle Warm Flat-Vector Inner Contours */}
-            <g fill="none" stroke="#C87E5E" strokeOpacity="0.24" strokeWidth="0.8" strokeLinecap="round">
+            {/* Crisp 2-Tone Inner Shadow Contours (#D58B6B) */}
+            <g fill="none" stroke="#D58B6B" strokeOpacity="0.34" strokeWidth="0.85" strokeLinecap="round">
               <path d={buildInnerMuscleLine(pose.frontLeg.root, pose.frontLeg.mid, 7.8 * limScale, 4.9 * limScale, 1, 0.9, 0.25)} />
               <path d={buildInnerMuscleLine(pose.frontLeg.mid, pose.frontLeg.end, 4.8 * limScale, 2.8 * limScale, -1, 0.9, 0.24)} />
               <path d={buildInnerMuscleLine(pose.frontArm.root, pose.frontArm.mid, 5.2 * limScale, 3.9 * limScale, -1, 0.6, 0.24)} />
             </g>
 
-            {/* Crisp Soft Light Highlight along sunlit top contour */}
-            <g fill="none" stroke="#FCE1D2" strokeOpacity="0.45" strokeWidth="0.85" strokeLinecap="round">
+            {/* Crisp Directional Studio Rim-Light Edge (#F8C9B0) */}
+            <g fill="none" stroke="#F8C9B0" strokeOpacity="0.68" strokeWidth="0.95" strokeLinecap="round">
               <path d={buildLimbRimStroke(pose.frontLeg.root, pose.frontLeg.mid, 7.8 * limScale, 4.9 * limScale, 1, 1.9, 0.38)} />
               <path d={buildLimbRimStroke(pose.frontArm.root, pose.frontArm.mid, 5.2 * limScale, 3.9 * limScale, 1, 1.3, 0.4)} />
             </g>
           </g>
         )}
 
-        {/* 6. ZERO-OVERFLOW CLIPPED TARGET MUSCLE HIGHLIGHTS (#EF4444 strictly inside bodyClip) */}
+        {/* 6. DYNAMIC PEAK-TENSION MUSCLE PULSE (STRICTLY INSIDE bodyClip: 0.14 rest -> 0.48 peak) */}
         <g clipPath={`url(#bodyClip_${uid})`} pointerEvents="none">
           {(pose.muscles || []).map((m, idx) => {
             const intensity = clamp(act * (m.weight ?? 1), 0, 1);
-            const opacity = clamp(0.18 + intensity * 0.18, 0.18, 0.36);
-            const scale = 0.96 + intensity * 0.04;
+            const opacity = clamp(0.14 + intensity * 0.34, 0.14, 0.48);
+            const scale = 0.96 + intensity * 0.06;
             const shape = buildAnatomicalMuscleShape(m.id, m.rx, m.ry);
             return (
               <g
@@ -1164,7 +1535,7 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
                     d={d}
                     fill="none"
                     stroke="#DC2626"
-                    strokeOpacity="0.35"
+                    strokeOpacity="0.4"
                     strokeWidth="0.55"
                     strokeLinecap="round"
                   />
@@ -1197,7 +1568,89 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
             <circle cx={fmt(dot.x)} cy={fmt(dot.y)} r="1.6" fill="#0D5BFF" />
           </g>
         ))}
+
+        {/* 8. OPTIONAL 1-TAP "PRO ALIGNMENT LINE" BIOMECHANICAL OVERLAY (Full Player & Form Guide ONLY) */}
+        {alignmentOverlay && (
+          <g pointerEvents="none">
+            {alignmentOverlay.lines.map((ln, idx) => (
+              <line
+                key={`al-ln-${idx}`}
+                x1={fmt(ln.x1)}
+                y1={fmt(ln.y1)}
+                x2={fmt(ln.x2)}
+                y2={fmt(ln.y2)}
+                stroke={isDark ? '#60A5FA' : '#0D5BFF'}
+                strokeWidth={ln.kind === 'chain' ? '1.6' : '1.25'}
+                strokeDasharray={ln.kind === 'chain' ? '4 3' : '3 3'}
+                strokeOpacity={ln.kind === 'chain' ? '0.92' : '0.68'}
+                strokeLinecap="round"
+              />
+            ))}
+            {alignmentOverlay.nodes.map((pt, idx) =>
+              pt ? (
+                <g key={`al-nd-${idx}`}>
+                  <circle
+                    cx={fmt(pt[0])}
+                    cy={fmt(pt[1])}
+                    r="3.5"
+                    fill="#FFFFFF"
+                    stroke={isDark ? '#60A5FA' : '#0D5BFF'}
+                    strokeWidth="1.6"
+                  />
+                </g>
+              ) : null
+            )}
+            {/* Compact Corner Alignment Tag (bottom-right, never overlaps athlete) */}
+            <g transform="translate(226, 180)">
+              <rect
+                x="0"
+                y="0"
+                width="86"
+                height="14"
+                rx="7"
+                fill={isDark ? 'rgba(15,23,42,0.85)' : 'rgba(255,255,255,0.88)'}
+                stroke={isDark ? '#3B82F6' : '#0D5BFF'}
+                strokeOpacity="0.45"
+                strokeWidth="0.9"
+              />
+              <text
+                x="43"
+                y="9.6"
+                textAnchor="middle"
+                fill={isDark ? '#93C5FD' : '#0D5BFF'}
+                fontSize="6.6"
+                fontWeight="800"
+                letterSpacing="0.6"
+                fontFamily="system-ui, -apple-system, sans-serif"
+              >
+                {alignmentOverlay.label}
+              </text>
+            </g>
+          </g>
+        )}
       </svg>
+    );
+  };
+
+  /* ======================= LIVE BREATH CUE MICRO-PILL (FULL VIEWS ONLY) ======================= */
+  const renderBreathPill = () => {
+    if (!showBreathCue || compact || !rigSpec) return null;
+    const info = getBreathCueInfo(resolvedId, tempo, rigSpec.tempoProfile?.mode, t);
+    return (
+      <div
+        className={`pointer-events-none absolute bottom-2.5 left-2.5 z-10 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold tracking-wide shadow-sm backdrop-blur-sm border transition-colors ${
+          isDark
+            ? 'bg-[#0F172A]/80 border-[#22304A] text-[#E2E8F0]'
+            : 'bg-white/85 border-[#E2E8F0] text-[#1E293B]'
+        }`}
+      >
+        <span
+          className={`w-1.5 h-1.5 rounded-full bg-[#0D5BFF] shrink-0 transition-transform duration-200 ${
+            info.active ? 'scale-125 opacity-100' : 'scale-95 opacity-60'
+          }`}
+        />
+        <span className="whitespace-nowrap">{info.text}</span>
+      </div>
     );
   };
 
@@ -1222,6 +1675,7 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
         ) : (
           renderAthleteSVG()
         )}
+        {renderBreathPill()}
       </div>
     );
   }
@@ -1245,6 +1699,7 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
         ) : (
           renderAthleteSVG()
         )}
+        {renderBreathPill()}
 
         {showControls && (
           <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
@@ -1296,6 +1751,7 @@ export const ProAthleteRigSVG = memo(function ProAthleteRigSVG({
         ) : (
           renderAthleteSVG()
         )}
+        {renderBreathPill()}
 
         {showControls && (
           <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">

@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
+  Crosshair,
   ExternalLink,
   Play,
   ShieldAlert,
@@ -13,6 +14,17 @@ import { ProAthleteAnimation } from '../../features/workout/ProAthleteAnimation'
 import { StrengthFormAnimation } from '../strength/StrengthFormAnimation';
 import { getExerciseFormDemo } from '../../lib/exerciseVideoDemos';
 import { useLanguage } from '../../features/i18n/LanguageContext';
+
+const ALIGNMENT_STORAGE_KEY = 'v8_pro_alignment_overlay';
+
+function readAlignmentPref() {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
+  try {
+    return window.localStorage.getItem(ALIGNMENT_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 export function FormVideoModal({
   open,
@@ -26,6 +38,25 @@ export function FormVideoModal({
   slowTempo = false,
 }) {
   const { lang, t } = useLanguage();
+  const [showAlignment, setShowAlignment] = useState(readAlignmentPref);
+
+  useEffect(() => {
+    if (open) {
+      setShowAlignment(readAlignmentPref());
+    }
+  }, [open]);
+
+  const toggleAlignment = () => {
+    setShowAlignment((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage?.setItem(ALIGNMENT_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!open || typeof document === 'undefined') return undefined;
@@ -79,12 +110,24 @@ export function FormVideoModal({
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           {/* 1. Large 0.5x Slow-Mo Anatomical 2D Preview (100% Offline Ready) */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)] px-0.5">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--app-text-secondary,#6B7280)] px-0.5">
               <span className="uppercase tracking-wider text-[#0D5BFF] font-bold flex items-center gap-1">
                 <Sparkles size={11} />
                 <span>{t('v6.offlineSlowMo')}</span>
               </span>
-              <span>0.5x Slow-Mo • Interactive</span>
+              <button
+                type="button"
+                onClick={toggleAlignment}
+                aria-pressed={showAlignment}
+                className={`h-7 px-2.5 rounded-full border text-[10px] font-bold inline-flex items-center gap-1 transition-colors ${
+                  showAlignment
+                    ? 'bg-[#0D5BFF] border-[#0D5BFF] text-white'
+                    : 'bg-[var(--app-subtle,#F1F4F9)] border-[var(--app-border,#E8EDF5)] text-[var(--app-text-secondary,#6B7280)] hover:text-[#0D5BFF]'
+                }`}
+              >
+                <Crosshair size={11} strokeWidth={2.2} />
+                <span>{t('v85.alignmentToggle')}</span>
+              </button>
             </div>
 
             {isStrength ? (
@@ -94,17 +137,21 @@ export function FormVideoModal({
                 gearBadgeLabel={gearBadgeLabel}
                 defaultSpeed={0.5}
                 slowTempo={slowTempo}
+                showBreathCue={true}
+                showAlignment={showAlignment}
                 primaryColor={primaryColor}
                 secondaryColor={secondaryColor}
               />
             ) : (
-              <div className="rounded-2xl overflow-hidden border border-[var(--app-border,#E8EDF5)] h-52 bg-[var(--app-subtle,#F8FAFC)]">
+              <div className="rounded-2xl overflow-hidden border border-[var(--app-border,#E8EDF5)] h-52 bg-[#F8FAFC] v8-studio-stage">
                 <ProAthleteAnimation
                   exerciseId={exerciseId}
                   exerciseName={exerciseName || exerciseId}
                   isPlaying={true}
                   defaultSpeed={0.5}
                   showControls={true}
+                  showBreathCue={true}
+                  showAlignment={showAlignment}
                 />
               </div>
             )}

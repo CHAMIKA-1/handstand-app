@@ -593,6 +593,19 @@ export const TRANSLATIONS = {
     'v84.habitStreak': '{count}d Habit Streak',
     'v84.phaseLabel': 'PHASE {phase}',
     'v84.weeksShort': 'wks',
+
+    // V8.5: Pro Motion Engine V3 — Breath Cues & Pro Alignment Line
+    'v85.breathExhaleLift': 'EXHALE • LIFT',
+    'v85.breathExhalePush': 'EXHALE • PUSH',
+    'v85.breathExhalePull': 'EXHALE • PULL',
+    'v85.breathSqueeze': 'SQUEEZE',
+    'v85.breathInhaleLower': 'INHALE • LOWER',
+    'v85.breathSteadyBrace': 'STEADY BREATH • BRACE',
+    'v85.alignmentToggle': 'Pro Alignment Guide',
+    'v85.alignStack': 'STACK LINE',
+    'v85.alignStraight': 'STRAIGHT LINE',
+    'v85.alignSpine': 'NEUTRAL SPINE',
+    'v85.alignTrack': 'TRACKING GUIDE',
   },
   si: {
     // Bottom Navigation Tabs (V5 Clean 5-Tab Shell + legacy aliases)
@@ -1154,6 +1167,19 @@ export const TRANSLATIONS = {
     'v84.habitStreak': 'දින {count} පුරුදු Streak',
     'v84.phaseLabel': 'අදියර {phase}',
     'v84.weeksShort': 'සති',
+
+    // V8.5: Pro Motion Engine V3 — Breath Cues & Pro Alignment Line
+    'v85.breathExhaleLift': 'හුස්ම පිටකරන්න • ඔසවන්න',
+    'v85.breathExhalePush': 'හුස්ම පිටකරන්න • තල්ලු කරන්න',
+    'v85.breathExhalePull': 'හුස්ම පිටකරන්න • අදින්න',
+    'v85.breathSqueeze': 'තද කරගෙන ඉන්න',
+    'v85.breathInhaleLower': 'හුස්ම ගන්න • හෙමින් පහළට',
+    'v85.breathSteadyBrace': 'සන්සුන් හුස්ම • ඇඟ තද කරන්න',
+    'v85.alignmentToggle': 'Pro පෙළගැස්ම රේඛාව',
+    'v85.alignStack': 'STACK LINE',
+    'v85.alignStraight': 'STRAIGHT LINE',
+    'v85.alignSpine': 'NEUTRAL SPINE',
+    'v85.alignTrack': 'TRACKING GUIDE',
   },
 };
 

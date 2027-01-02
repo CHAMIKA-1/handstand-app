@@ -24,6 +24,8 @@ export interface StrengthFormAnimationProps {
   showControls?: boolean;
   minimal?: boolean;
   compact?: boolean;
+  showBreathCue?: boolean;
+  showAlignment?: boolean;
   primaryColor?: string;
   secondaryColor?: string;
   videoSrc?: string | null;
@@ -1360,6 +1362,8 @@ export const StrengthFormAnimation = memo(function StrengthFormAnimation(
         slowTempo={props.slowTempo ?? false}
         showControls={props.showControls ?? true}
         minimal={props.minimal ?? false}
+        showBreathCue={props.showBreathCue ?? false}
+        showAlignment={props.showAlignment ?? false}
         cues={props.cues}
         musclesLabel={props.musclesLabel}
         gearBadgeLabel={props.gearBadgeLabel}

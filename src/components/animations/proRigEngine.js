@@ -118,150 +118,137 @@ export function solveTwoBoneIK(root, target, len1, len2, bendDir = 1) {
   };
 }
 
-/* ==================== 4-PHASE HUMAN REP TEMPO PHYSICS ====================== */
+/* ==================== V3 BIOMECHANICAL REP TEMPO ENGINE ==================== */
 
-export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = false) {
-  const p = ((tNormalized % 1) + 1) % 1;
-  const mode = tempoProfile.mode || 'concentric-first';
-  const labels = tempoProfile.labels || {};
-  const breath = 0.5 - 0.5 * Math.cos(p * Math.PI * 2);
+/**
+ * V8.5 Authentic Human Biomechanical Rep Phase Curve.
+ * Replaces uniform linear/sine loops with real gym cadence:
+ *  - Concentric Effort (~28%): crisp power acceleration (cubic ease-out)
+ *  - Peak Contraction (~14%): authentic micro-pause (~0.4s) + organic 0.3px stabilization shimmer
+ *  - Controlled Eccentric (~46%): smooth slow lowering (cubic ease-in-out)
+ *  - Bottom Reset (~12%): brief natural reset & inhale
+ *  - Isometric Hold: serene 3.2s breathing cycle + organic 0.6–1.2px balance micro-corrections
+ */
+export function computeBiomechanicalPhase(rawT, mode = 'concentric-first', slowTempo = false) {
+  const p = ((rawT % 1) + 1) % 1;
 
   if (mode === 'isometric-hold') {
-    const pulseWave = 0.5 - 0.5 * Math.cos(p * Math.PI * 2);
-    const microBalance =
+    const breathWave = 0.5 - 0.5 * Math.cos(p * Math.PI * 2);
+    const sway =
       Math.sin(p * Math.PI * 2) * 0.72 +
-      Math.sin(p * Math.PI * 4 + 0.7) * 0.28;
-    const muscleActivation = clamp(
-      0.66 + 0.3 * Math.sin(p * Math.PI * 2 - 0.4) * 0.5 + 0.14,
-      0.58,
-      0.95
-    );
-
-    let phaseLabel = labels.hold || 'HOLD STEADY';
-    if (p < 0.35) phaseLabel = labels.engage || 'BRACE & PUSH TALL';
-    else if (p < 0.7) phaseLabel = labels.peak || 'LOCK LINE';
-    else phaseLabel = labels.breathe || 'CONTROLLED BREATH';
+      Math.sin(p * Math.PI * 4 + 0.65) * 0.28;
+    const shimmer = Math.sin(p * Math.PI * 6) * 0.25;
+    const intensity = clamp(0.58 + 0.34 * (0.5 + 0.5 * Math.sin(p * Math.PI * 2 - 0.35)), 0.54, 0.94);
 
     return {
-      rawProgress: p,
-      repProgress: pulseWave,
-      phase: 'hold',
-      phaseKind: p >= 0.35 && p < 0.7 ? 'peak' : 'active',
-      phaseLabel,
-      muscleActivation,
-      breath,
-      sway: microBalance,
-      inertia: Math.cos(p * Math.PI * 2) * 0.35,
-      isPeak: p >= 0.35 && p < 0.7,
+      progress: breathWave,
+      phaseName: 'hold',
+      intensity,
+      shimmer,
+      sway,
+      breath: breathWave,
+      inertia: Math.cos(p * Math.PI * 2) * 0.3,
+      isPeak: p >= 0.32 && p < 0.68,
     };
   }
 
   if (mode === 'eccentric-first') {
-    const eccEnd = slowTempo ? 0.5 : 0.38;
-    const pauseEnd = slowTempo ? 0.64 : 0.52;
-    const conEnd = slowTempo ? 0.88 : 0.84;
+    // 46% controlled eccentric -> 14% peak tension pause -> 28% concentric drive -> 12% reset
+    const eccEnd = slowTempo ? 0.50 : 0.46;
+    const peakEnd = slowTempo ? 0.64 : 0.60;
+    const conEnd = slowTempo ? 0.90 : 0.88;
 
     if (p < eccEnd) {
       const u = p / eccEnd;
       const eased = easeInOutCubic(u);
       const vel = Math.sin(u * Math.PI);
       return {
-        rawProgress: p,
-        repProgress: eased,
-        phase: 'eccentric',
-        phaseKind: 'return',
-        phaseLabel: slowTempo
-          ? `3s ${labels.eccentric || 'LOWER'}`
-          : labels.eccentric || 'CONTROLLED LOWER',
-        muscleActivation: lerp(0.28, 0.82, eased),
-        breath: lerp(0.85, 0.35, u),
-        inertia: -vel * 0.65,
+        progress: eased,
+        phaseName: 'eccentric',
+        intensity: lerp(0.22, 0.86, easeInOutSine(u)),
+        shimmer: 0,
+        sway: 0,
+        breath: lerp(0.92, 0.28, u),
+        inertia: -vel * 0.62,
         isPeak: false,
       };
     }
 
-    if (p < pauseEnd) {
-      const u = (p - eccEnd) / (pauseEnd - eccEnd);
-      const microTremor = Math.sin(u * Math.PI) * 0.015;
+    if (p < peakEnd) {
+      const u = (p - eccEnd) / (peakEnd - eccEnd);
+      const shimmer = Math.sin(u * Math.PI * 3) * 0.3;
       return {
-        rawProgress: p,
-        repProgress: clamp(1 + microTremor, 0, 1.02),
-        phase: 'peak',
-        phaseKind: 'peak',
-        phaseLabel: slowTempo
-          ? `1s ${labels.peak || 'PAUSE'}`
-          : labels.peak || 'PEAK TENSION',
-        muscleActivation: lerp(0.9, 1.0, Math.sin(u * Math.PI)),
-        breath: 0.25,
+        progress: clamp(1 + shimmer * 0.03, 0, 1.015),
+        phaseName: 'peak',
+        intensity: lerp(0.93, 1.0, Math.sin(u * Math.PI)),
+        shimmer,
+        sway: 0,
+        breath: 0.24,
         inertia: 0,
         isPeak: true,
       };
     }
 
     if (p < conEnd) {
-      const u = (p - pauseEnd) / (conEnd - pauseEnd);
+      const u = (p - peakEnd) / (conEnd - peakEnd);
       const eased = 1 - easeOutCubic(u);
       const vel = Math.sin(u * Math.PI);
       return {
-        rawProgress: p,
-        repProgress: eased,
-        phase: 'concentric',
-        phaseKind: 'active',
-        phaseLabel: labels.concentric || 'DRIVE UP',
-        muscleActivation: lerp(1.0, 0.66, easeInOutSine(u)),
-        breath: lerp(0.25, 0.72, u),
-        inertia: vel * 0.85,
-        isPeak: u < 0.35,
+        progress: eased,
+        phaseName: 'concentric',
+        intensity: lerp(1.0, 0.56, easeInOutSine(u)),
+        shimmer: 0,
+        sway: 0,
+        breath: lerp(0.24, 0.72, u),
+        inertia: vel * 0.88,
+        isPeak: u < 0.3,
       };
     }
 
     const u = (p - conEnd) / (1 - conEnd);
     return {
-      rawProgress: p,
-      repProgress: 0,
-      phase: 'reset',
-      phaseKind: 'return',
-      phaseLabel: labels.reset || 'BRACE & BREATHE',
-      muscleActivation: lerp(0.42, 0.2, easeInOutSine(u)),
-      breath: lerp(0.72, 1.0, Math.sin(u * Math.PI)),
+      progress: 0,
+      phaseName: 'reset',
+      intensity: lerp(0.32, 0.14, easeInOutSine(u)),
+      shimmer: 0,
+      sway: 0,
+      breath: lerp(0.72, 0.96, Math.sin(u * Math.PI * 0.5)),
       inertia: 0,
       isPeak: false,
     };
   }
 
   // Default: 'concentric-first'
-  const conEnd = slowTempo ? 0.25 : 0.3;
-  const peakEnd = slowTempo ? 0.4 : 0.46;
-  const eccEnd = slowTempo ? 0.88 : 0.84;
+  // 28% concentric power -> 14% peak squeeze -> 46% controlled eccentric -> 12% bottom reset
+  const conEnd = slowTempo ? 0.25 : 0.28;
+  const peakEnd = slowTempo ? 0.39 : 0.42;
+  const eccEnd = slowTempo ? 0.90 : 0.88;
 
   if (p < conEnd) {
     const u = p / conEnd;
     const eased = easeOutCubic(u);
     const vel = Math.sin(u * Math.PI);
     return {
-      rawProgress: p,
-      repProgress: eased,
-      phase: 'concentric',
-      phaseKind: 'active',
-      phaseLabel: labels.concentric || 'DRIVE',
-      muscleActivation: lerp(0.28, 0.96, easeOutCubic(u)),
-      breath: lerp(0.65, 0.25, u),
-      inertia: -vel * 0.85,
-      isPeak: u > 0.75,
+      progress: eased,
+      phaseName: 'concentric',
+      intensity: lerp(0.24, 0.96, easeOutCubic(u)),
+      shimmer: 0,
+      sway: 0,
+      breath: lerp(0.76, 0.24, u),
+      inertia: -vel * 0.88,
+      isPeak: u > 0.76,
     };
   }
 
   if (p < peakEnd) {
     const u = (p - conEnd) / (peakEnd - conEnd);
+    const shimmer = Math.sin(u * Math.PI * 3) * 0.3;
     return {
-      rawProgress: p,
-      repProgress: 1,
-      phase: 'peak',
-      phaseKind: 'peak',
-      phaseLabel: slowTempo
-        ? `1s ${labels.peak || 'SQUEEZE'}`
-        : labels.peak || 'PEAK SQUEEZE',
-      muscleActivation: lerp(0.94, 1.0, Math.sin(u * Math.PI)),
+      progress: clamp(1 + shimmer * 0.025, 0, 1.012),
+      phaseName: 'peak',
+      intensity: lerp(0.95, 1.0, Math.sin(u * Math.PI)),
+      shimmer,
+      sway: 0,
       breath: 0.22,
       inertia: 0,
       isPeak: true,
@@ -273,31 +260,76 @@ export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = f
     const eased = 1 - easeInOutCubic(u);
     const vel = Math.sin(u * Math.PI);
     return {
-      rawProgress: p,
-      repProgress: eased,
-      phase: 'eccentric',
-      phaseKind: 'return',
-      phaseLabel: slowTempo
-        ? `3s ${labels.eccentric || 'LOWER'}`
-        : labels.eccentric || 'CONTROLLED LOWER',
-      muscleActivation: lerp(0.84, 0.3, easeInOutSine(u)),
-      breath: lerp(0.25, 0.82, u),
-      inertia: vel * 0.65,
+      progress: eased,
+      phaseName: 'eccentric',
+      intensity: lerp(0.84, 0.22, easeInOutSine(u)),
+      shimmer: 0,
+      sway: 0,
+      breath: lerp(0.24, 0.86, u),
+      inertia: vel * 0.62,
       isPeak: false,
     };
   }
 
   const u = (p - eccEnd) / (1 - eccEnd);
   return {
-    rawProgress: p,
-    repProgress: 0,
-    phase: 'reset',
-    phaseKind: 'return',
-    phaseLabel: labels.reset || 'PAUSE & RESET',
-    muscleActivation: lerp(0.26, 0.16, Math.sin(u * Math.PI)),
-    breath: lerp(0.82, 1.0, Math.sin(u * Math.PI)),
+    progress: 0,
+    phaseName: 'reset',
+    intensity: lerp(0.22, 0.14, easeInOutSine(u)),
+    shimmer: 0,
+    sway: 0,
+    breath: lerp(0.86, 0.96, Math.sin(u * Math.PI * 0.5)),
     inertia: 0,
     isPeak: false,
+  };
+}
+
+export function evaluateHumanTempo(tNormalized, tempoProfile = {}, slowTempo = false) {
+  const p = ((tNormalized % 1) + 1) % 1;
+  const mode = tempoProfile.mode || 'concentric-first';
+  const labels = tempoProfile.labels || {};
+  const bio = computeBiomechanicalPhase(p, mode, slowTempo);
+
+  let phaseLabel = labels.hold || 'HOLD STEADY';
+  let phaseKind = 'active';
+
+  if (bio.phaseName === 'hold') {
+    if (p < 0.35) phaseLabel = labels.engage || 'BRACE & PUSH TALL';
+    else if (p < 0.7) phaseLabel = labels.peak || 'LOCK LINE';
+    else phaseLabel = labels.breathe || 'CONTROLLED BREATH';
+    phaseKind = bio.isPeak ? 'peak' : 'active';
+  } else if (bio.phaseName === 'concentric') {
+    phaseLabel = labels.concentric || 'DRIVE';
+    phaseKind = 'active';
+  } else if (bio.phaseName === 'peak') {
+    phaseLabel = slowTempo
+      ? `1s ${labels.peak || 'SQUEEZE'}`
+      : labels.peak || 'PEAK SQUEEZE';
+    phaseKind = 'peak';
+  } else if (bio.phaseName === 'eccentric') {
+    phaseLabel = slowTempo
+      ? `3s ${labels.eccentric || 'LOWER'}`
+      : labels.eccentric || 'CONTROLLED LOWER';
+    phaseKind = 'return';
+  } else {
+    phaseLabel = labels.reset || 'PAUSE & RESET';
+    phaseKind = 'return';
+  }
+
+  return {
+    rawProgress: p,
+    repProgress: bio.progress,
+    phase: bio.phaseName,
+    phaseName: bio.phaseName,
+    phaseKind,
+    phaseLabel,
+    muscleActivation: bio.intensity,
+    intensity: bio.intensity,
+    shimmer: bio.shimmer,
+    breath: bio.breath,
+    sway: bio.sway,
+    inertia: bio.inertia,
+    isPeak: bio.isPeak,
   };
 }
 
@@ -363,17 +395,19 @@ export function buildSculptedSegmentPath(a, b, rStart, rEnd, opts = {}) {
 }
 
 /**
- * V8.3 Pro Anatomical Tapered Limb Helper.
+ * V8.5 Pro Anatomical Tapered Limb Helper with Peak Flex Muscle Expansion (`flexBoost`).
  * Generates sculpted flat-vector upperArm, forearm, thigh, and calf silhouettes
- * with organic deltoid/bicep/quad/gastrocnemius tapering and seamless rounded joint overlaps.
+ * with organic deltoid/bicep/quad/gastrocnemius tapering, seamless rounded joint overlaps,
+ * and subtle +1.2px to +1.8px mid-belly swell during peak concentric contraction.
  */
-export function buildTaperedLimbPath(a, b, limbType = 'upperArm', scale = 1, side = 1) {
+export function buildTaperedLimbPath(a, b, limbType = 'upperArm', scale = 1, side = 1, flexBoost = 0) {
   const s = scale || 1;
   const flip = side < 0;
+  const flex = clamp(Number(flexBoost) || 0, 0, 1.9) * s;
 
   if (limbType === 'thigh') {
-    const bulgeA = (flip ? 1.55 : 2.35) * s;
-    const bulgeB = (flip ? 2.35 : 1.55) * s;
+    const bulgeA = (flip ? 1.55 : 2.35) * s + flex;
+    const bulgeB = (flip ? 2.35 : 1.55) * s + flex * 0.55;
     return buildSculptedSegmentPath(a, b, 8.2 * s, 5.1 * s, {
       bulgePos: 0.36,
       bulgeA,
@@ -385,8 +419,8 @@ export function buildTaperedLimbPath(a, b, limbType = 'upperArm', scale = 1, sid
   }
 
   if (limbType === 'calf') {
-    const bulgeA = (flip ? 2.15 : 0.85) * s;
-    const bulgeB = (flip ? 0.85 : 2.15) * s;
+    const bulgeA = (flip ? 2.15 : 0.85) * s + flex * 0.85;
+    const bulgeB = (flip ? 0.85 : 2.15) * s + flex * 0.85;
     return buildSculptedSegmentPath(a, b, 5.0 * s, 2.75 * s, {
       bulgePos: 0.3,
       bulgeA,
@@ -398,8 +432,8 @@ export function buildTaperedLimbPath(a, b, limbType = 'upperArm', scale = 1, sid
   }
 
   if (limbType === 'forearm') {
-    const bulgeA = (flip ? 0.85 : 1.25) * s;
-    const bulgeB = (flip ? 1.25 : 0.85) * s;
+    const bulgeA = (flip ? 0.85 : 1.25) * s + flex * 0.65;
+    const bulgeB = (flip ? 1.25 : 0.85) * s + flex * 0.45;
     return buildSculptedSegmentPath(a, b, 4.05 * s, 2.55 * s, {
       bulgePos: 0.28,
       bulgeA,
@@ -410,9 +444,9 @@ export function buildTaperedLimbPath(a, b, limbType = 'upperArm', scale = 1, sid
     });
   }
 
-  // Default: 'upperArm' (broader deltoid/bicep tapering cleanly to elbow)
-  const bulgeA = (flip ? 1.15 : 1.65) * s;
-  const bulgeB = (flip ? 1.65 : 1.15) * s;
+  // Default: 'upperArm' (broader deltoid/bicep/tricep tapering cleanly to elbow)
+  const bulgeA = (flip ? 1.15 : 1.65) * s + flex;
+  const bulgeB = (flip ? 1.65 : 1.15) * s + flex * 0.75;
   return buildSculptedSegmentPath(a, b, 5.65 * s, 4.05 * s, {
     bulgePos: 0.38,
     bulgeA,
@@ -736,12 +770,20 @@ export function buildFrontTorsoGeometry(lShoulder, rShoulder, lHip, rHip, breath
 }
 
 /**
- * Minimalist Modern Illustrated Head & Hair Silhouette (zero cartoon eyes/mouth).
+ * Minimalist Modern Illustrated Head & Hair Silhouette with natural gaze pitch tracking.
  */
-export function buildHeadContours(headCenter, neckBase, facingDir = 1, isFront = false, scale = 1) {
-  const angle = isFront
+export function buildHeadContours(
+  headCenter,
+  neckBase,
+  facingDir = 1,
+  isFront = false,
+  scale = 1,
+  extraPitchDeg = 0
+) {
+  const baseAngle = isFront
     ? 0
     : deg(Math.atan2(headCenter[1] - neckBase[1], headCenter[0] - neckBase[0]) + Math.PI / 2);
+  const angle = baseAngle + (Number(extraPitchDeg) || 0);
 
   if (isFront) {
     return {
@@ -784,24 +826,29 @@ export function buildSneakerGeometry(ankle, angleDeg = 0, facingDir = 1, scale =
 
 /**
  * Sculpted gripping/planted athletic hand anchored at wrist.
+ * Includes clean flat-palm finger spread contour for floor handstands/push-ups/planks.
  */
 export function buildHandGeometry(wrist, angleDeg = 0, style = 'fist', facingDir = 1, scale = 1) {
   const sx = (facingDir >= 0 ? 1 : -1) * scale;
   if (style === 'flat') {
     return {
       transform: `translate(${fmt(wrist[0])}, ${fmt(wrist[1])}) rotate(${fmt(angleDeg)}) scale(${fmt(sx)}, ${fmt(scale)})`,
-      path: 'M -3.4 -1.4 L 2.1 -1.5 C 5.6 -1.0, 9.0 0.2, 10.0 1.7 C 10.4 2.5, 9.4 3.1, 7.8 3.1 L -3.5 3.1 C -4.4 2.9, -4.4 0.4, -3.4 -1.4 Z',
+      path: 'M -3.5 -1.4 L 2.2 -1.5 C 5.8 -1.0, 9.2 0.2, 10.4 1.7 C 10.8 2.5, 9.8 3.1, 8.1 3.1 L -3.6 3.1 C -4.5 2.9, -4.5 0.4, -3.5 -1.4 Z',
+      fingerDetailPath: 'M 2.8 1.6 L 8.2 2.2 M 4.4 0.5 L 9.0 1.4',
+      isFlatPalm: true,
     };
   }
   if (style === 'open') {
     return {
       transform: `translate(${fmt(wrist[0])}, ${fmt(wrist[1])}) rotate(${fmt(angleDeg)}) scale(${fmt(sx)}, ${fmt(scale)})`,
       path: 'M -2.5 -2.1 C 1.1 -2.5, 5.2 -1.5, 6.5 0.4 C 6.9 1.5, 5.0 2.7, 1.7 2.7 L -2.7 2.1 Z',
+      isFlatPalm: false,
     };
   }
   return {
     transform: `translate(${fmt(wrist[0])}, ${fmt(wrist[1])}) rotate(${fmt(angleDeg)}) scale(${fmt(sx)}, ${fmt(scale)})`,
     path: 'M -3.4 -2.8 C 0.2 -3.6, 3.6 -2.6, 4.0 0 C 3.8 2.6, 0.8 3.6, -3.0 2.8 C -4.0 1.3, -4.0 -1.3, -3.4 -2.8 Z',
+    isFlatPalm: false,
   };
 }
 

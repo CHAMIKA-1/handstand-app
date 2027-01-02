@@ -5,6 +5,7 @@ import {
   ArrowLeftRight,
   Check,
   ChevronRight,
+  Crosshair,
   Gauge,
   HelpCircle,
   Minus,
@@ -48,6 +49,16 @@ const FormVideoModal = lazy(() => import('../common/FormVideoModal'));
 
 const READY_DEFAULT_SECONDS = 10;
 const REST_PRESETS = [15, 30, 45, 60, 90];
+const ALIGNMENT_STORAGE_KEY = 'v8_pro_alignment_overlay';
+
+function readAlignmentPref() {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
+  try {
+    return window.localStorage.getItem(ALIGNMENT_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function formatClock(sec) {
   const s = Math.max(0, Math.floor(sec));
@@ -82,6 +93,7 @@ export function GuidedWorkoutPlayerModal({
   const [stage, setStage] = useState('ready'); // 'ready' | 'work' | 'rest'
   const [autoNext, setAutoNext] = useState(true);
   const [animSpeed, setAnimSpeed] = useState(1); // 1 | 0.5
+  const [showAlignment, setShowAlignment] = useState(readAlignmentPref);
   const [isPaused, setIsPaused] = useState(false);
   const [audioOn, setAudioOn] = useState(() => getVoiceCoachEnabled() || getSoundEnabled());
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
@@ -526,8 +538,13 @@ export function GuidedWorkoutPlayerModal({
   const readyPct = timerTotal > 0 ? Math.max(0, Math.min(100, (timeLeft / timerTotal) * 100)) : 0;
   const readyOffset = readyCirc - (readyPct / 100) * readyCirc;
 
-  // Render clean studio animation for any given item
-  const renderStudioAnimation = (item, playingFlag, restPreview = false) => {
+  // Render clean studio animation for any given item (Breath Cue & Alignment Line strictly opt-in for full views)
+  const renderStudioAnimation = (
+    item,
+    playingFlag,
+    restPreview = false,
+    { breathCue = false, alignment = false } = {}
+  ) => {
     if (!item) return null;
     if (item.animationType === 'strength') {
       return (
@@ -539,6 +556,8 @@ export function GuidedWorkoutPlayerModal({
           slowTempo={slowTempo}
           showControls={false}
           minimal={true}
+          showBreathCue={breathCue}
+          showAlignment={alignment}
         />
       );
     }
@@ -551,8 +570,23 @@ export function GuidedWorkoutPlayerModal({
         defaultSpeed={animSpeed}
         showControls={false}
         minimal={true}
+        showBreathCue={breathCue}
+        showAlignment={alignment}
       />
     );
+  };
+
+  const handleToggleAlignment = () => {
+    triggerSetHaptic();
+    setShowAlignment((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage?.setItem(ALIGNMENT_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
   };
 
   const sinhalaSub = getExerciseSubtitle(currentItem.id);
@@ -753,7 +787,10 @@ export function GuidedWorkoutPlayerModal({
             {/* TOP 50%: Pure Studio Animation Canvas (Light #F8FAFC / Night #162033) */}
             <div className="relative flex-1 basis-1/2 min-h-0 bg-[#F8FAFC] v8-studio-stage flex items-center justify-center overflow-hidden transition-colors duration-200">
               <div className="w-full h-full max-w-[380px] p-4 pt-14 flex items-center justify-center">
-                {renderStudioAnimation(currentItem, !isPaused, false)}
+                {renderStudioAnimation(currentItem, !isPaused, false, {
+                  breathCue: true,
+                  alignment: showAlignment,
+                })}
               </div>
 
               {/* Minimal Translucent Circular Corner Icons */}
@@ -767,7 +804,22 @@ export function GuidedWorkoutPlayerModal({
                   <ArrowLeft size={18} strokeWidth={2.2} />
                 </button>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleToggleAlignment}
+                    aria-pressed={showAlignment}
+                    aria-label={t('v85.alignmentToggle')}
+                    title={t('v85.alignmentToggle')}
+                    className={`w-10 h-10 rounded-full border flex items-center justify-center transition-colors ${
+                      showAlignment
+                        ? 'bg-[#0D5BFF] border-[#0D5BFF] text-white'
+                        : 'bg-white/90 border-[#E8EDF5] text-[#111827] hover:bg-white'
+                    }`}
+                  >
+                    <Crosshair size={17} strokeWidth={2.1} />
+                  </button>
+
                   <button
                     type="button"
                     onClick={() =>

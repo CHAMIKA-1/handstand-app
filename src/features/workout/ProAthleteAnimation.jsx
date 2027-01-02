@@ -303,6 +303,8 @@ export const ProAthleteAnimation = memo(function ProAthleteAnimation({
   defaultSpeed = 1,
   showControls = true,
   minimal = false,
+  showBreathCue = false,
+  showAlignment = false,
   videoSrc = null,
 }) {
   if (hasProRigAnimation(exerciseId) || videoSrc) {
@@ -316,6 +318,8 @@ export const ProAthleteAnimation = memo(function ProAthleteAnimation({
         defaultSpeed={defaultSpeed}
         showControls={showControls}
         minimal={minimal}
+        showBreathCue={showBreathCue}
+        showAlignment={showAlignment}
         videoSrc={videoSrc}
       />
     );
